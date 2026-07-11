@@ -1,0 +1,24 @@
+# Core
+numpy
+pandas
+pyyaml
+python-dotenv
+tqdm
+
+# Data
+requests
+
+# Retrieval
+rank_bm25
+sentence-transformers
+transformers
+torch
+faiss-cpu
+langchain-text-splitters
+
+# Generation / evaluation
+openai
+bert-score
+
+# Demo app
+streamlit
