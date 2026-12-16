@@ -296,14 +296,17 @@ def write_run_config(run_dir: Path, run_config: dict) -> None:
     _write_lines_atomic(Path(run_dir) / RUN_CONFIG_FILE, [json.dumps(run_config, indent=2, ensure_ascii=False)])
 
 
-def summarize_run(run_dir: Path) -> list[dict]:
-    """Recomputes results.csv rows from a run directory alone."""
-    run_dir = Path(run_dir)
-    config = read_run_config(run_dir)["config"]
-    gold = read_gold(run_dir / GOLD_FILE)
-    k_values = config["k_values"]
+@dataclass(frozen=True)
+class LoggedFile:
+    dataset: str
+    chunking: str
+    retriever: str
+    logs: list[QueryLog]
+    rerank_settings: list[bool]  # the configured ones the logs can serve
 
-    rows = []
+
+def logged_files(run_dir: Path, config: dict) -> Iterable[LoggedFile]:
+    """The run's candidates files, in config order; missing ones are skipped."""
     for dataset in config["datasets"]:
         for chunking in config["chunking"]:
             for retriever in config["retrievers"]:
@@ -312,7 +315,17 @@ def summarize_run(run_dir: Path) -> list[dict]:
                     continue
                 logs = read_query_logs(path)
                 rerank_settings = [r for r in config["rerank"] if not r or has_rerank(logs)]
-                rows.extend(summarize(logs, gold, chunking, retriever, k_values, rerank_settings))
+                yield LoggedFile(dataset, chunking, retriever, logs, rerank_settings)
+
+
+def summarize_run(run_dir: Path) -> list[dict]:
+    """Recomputes results.csv rows from a run directory alone."""
+    run_dir = Path(run_dir)
+    config = read_run_config(run_dir)["config"]
+    gold = read_gold(run_dir / GOLD_FILE)
+    rows = []
+    for f in logged_files(run_dir, config):
+        rows.extend(summarize(f.logs, gold, f.chunking, f.retriever, config["k_values"], f.rerank_settings))
     return rows
 
 

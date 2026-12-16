@@ -12,7 +12,7 @@ pytest.importorskip("langchain_text_splitters")  # imported by src.chunking.rcts
 import yaml  # noqa: E402
 
 from src.data.schema import Document, GoldSpan, Query  # noqa: E402
-from src.eval import provenance, recompute, run_experiments, runlog  # noqa: E402
+from src.eval import provenance, recompute, run_experiments, runlog, tables  # noqa: E402
 from src.retrieval.base import ScoredChunk  # noqa: E402
 
 TEXT_A = (
@@ -135,6 +135,13 @@ def test_run_writes_logs_and_results_that_recompute_reproduces(toy_run):
     assert len(results) == 2 * 2 * 2  # retrievers x rerank x k
     assert recompute.compare(runlog.summarize_run(run_dir), results, tolerance=1e-12).ok
     assert recompute.main([str(run_dir), "--compare", str(run_dir / runlog.RESULTS_FILE)]) == 0
+
+    # O2 tables: every configuration at every k and default budget, with R_unique.
+    summary = recompute.read_results(run_dir / tables.TABLES_DIR / "summary.csv")
+    assert len(summary) == 2 * 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS))
+    assert all(0.0 <= float(row["recall_unique"]) <= 1.0 for row in summary)
+    for name in ("per_query", "comparisons", "best"):
+        assert (run_dir / tables.TABLES_DIR / f"{name}.csv").exists()
 
 
 def test_existing_run_is_not_overwritten(toy_run):

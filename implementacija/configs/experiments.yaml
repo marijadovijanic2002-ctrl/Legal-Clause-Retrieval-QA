@@ -26,6 +26,10 @@ candidate_depth: 100
 rerank_depth: 50
 seed: 42
 
+# Character budgets (plan step O2): passages in rank order until their
+# summed length reaches B, the last one cut to fit.
+budgets: [500, 2500, 5000]
+
 models:
   dense_generic: sentence-transformers/all-mpnet-base-v2
   dense_legalbert: nlpaueb/legal-bert-base-uncased

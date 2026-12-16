@@ -43,6 +43,29 @@ def test_missing_configurations_are_reported():
     assert result.only_reference == []
 
 
+def test_partial_reference_with_blank_values():
+    ref = as_csv_strings(ROWS[1:])
+    ref[0]["precision"] = ""  # e.g. a recall quoted in the text of paper 1
+    result = recompute.compare(ROWS, ref, partial=True)
+    assert result.ok and result.n_values == 1 and len(result.only_ours) == 1
+    assert not recompute.compare(ROWS, ref, partial=False).ok
+
+    ref[0]["recall"] = "0.2"
+    assert not recompute.compare(ROWS, ref, partial=True).ok
+
+
+def test_paper1_reference_file_is_well_formed():
+    from pathlib import Path
+
+    rows = recompute.read_results(Path(__file__).parents[1] / "reference" / "paper1_reported.csv")
+    keys = [recompute.row_key(r) for r in rows]
+    assert len(keys) == len(set(keys)) == 21
+    for row in rows:
+        assert row["dataset"] in {"legalbenchrag", "cuad"} and row["chunking"] in {"naive", "rcts"}
+        assert row["retriever"] in {"bm25", "dense_generic", "dense_legalbert", "hybrid_generic", "hybrid_legalbert"}
+        assert int(row["k"]) in {1, 5, 10} and row["recall"] != ""
+
+
 def test_main_recomputes_and_compares(tmp_path, capsys):
     config = {"datasets": ["cuad"], "chunking": ["rcts"], "retrievers": ["bm25"], "rerank": [False], "k_values": [1]}
     (tmp_path / runlog.RUN_CONFIG_FILE).write_text(json.dumps({"config": config}), encoding="utf-8")

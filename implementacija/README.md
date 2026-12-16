@@ -75,7 +75,30 @@ results table (exit status 1 if any value differs by more than 1e-4):
 
 ```bash
 python -m src.eval.recompute runs/<run_id> --compare results/results_grid.csv
+# against the configuration values printed in paper 1 (Tables 4-5, Sections 4.3-5)
+python -m src.eval.recompute runs/<run_id> --compare reference/paper1_reported.csv --partial
 ```
+
+Each run also writes `runs/<run_id>/tables/` (regenerate with
+`python -m src.eval.tables runs/<run_id> [--budgets 500 2500 5000]`). Every
+configuration is evaluated at depth k and at a character budget B, and each
+metric comes in two versions:
+
+- **P_k / R_k** (paper 1): characters that overlapping passages share are
+  counted once per passage, so R_k can exceed 1.
+- **precision without duplicates / R_unique**: retrieved passages are merged
+  per document and gold spans are merged, so every character counts once.
+- **Budget B**: passages in rank order until their summed length reaches B
+  characters, the last one cut to keep its first characters. Overlapping
+  text spends budget, as it would in an LLM context.
+
+| File | Content |
+|---|---|
+| `per_query.csv` | every metric per query, configuration and depth (input for paired statistics) |
+| `summary.csv` | means per configuration and depth, with passages and characters returned |
+| `comparisons.csv` | each one-factor comparison (rerank, chunking, retriever) as a difference of means under both metric versions; `direction_changes` marks where they disagree |
+| `contrasts.csv` | paper 1's Table 3 in both metric versions: mean rerank and chunking differences per retriever and how many are positive |
+| `best.csv` | best configuration per dataset and depth by R_unique, and whether R_k picks the same |
 
 Tests (no models or data needed):
 

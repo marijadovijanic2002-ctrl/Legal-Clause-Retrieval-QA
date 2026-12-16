@@ -3,12 +3,16 @@ reference table (plan step O1.5-6).
 
     python -m src.eval.recompute runs/<run_id>
     python -m src.eval.recompute runs/<run_id> --compare results/results_grid.csv
+    python -m src.eval.recompute runs/<run_id> --compare reference/paper1_reported.csv --partial
 
 The reference is any CSV with the columns of results.csv (dataset,
 chunking, retriever, rerank, k, precision, recall), e.g. the run behind
-paper 1's tables. Exits with status 1 if any value differs by more than
+paper 1's tables. A blank precision or recall in the reference is not
+compared. Exits with status 1 if any value differs by more than
 --tolerance (default 1e-4, "to the fourth decimal") or if a configuration
-is missing on either side.
+is missing on either side; with --partial (a reference that lists only some
+configurations, such as the values printed in paper 1) configurations
+missing from the reference are fine.
 """
 
 from __future__ import annotations
@@ -52,20 +56,26 @@ class Comparison:
     only_ours: list[tuple]
     only_reference: list[tuple]
     max_diff: dict[str, float]
+    n_values: int = 0
+    partial: bool = False
 
     @property
     def ok(self) -> bool:
-        return not (self.mismatches or self.only_ours or self.only_reference)
+        return not (self.mismatches or self.only_reference or (self.only_ours and not self.partial))
 
 
-def compare(ours: list[dict], reference: list[dict], tolerance: float = 1e-4) -> Comparison:
+def compare(ours: list[dict], reference: list[dict], tolerance: float = 1e-4, partial: bool = False) -> Comparison:
     ours_by_key = {row_key(r): r for r in ours}
     ref_by_key = {row_key(r): r for r in reference}
     mismatches = []
     max_diff = {field: 0.0 for field in VALUE_FIELDS}
     common = sorted(ours_by_key.keys() & ref_by_key.keys())
+    n_values = 0
     for key in common:
         for field in VALUE_FIELDS:
+            if str(ref_by_key[key].get(field, "")).strip() == "":
+                continue  # the reference does not report this value
+            n_values += 1
             a, b = float(ours_by_key[key][field]), float(ref_by_key[key][field])
             diff = abs(a - b)
             max_diff[field] = max(max_diff[field], diff)
@@ -77,6 +87,8 @@ def compare(ours: list[dict], reference: list[dict], tolerance: float = 1e-4) ->
         only_ours=sorted(ours_by_key.keys() - ref_by_key.keys()),
         only_reference=sorted(ref_by_key.keys() - ours_by_key.keys()),
         max_diff=max_diff,
+        n_values=n_values,
+        partial=partial,
     )
 
 
@@ -87,13 +99,15 @@ def _fmt_key(key: tuple) -> str:
 
 def report(result: Comparison, tolerance: float) -> str:
     lines = [
-        f"Compared {result.matched} configurations (tolerance {tolerance:g}).",
+        f"Compared {result.n_values} values in {result.matched} configurations (tolerance {tolerance:g}).",
         "Max |difference|: " + ", ".join(f"{f} {d:.6f}" for f, d in result.max_diff.items()),
     ]
     if result.mismatches:
         lines.append(f"{len(result.mismatches)} values differ:")
         lines += [f"  {_fmt_key(k)}  {field}: ours {a:.6f}, reference {b:.6f}" for k, field, a, b in result.mismatches]
-    if result.only_ours:
+    if result.only_ours and result.partial:
+        lines.append(f"{len(result.only_ours)} configurations of this run are not in the (partial) reference.")
+    elif result.only_ours:
         lines.append(f"{len(result.only_ours)} configurations only in this run:")
         lines += [f"  {_fmt_key(k)}" for k in result.only_ours]
     if result.only_reference:
@@ -109,6 +123,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compare", type=Path, default=None, help="Reference results CSV")
     parser.add_argument("--tolerance", type=float, default=1e-4)
     parser.add_argument(
+        "--partial", action="store_true", help="The reference lists only some configurations (e.g. paper 1's tables)"
+    )
+    parser.add_argument(
         "--output", type=Path, default=None, help="Where to write the recomputed CSV (default: <run_dir>/results_recomputed.csv)"
     )
     args = parser.parse_args(argv)
@@ -120,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.compare is None:
         return 0
-    result = compare(rows, read_results(args.compare), args.tolerance)
+    result = compare(rows, read_results(args.compare), args.tolerance, partial=args.partial)
     print(report(result, args.tolerance))
     return 0 if result.ok else 1
 

@@ -5,6 +5,8 @@ down to ``candidate_depth``; the cross-encoder scores the top
 ``rerank_depth``. The per-query logs go to ``runs/<run_id>/`` (layout in
 ``src/eval/runlog.py``) and every number in ``results.csv`` is computed
 from those logs, so ``python -m src.eval.recompute`` reproduces it exactly.
+The distinct-character tables of step O2 (``src/eval/tables.py``) are
+written to ``runs/<run_id>/tables/`` from the same logs.
 """
 
 import argparse
@@ -19,7 +21,7 @@ from src.chunking.naive import Chunk, chunk_naive
 from src.chunking.rcts import chunk_rcts
 from src.data import cuad_loader, legalbenchrag_loader
 from src.data.schema import Document, Query
-from src.eval import provenance, runlog
+from src.eval import provenance, runlog, tables
 
 CHUNKERS = {"naive": chunk_naive, "rcts": chunk_rcts}
 
@@ -162,6 +164,7 @@ def run(
         dev_subset = config["dev_subset"] if dev else None
 
     k_values = config["k_values"]
+    budgets = config.get("budgets", tables.DEFAULT_BUDGETS)
     candidate_depth = config.get("candidate_depth", runlog.DEFAULT_CANDIDATE_DEPTH)
     rerank_depth = config.get("rerank_depth", runlog.DEFAULT_RERANK_DEPTH)
     if not max(k_values) <= rerank_depth <= candidate_depth:
@@ -242,10 +245,12 @@ def run(
                     runlog.candidates_path(run_dir, dataset_name, chunking_name, retriever_name), logs
                 )
                 gold = {(dataset_name, q.query_id): q for q in queries}
-                for row in runlog.summarize(logs, gold, chunking_name, retriever_name, k_values, config["rerank"]):
+                logged = runlog.LoggedFile(dataset_name, chunking_name, retriever_name, logs, config["rerank"])
+                for row in tables.summarize(tables.per_query_rows(logged, gold, k_values, budgets)):
                     print(
-                        f"{dataset_name} | {chunking_name} | {retriever_name} | "
-                        f"rerank={row['rerank']} | k={row['k']} -> P={row['precision']:.3f} R={row['recall']:.3f}"
+                        f"{dataset_name} | {chunking_name} | {retriever_name} | rerank={row['rerank']} | "
+                        f"{row['cut']}={row['depth']} -> P={row['precision']:.3f} R={row['recall']:.3f} "
+                        f"P_u={row['precision_unique']:.3f} R_u={row['recall_unique']:.3f}"
                     )
 
     # Models are in the local cache only now, so their revisions can be read.
@@ -255,6 +260,7 @@ def run(
     rows = runlog.summarize_run(run_dir)
     runlog.write_results(run_dir / runlog.RESULTS_FILE, rows)
     print(f"Wrote {len(rows)} rows to {run_dir / runlog.RESULTS_FILE}")
+    print(f"Wrote evidence-coverage tables to {tables.write_tables(run_dir, budgets)}")
     output_path = output_path or config.get("output")
     if output_path:
         runlog.write_results(Path(output_path), rows)
