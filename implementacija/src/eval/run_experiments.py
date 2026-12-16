@@ -20,6 +20,7 @@ import yaml
 
 from src.chunking.metadata import build_embedding_text
 from src.chunking.naive import Chunk, chunk_naive
+from src.chunking.parent_child import expand_log, parent_map
 from src.chunking.rcts import chunk_rcts
 from src.chunking.structural import chunk_struct_a, chunk_struct_b
 from src.data import cuad_loader, legalbenchrag_loader
@@ -82,6 +83,54 @@ def build_chunks(documents: dict[str, Document], chunking_name: str, chunk_param
     for document in documents.values():
         chunks.extend(chunk_fn(document, **chunk_params))
     return chunks
+
+
+def is_derived(chunking_name: str, config: dict) -> bool:
+    """Derived chunkings (parent-child, O8 variant C) have no index of their
+    own: their logs come from the logs of their ``child`` chunking."""
+    return "child" in config["chunk_params"].get(chunking_name, {})
+
+
+def check_chunkings(config: dict) -> None:
+    for name in config["chunking"]:
+        if not is_derived(name, config):
+            if name not in CHUNKERS:
+                raise ValueError(f"Unknown chunking '{name}'; known: {', '.join(CHUNKERS)}")
+            continue
+        spec = config["chunk_params"][name]
+        child, parent = spec.get("child"), spec.get("parent")
+        if child not in config["chunking"] or is_derived(child, config):
+            raise ValueError(f"'{name}' needs its child chunking '{child}' in the run, and it must not be derived")
+        if parent not in CHUNKERS or parent not in config["chunk_params"]:
+            raise ValueError(f"'{name}' needs chunk_params for its parent chunking '{parent}'")
+
+
+def passages(documents: dict[str, Document], chunking_name: str, config: dict) -> list[Chunk]:
+    """The passages a chunking returns; a derived chunking returns its parents."""
+    params = config["chunk_params"]
+    if is_derived(chunking_name, config):
+        parent = params[chunking_name]["parent"]
+        return build_chunks(documents, parent, params[parent])
+    return build_chunks(documents, chunking_name, params[chunking_name])
+
+
+def derived_logs(
+    run_dir: Path, dataset: str, chunking_name: str, retriever_name: str, parent_of: dict[str, Chunk], config: dict
+) -> list[runlog.QueryLog]:
+    child = config["chunk_params"][chunking_name]["child"]
+    child_path = runlog.candidates_path(run_dir, dataset, child, retriever_name)
+    if not child_path.exists():
+        raise FileNotFoundError(f"{chunking_name} needs the {child} log {child_path}")
+    return [expand_log(log, parent_of, chunking_name) for log in runlog.read_query_logs(child_path)]
+
+
+def _print_summary(logged: runlog.LoggedFile, gold: dict, k_values, budgets) -> None:
+    for row in tables.summarize(tables.per_query_rows(logged, gold, k_values, budgets)):
+        print(
+            f"{logged.dataset} | {logged.chunking} | {logged.retriever} | rerank={row['rerank']} | "
+            f"{row['cut']}={row['depth']} -> P={row['precision']:.3f} R={row['recall']:.3f} "
+            f"P_u={row['precision_unique']:.3f} R_u={row['recall_unique']:.3f}"
+        )
 
 
 def build_base_retrievers(
@@ -157,6 +206,7 @@ def run(
 ) -> Path:
     with open(config_path, encoding="utf-8") as f:
         config = yaml.safe_load(f)
+    check_chunkings(config)
 
     if max_docs is not None or max_queries_per_source is not None:
         dev_subset = {
@@ -226,9 +276,11 @@ def run(
 
     fragmentation_rows = []
     for dataset_name, (documents, queries) in datasets.items():
-        for chunking_name in config["chunking"]:
+        gold = {(dataset_name, q.query_id): q for q in queries}
+        # Base chunkings first: a derived one (parent-child) reads its child's logs.
+        for chunking_name in sorted(config["chunking"], key=lambda name: is_derived(name, config)):
             # Chunking is cheap; every run reports fragmentation for every splitter (O8).
-            chunks = build_chunks(documents, chunking_name, config["chunk_params"][chunking_name])
+            chunks = passages(documents, chunking_name, config)
             fragmentation_rows += fragmentation.fragmentation_rows(dataset_name, chunking_name, documents, chunks, queries)
             pending = [
                 name
@@ -238,26 +290,26 @@ def run(
             if not pending:
                 print(f"{dataset_name} | {chunking_name}: already logged, skipping")
                 continue
-            retrievers = build_base_retrievers(chunks, documents, config["models"], pending)
 
-            for retriever_name in pending:
-                logs = [
-                    runlog.collect_query_log(
-                        retrievers[retriever_name], q, dataset_name, candidate_depth, rerank_fn, rerank_depth
-                    )
+            if is_derived(chunking_name, config):
+                spec = config["chunk_params"][chunking_name]
+                children = build_chunks(documents, spec["child"], config["chunk_params"][spec["child"]])
+                parent_of = parent_map(children, chunks)
+                make_logs = lambda name: derived_logs(run_dir, dataset_name, chunking_name, name, parent_of, config)  # noqa: E731
+            else:
+                retrievers = build_base_retrievers(chunks, documents, config["models"], pending)
+                make_logs = lambda name: [  # noqa: E731
+                    runlog.collect_query_log(retrievers[name], q, dataset_name, candidate_depth, rerank_fn, rerank_depth)
                     for q in queries
                 ]
+
+            for retriever_name in pending:
+                logs = make_logs(retriever_name)
                 runlog.write_query_logs(
                     runlog.candidates_path(run_dir, dataset_name, chunking_name, retriever_name), logs
                 )
-                gold = {(dataset_name, q.query_id): q for q in queries}
                 logged = runlog.LoggedFile(dataset_name, chunking_name, retriever_name, logs, config["rerank"])
-                for row in tables.summarize(tables.per_query_rows(logged, gold, k_values, budgets)):
-                    print(
-                        f"{dataset_name} | {chunking_name} | {retriever_name} | rerank={row['rerank']} | "
-                        f"{row['cut']}={row['depth']} -> P={row['precision']:.3f} R={row['recall']:.3f} "
-                        f"P_u={row['precision_unique']:.3f} R_u={row['recall_unique']:.3f}"
-                    )
+                _print_summary(logged, gold, k_values, budgets)
 
     # Models are in the local cache only now, so their revisions can be read.
     run_config["models"] = model_revisions(config["models"])

@@ -80,7 +80,7 @@ def toy_run(tmp_path, monkeypatch):
 
     config = {
         "datasets": ["legalbenchrag"],
-        "chunking": ["naive", "struct_a"],
+        "chunking": ["naive", "struct_c", "struct_a"],  # struct_c is derived from struct_a's logs
         "retrievers": ["bm25", "dense_generic"],
         "rerank": [False, True],
         "k_values": [1, 2],
@@ -89,7 +89,12 @@ def toy_run(tmp_path, monkeypatch):
         "candidate_depths": [4, 8, 20],  # 20 exceeds candidate_depth and is skipped
         "seed": 7,
         "models": {"dense_generic": "g", "dense_legalbert": "l", "reranker": "r"},
-        "chunk_params": {"naive": {"chunk_size": 60, "chunk_overlap": 15}, "struct_a": {"max_len": 60, "min_len": 20}},
+        "chunk_params": {
+            "naive": {"chunk_size": 60, "chunk_overlap": 15},
+            "struct_a": {"max_len": 60, "min_len": 20},
+            "struct_b": {"min_len": 20},
+            "struct_c": {"child": "struct_a", "parent": "struct_b"},
+        },
         "dev_subset": {"max_docs": 10, "max_queries_per_source": 5},
     }
     config_path = tmp_path / "experiments.yaml"
@@ -133,14 +138,14 @@ def test_run_writes_logs_and_results_that_recompute_reproduces(toy_run):
             assert all(c.rerank_rank is None for c in log.candidates[config["rerank_depth"]:])
 
     results = recompute.read_results(run_dir / runlog.RESULTS_FILE)
-    assert len(results) == 2 * 2 * 2 * 2  # chunkings x retrievers x rerank x k
+    assert len(results) == 3 * 2 * 2 * 2  # chunkings x retrievers x rerank x k
     assert recompute.compare(runlog.summarize_run(run_dir), results, tolerance=1e-12).ok
     assert recompute.main([str(run_dir), "--compare", str(run_dir / runlog.RESULTS_FILE)]) == 0
 
     # O2 tables: every configuration at every k and default budget, with R_unique.
     summary = recompute.read_results(run_dir / tables.TABLES_DIR / "summary.csv")
     per_chunking = 2 * 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS)) + 2 * 2
-    assert len(summary) == 2 * per_chunking
+    assert len(summary) == 3 * per_chunking
     assert all(0.0 <= float(row["recall_unique"]) <= 1.0 for row in summary)
     for name in ("per_query", "comparisons", "best"):
         assert (run_dir / tables.TABLES_DIR / f"{name}.csv").exists()
@@ -153,15 +158,31 @@ def test_run_writes_logs_and_results_that_recompute_reproduces(toy_run):
 
     # O4 rerank decomposition
     decomposition = recompute.read_results(run_dir / tables.TABLES_DIR / "rerank_decomposition.csv")
-    assert len(decomposition) == 2 * 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS))
+    assert len(decomposition) == 3 * 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS))
 
     # O8: fragmentation of the gold spans for every splitter
     frag = {row["chunking"]: row for row in recompute.read_results(run_dir / tables.TABLES_DIR / "fragmentation.csv")
             if row["source"] == "all"}
-    assert set(frag) == {"naive", "struct_a"}
+    assert set(frag) == {"naive", "struct_a", "struct_c"}
     assert all(int(row["n_spans"]) == 3 for row in frag.values())
     for row in decomposition:
         assert float(row["change"]) == pytest.approx(float(row["gained"]) - float(row["lost"]))
+
+
+def test_parent_child_logs_are_the_expanded_child_logs(toy_run):
+    from src.chunking.parent_child import expand_log, parent_map
+
+    run, _, config = toy_run
+    run_dir = run()
+    params = config["chunk_params"]
+    children = run_experiments.build_chunks(DOCS, "struct_a", params["struct_a"])
+    parents = run_experiments.build_chunks(DOCS, "struct_b", params["struct_b"])
+    mapping = parent_map(children, parents)
+    for retriever in ("bm25", "dense_generic"):
+        child_logs = runlog.read_query_logs(runlog.candidates_path(run_dir, "legalbenchrag", "struct_a", retriever))
+        parent_logs = runlog.read_query_logs(runlog.candidates_path(run_dir, "legalbenchrag", "struct_c", retriever))
+        assert parent_logs == [expand_log(log, mapping) for log in child_logs]
+        assert all(c.chunk_id.split("::")[1] == "struct_c" for log in parent_logs for c in log.candidates)
 
 
 def test_existing_run_is_not_overwritten(toy_run):

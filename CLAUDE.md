@@ -26,7 +26,7 @@ Sav kod je u `implementacija/`; komande se pokreću iz tog foldera. Detalji su u
 
 ```bash
 python -m src.eval.run_experiments --config configs/paper1.yaml --max-docs 15 --max-queries-per-source 15 --run-id <id>   # mreža i uzorak rada 1 (O1)
-python -m src.eval.run_experiments --config configs/experiments.yaml --run-id <id>   # mreža rada 2: + struct_a, struct_b
+python -m src.eval.run_experiments --config configs/experiments.yaml --run-id <id>   # mreža rada 2: + struct_a, struct_b, struct_c
 python -m src.eval.recompute runs/<id> --compare reference/paper1_reported.csv --partial      # O1: poređenje sa radom 1
 python -m src.eval.tables runs/<id>      # O2: tabele R_k / R_unique, po k i po budžetu
 python -m src.eval.stats runs/<id>       # O3: intervali, p-vrednosti, Holm
@@ -46,6 +46,7 @@ python -m pytest                         # testovi; ne traže modele ni podatke
 | `src/eval/rerank_effect.py` | Razlaganje efekta reranka po upitu (O4) |
 | `src/chunking/structure.py` | Parser strukture: ugovori (članovi, odeljci, nabrajanja, definicije) i politike privatnosti (O8) |
 | `src/chunking/structural.py` | Chunkeri `struct_a` (do 500 znakova) i `struct_b` (cela odredba) |
+| `src/chunking/parent_child.py` | `struct_c`: logovi izvedeni iz `struct_a` logova, vraća roditeljsku odredbu (`struct_b`) |
 | `src/eval/fragmentation.py` | Udeo gold spanova koji ceo staje u jedan pasus, po splitteru i pod-skupu |
 | `src/chunking/boundary_review.py` | Izvoz uzorka za ručnu proveru granica i računanje preciznosti i odziva |
 | `reference/paper1_reported.csv` | 21 konfiguracija iz rada 1 (tabele 4–5, odeljci 4.3–5), na 4 decimale |
@@ -62,7 +63,7 @@ Okruženje: pravi runovi traže `requirements.txt` (venv u WSL-u, prema README-u
 | O2 | R_unique i budžet karaktera | Janko i Matija | O1 | Kod gotov; čeka run |
 | O3 | Statistika | Janko i Matija | O1, O2 | Kod gotov; čeka run, pa provera zaključaka rada 1 (O3.6) |
 | O4 | Candidate recall pre reranka | Janko i Matija | O1 | Kod gotov; čeka run (za strukturne varijante čeka O8) |
-| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A i B gotovi i provereni na CUAD-u; čekaju ručnu proveru granica (O8.3), LegalBench-RAG podatke i run; C nije počet |
+| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi i provereni na CUAD-u; čekaju ručnu proveru granica (O8.3), LegalBench-RAG podatke i run |
 | O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | — |
 | O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
 
@@ -89,4 +90,9 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
 - **Potvrđeno: CUAD uzorak rada 1 je jedan ugovor.** Svih 15 upita samostalnog CUAD-a (prvih 15 ugovora, pa prvih 15 upita) dolazi iz `LIMEENERGYCO_09_09_1999-EX-10-DISTRIBUTOR AGREEMENT`; to su kategorije redom od Document Name do License Grant. Intervali po dokumentu za CUAD su zato degenerisani (p ≥ 0,5). Rad 1 to treba da navede, a uzorak za rad 2 treba popraviti (O5).
 - **O8, parser:** granica odredbe je blok posle praznog reda koji počinje oznakom. Kod spljoštenih ugovora granica je i oznaka usred reda posle kraja rečenice. Neoznačeni pasusi ostaju u jedinici, a `struct_a` deli po njima tek kada je jedinica duža od 500 znakova. Brojevi u zagradi priznaju se kao nabrajanje samo do 20, jer je „(30) days“ ostatak preloma.
 - **O8, prvi rezultat (svih 12.391 CUAD gold spanova):** ceo span staje u jedan pasus u 62,3% slučajeva kod fiksnih prozora, 84,7% kod `struct_a` (srednja dužina 319 znakova) i 99,5% kod `struct_b` (932). RCTS još nije izmeren, jer lokalno nema langchain-a.
-- **O8, varijanta C (parent–child) nije urađena.** Plan: indeks su pasusi `struct_a`, a vraća se ceo odeljak (`Unit.section`) odsečen na budžet. Može se izvesti iz logova `struct_a`, uz mapu pasus → odeljak, bez novog runa retrievera.
+- **Nazivi u parseru prema planu:** „član“ je u kodu `Unit.section` (nivo 1); „odeljak“ je `provision`, odnosno odredba poput 2.1 ili Section 4.1 sa svojim nabrajanjima, i to je pasus `struct_b`; „klauzula“ je jedinica, odnosno pasus `struct_a`.
+- **O8, varijanta C:**
+  - Indeks i reranker rade nad `struct_a` klauzulama. Svaki pogodak vraća svoj odeljak (pasus `struct_b` koji ga najviše preklapa). Odeljci idu redom prvog pogođenog deteta i seku se na budžet od početka.
+  - Logovi se izvode iz `struct_a` logova, bez sopstvenog indeksa.
+  - Na CUAD-u 97,3% pasusa A leži ceo u svom odeljku. Medijana je jedno dete po odeljku, pa se C razlikuje od A samo kod dugih odredbi.
+  - Moguća izmena: rez oko pogođene klauzule umesto od početka odeljka. Za sada je urađeno doslovno po planu.

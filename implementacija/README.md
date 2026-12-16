@@ -50,7 +50,7 @@ to materialize the unified `Document`/`Query` schema into `data/processed/`.
 # Smoke test on a small subset first (fast, ~20 docs/queries per dataset)
 python -m src.eval.run_experiments --dev
 
-# Paper 2's grid: fixed windows, RCTS and structure-aware variants A and B
+# Paper 2's grid: fixed windows, RCTS and structure-aware variants A, B and C
 python -m src.eval.run_experiments --config configs/experiments.yaml
 
 # Paper 1's grid and sample (fixed windows and RCTS; 60 LegalBench-RAG + 15 CUAD queries)
@@ -157,6 +157,7 @@ query's distinct gold characters:
 
 - `struct_a`: one unit per passage, up to 500 characters. Longer units are split at paragraphs, then sentences, then `;`/`:`, then spaces; passages under 100 characters join a neighbor in the same section.
 - `struct_b`: one whole provision per passage (with its enumerations and definitions), natural length. Compare it only at character budgets.
+- `struct_c`, parent–child (`src/chunking/parent_child.py`): the `struct_a` clauses are indexed and reranked, but each hit returns its `struct_b` provision. Provisions follow the order of their first retrieved clause and are cut to the budget. C has no index of its own; the runner derives its logs from the `struct_a` logs (`chunk_params.struct_c: {child: struct_a, parent: struct_b}`). Like B, compare it only at character budgets.
 
 Each run writes `tables/fragmentation.csv`: the share of gold spans that fit in one passage per splitter and sub-collection, and passage lengths. The same numbers are available without a run:
 

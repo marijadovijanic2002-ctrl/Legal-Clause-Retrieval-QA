@@ -10,6 +10,7 @@ chunking:
   - rcts
   - struct_a
   - struct_b
+  - struct_c
 
 retrievers:
   - bm25
@@ -56,6 +57,11 @@ chunk_params:
     min_len: 100
   struct_b:
     min_len: 100
+  # Variant C, parent-child: retrieve struct_a clauses, return their struct_b
+  # provisions. Derived from the struct_a logs; no index of its own.
+  struct_c:
+    child: struct_a
+    parent: struct_b
 
 dev_subset:
   max_docs: 10

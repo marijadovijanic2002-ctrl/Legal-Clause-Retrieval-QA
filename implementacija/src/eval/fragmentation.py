@@ -107,7 +107,7 @@ def write_rows(path: Path, rows: Sequence[dict]) -> None:
 def main(argv: list[str] | None = None) -> int:
     import yaml
 
-    from src.eval.run_experiments import CHUNKERS, build_chunks, load_dataset
+    from src.eval.run_experiments import CHUNKERS, load_dataset, passages
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default="configs/experiments.yaml")
@@ -120,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
 
     with open(args.config, encoding="utf-8") as f:
         config = yaml.safe_load(f)
+    if args.chunking:
+        config["chunking"] = args.chunking  # a derived chunking (struct_c) is measured on its parents
     subset = None
     if args.max_docs is not None or args.max_queries_per_source is not None:
         subset = {"max_docs": args.max_docs or 10**9, "max_queries_per_source": args.max_queries_per_source}
@@ -130,8 +132,8 @@ def main(argv: list[str] | None = None) -> int:
         if not documents:
             print(f"Skipping '{dataset}': no data")
             continue
-        for chunking in args.chunking or config["chunking"]:
-            chunks = build_chunks(documents, chunking, config["chunk_params"][chunking])
+        for chunking in config["chunking"]:
+            chunks = passages(documents, chunking, config)
             rows.extend(fragmentation_rows(dataset, chunking, documents, chunks, queries))
 
     print(f"{'dataset':<14} {'chunking':<9} {'source':<26} {'spans':>6} {'intact':>7} {'frag.':>6} {'passages':>9} {'mean len':>9}")
