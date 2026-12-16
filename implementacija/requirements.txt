@@ -22,3 +22,6 @@ bert-score
 
 # Demo app
 streamlit
+
+# Tests
+pytest

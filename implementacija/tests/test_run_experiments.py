@@ -1,0 +1,167 @@
+"""End-to-end test of the runner with toy data and fake retrievers: run
+directory, run config, gold, per-query logs, results.csv, resume."""
+
+import sys
+import types
+
+import pytest
+
+pytest.importorskip("yaml")
+pytest.importorskip("langchain_text_splitters")  # imported by src.chunking.rcts
+
+import yaml  # noqa: E402
+
+from src.data.schema import Document, GoldSpan, Query  # noqa: E402
+from src.eval import provenance, recompute, run_experiments, runlog  # noqa: E402
+from src.retrieval.base import ScoredChunk  # noqa: E402
+
+TEXT_A = (
+    "ARTICLE 1. Definitions. Affiliate means any entity controlling a party. "
+    "ARTICLE 2. Assignment. Neither party may assign this agreement, except to an Affiliate. "
+    "ARTICLE 3. Term. This agreement lasts five years unless terminated earlier."
+)
+TEXT_B = "Privacy policy. We collect your email address. We never sell personal data to third parties."
+DOCS = {
+    "docA": Document("docA", TEXT_A, "legalbenchrag_cuad"),
+    "docB": Document("docB", TEXT_B, "legalbenchrag_privacy_qa"),
+}
+
+
+def span(doc: Document, phrase: str) -> GoldSpan:
+    start = doc.text.index(phrase)
+    return GoldSpan(start, start + len(phrase))
+
+
+QUERIES = [
+    Query("q_assign", "docA", "may a party assign the agreement", [span(DOCS["docA"], "Neither party may assign this agreement, except to an Affiliate.")], "legalbenchrag_cuad"),
+    Query("q_term", "docA", "how long does the agreement last", [span(DOCS["docA"], "This agreement lasts five years")], "legalbenchrag_cuad"),
+    Query("q_sell", "docB", "do you sell personal data", [span(DOCS["docB"], "We never sell personal data to third parties.")], "legalbenchrag_privacy_qa"),
+]
+
+
+class WordOverlapRetriever:
+    """Ranks chunks by shared words with the question; ties by chunk order.
+    ``bias`` makes the two fake retrievers rank differently."""
+
+    def __init__(self, chunks, bias: int):
+        self._chunks = chunks
+        self._bias = bias
+
+    def query(self, question, k, doc_id=None):
+        words = set(question.lower().split())
+        scored = [
+            ScoredChunk(chunk=c, score=float(len(words & set(c.text.lower().split())) + (i % self._bias == 0)))
+            for i, c in enumerate(self._chunks)
+        ]
+        scored.sort(key=lambda sc: sc.score, reverse=True)
+        return scored[:k]
+
+
+class FakeCrossEncoder:
+    def __init__(self, name):
+        pass
+
+    def predict(self, pairs):
+        return [float(len(text) % 7) for _, text in pairs]
+
+
+@pytest.fixture
+def toy_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_experiments, "load_dataset", lambda name, subset: (DOCS, QUERIES))
+    monkeypatch.setattr(
+        run_experiments,
+        "build_base_retrievers",
+        lambda chunks, documents, models, names: {
+            n: WordOverlapRetriever(chunks, bias={"bm25": 2, "dense_generic": 3}[n]) for n in names
+        },
+    )
+    monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(CrossEncoder=FakeCrossEncoder))
+    monkeypatch.setattr(provenance, "model_revision", lambda name: "rev-" + name)
+
+    config = {
+        "datasets": ["legalbenchrag"],
+        "chunking": ["naive"],
+        "retrievers": ["bm25", "dense_generic"],
+        "rerank": [False, True],
+        "k_values": [1, 2],
+        "candidate_depth": 8,
+        "rerank_depth": 4,
+        "seed": 7,
+        "models": {"dense_generic": "g", "dense_legalbert": "l", "reranker": "r"},
+        "chunk_params": {"naive": {"chunk_size": 60, "chunk_overlap": 15}},
+        "dev_subset": {"max_docs": 10, "max_queries_per_source": 5},
+    }
+    config_path = tmp_path / "experiments.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    def run(**kwargs):
+        kwargs.setdefault("run_id", "toy")
+        return run_experiments.run(str(config_path), dev=True, runs_dir=str(tmp_path / "runs"), **kwargs)
+
+    return run, config_path, config
+
+
+def without_timing(path):
+    logs = runlog.read_query_logs(path)
+    return [(log.query_id, log.candidates) for log in logs]
+
+
+def test_run_writes_logs_and_results_that_recompute_reproduces(toy_run):
+    run, _, config = toy_run
+    run_dir = run(command=["test"])
+    n_chunks = len(run_experiments.build_chunks(DOCS, "naive", config["chunk_params"]["naive"]))
+    expected_depth = min(config["candidate_depth"], n_chunks)
+
+    run_config = runlog.read_run_config(run_dir)
+    assert run_config["seed"] == 7 and run_config["subset"] == {"max_docs": 10, "max_queries_per_source": 5}
+    assert run_config["models"]["reranker"] == {"name": "r", "revision": "rev-r"}
+    assert run_config["datasets"]["legalbenchrag"]["n_queries"] == 3
+    assert run_config["datasets"]["legalbenchrag"]["n_query_docs"] == 2
+    assert set(run_config["environment"]["libraries"]) == set(provenance.LIBRARIES)
+
+    gold = runlog.read_gold(run_dir / runlog.GOLD_FILE)
+    assert set(gold) == {("legalbenchrag", q.query_id) for q in QUERIES}
+
+    for retriever in ("bm25", "dense_generic"):
+        logs = runlog.read_query_logs(runlog.candidates_path(run_dir, "legalbenchrag", "naive", retriever))
+        assert [log.query_id for log in logs] == [q.query_id for q in QUERIES]
+        for log in logs:
+            assert len(log.candidates) == expected_depth
+            assert [c.rank for c in log.candidates] == list(range(1, expected_depth + 1))
+            assert sorted(c.rerank_rank for c in log.candidates if c.rerank_rank) == [1, 2, 3, 4]
+            assert all(c.rerank_rank is None for c in log.candidates[config["rerank_depth"]:])
+
+    results = recompute.read_results(run_dir / runlog.RESULTS_FILE)
+    assert len(results) == 2 * 2 * 2  # retrievers x rerank x k
+    assert recompute.compare(runlog.summarize_run(run_dir), results, tolerance=1e-12).ok
+    assert recompute.main([str(run_dir), "--compare", str(run_dir / runlog.RESULTS_FILE)]) == 0
+
+
+def test_existing_run_is_not_overwritten(toy_run):
+    run, _, _ = toy_run
+    run()
+    with pytest.raises(SystemExit, match="already exists"):
+        run()
+
+
+def test_resume_recreates_only_missing_logs(toy_run):
+    run, _, _ = toy_run
+    run_dir = run()
+    kept = runlog.candidates_path(run_dir, "legalbenchrag", "naive", "bm25")
+    missing = runlog.candidates_path(run_dir, "legalbenchrag", "naive", "dense_generic")
+    kept_bytes = kept.read_bytes()
+    expected = without_timing(missing)
+    missing.unlink()
+
+    run(resume=True)
+    assert kept.read_bytes() == kept_bytes  # untouched
+    assert without_timing(missing) == expected  # same candidates as the first time
+    assert len(runlog.read_run_config(run_dir)["resumed"]) == 1
+
+
+def test_resume_refuses_a_changed_config(toy_run):
+    run, config_path, config = toy_run
+    run()
+    config_path.write_text(yaml.safe_dump({**config, "k_values": [1, 3]}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="config"):
+        run(resume=True)

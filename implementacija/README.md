@@ -54,8 +54,34 @@ python -m src.eval.run_experiments --dev
 python -m src.eval.run_experiments --config configs/experiments.yaml
 ```
 
-Writes `results/results.csv` with Precision@k/Recall@k for every
-{retriever} x {chunking} x {rerank} x {k} combination.
+Each run gets its own directory, `runs/<run_id>/` (timestamp by default,
+or `--run-id paper1-grid`), holding the per-query logs every metric is
+computed from:
+
+| File | Content |
+|---|---|
+| `run_config.json` | config, query sample, seed, git commit, library versions, model revisions, corpus and gold fingerprints |
+| `gold.jsonl` | per query: gold document and character spans |
+| `candidates/<dataset>__<chunking>__<retriever>.jsonl` | per query: the first-stage top-100 (rank, score, offsets) and the cross-encoder score and rank of the top 50 |
+| `results.csv` | mean Precision@k/Recall@k for every {retriever} x {chunking} x {rerank} x {k}; also copied to `results/results.csv` |
+
+Both rerank settings and every k are views of the same candidate list, so
+the first stage runs once per query. A candidates file is written as soon as
+its retriever finishes; `--resume` continues an interrupted run and refuses
+to if the config, sample or data changed.
+
+Recompute the metrics from the logs alone, and compare them with an earlier
+results table (exit status 1 if any value differs by more than 1e-4):
+
+```bash
+python -m src.eval.recompute runs/<run_id> --compare results/results_grid.csv
+```
+
+Tests (no models or data needed):
+
+```bash
+python -m pytest
+```
 
 ## Results
 
@@ -96,8 +122,8 @@ Caveat: this is a bounded run for fast iteration, not the full-corpus grid
 the thesis's final numbers should cite — rerun with
 `python -m src.eval.run_experiments --config configs/experiments.yaml`
 (no `--max-docs`/`--max-queries-per-source`) on a machine that can sustain a
-multi-hour/multi-day CPU job, since `run_experiments.py` holds all rows in
-memory and only writes the CSV once at the end (no checkpointing).
+multi-hour/multi-day CPU job; if it is interrupted, rerun the same command
+with `--run-id <id> --resume`.
 
 ## Demo app
 

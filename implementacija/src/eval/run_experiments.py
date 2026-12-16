@@ -1,22 +1,39 @@
+"""Runs the retrieval grid and logs every query (plan step O1).
+
+For each (dataset, chunking, retriever) the first stage runs once per query
+down to ``candidate_depth``; the cross-encoder scores the top
+``rerank_depth``. The per-query logs go to ``runs/<run_id>/`` (layout in
+``src/eval/runlog.py``) and every number in ``results.csv`` is computed
+from those logs, so ``python -m src.eval.recompute`` reproduces it exactly.
+"""
+
 import argparse
-import csv
+import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
-from sentence_transformers import CrossEncoder
 
 from src.chunking.metadata import build_embedding_text
 from src.chunking.naive import Chunk, chunk_naive
 from src.chunking.rcts import chunk_rcts
 from src.data import cuad_loader, legalbenchrag_loader
 from src.data.schema import Document, Query
-from src.eval.metrics import mean_precision_recall_at_k
-from src.retrieval.bm25 import BM25Retriever
-from src.retrieval.dense import DenseRetriever
-from src.retrieval.hybrid import HybridRetriever
-from src.retrieval.reranker import RerankingRetriever
+from src.eval import provenance, runlog
 
 CHUNKERS = {"naive": chunk_naive, "rcts": chunk_rcts}
+
+# Retriever -> the base indexes it is built from.
+RETRIEVER_PARTS = {
+    "bm25": {"bm25"},
+    "dense_generic": {"dense_generic"},
+    "dense_legalbert": {"dense_legalbert"},
+    "hybrid_generic": {"bm25", "dense_generic"},
+    "hybrid_legalbert": {"bm25", "dense_legalbert"},
+}
+
+# Changing any of these makes an existing run directory a different run.
+RESUME_KEYS = ["config", "subset", "seed", "candidate_depth", "rerank_depth", "datasets", "gold_sha256"]
 
 
 def load_dataset(name: str, dev_subset: dict | None) -> tuple[dict[str, Document], list[Query]]:
@@ -62,30 +79,64 @@ def build_chunks(documents: dict[str, Document], chunking_name: str, chunk_param
     return chunks
 
 
-def build_base_retrievers(chunks: list[Chunk], documents: dict[str, Document], models: dict) -> dict:
-    """Builds each first-stage retriever once per chunking strategy so
-    hybrid variants reuse the same indexed BM25/dense objects instead of
-    re-embedding the corpus twice."""
+def build_base_retrievers(
+    chunks: list[Chunk], documents: dict[str, Document], models: dict, names: list[str] | None = None
+) -> dict:
+    """Builds each first-stage index once per chunking strategy so hybrid
+    variants reuse the same BM25/dense objects instead of re-embedding the
+    corpus twice. Only the indexes that ``names`` need are built, so a
+    resumed run does not re-embed for retrievers it already logged."""
+    from src.retrieval.bm25 import BM25Retriever
+    from src.retrieval.dense import DenseRetriever
+    from src.retrieval.hybrid import HybridRetriever
+
+    names = list(names or RETRIEVER_PARTS)
+    parts = set().union(*(RETRIEVER_PARTS[n] for n in names))
 
     def embed_fn(chunk: Chunk) -> str:
         return build_embedding_text(chunk, documents[chunk.doc_id])
 
-    bm25 = BM25Retriever()
-    bm25.index(chunks)
+    built: dict = {}
+    if "bm25" in parts:
+        built["bm25"] = BM25Retriever()
+        built["bm25"].index(chunks)
+    for dense_name in ("dense_generic", "dense_legalbert"):
+        if dense_name in parts:
+            built[dense_name] = DenseRetriever(models[dense_name], embed_fn=embed_fn)
+            built[dense_name].index(chunks)
+    if "hybrid_generic" in names:
+        built["hybrid_generic"] = HybridRetriever(built["bm25"], built["dense_generic"])
+    if "hybrid_legalbert" in names:
+        built["hybrid_legalbert"] = HybridRetriever(built["bm25"], built["dense_legalbert"])
+    return {n: built[n] for n in names}
 
-    dense_generic = DenseRetriever(models["dense_generic"], embed_fn=embed_fn)
-    dense_generic.index(chunks)
 
-    dense_legalbert = DenseRetriever(models["dense_legalbert"], embed_fn=embed_fn)
-    dense_legalbert.index(chunks)
+def model_revisions(models: dict) -> dict:
+    return {key: {"name": name, "revision": provenance.model_revision(name)} for key, name in models.items()}
 
-    return {
-        "bm25": bm25,
-        "dense_generic": dense_generic,
-        "dense_legalbert": dense_legalbert,
-        "hybrid_generic": HybridRetriever(bm25, dense_generic),
-        "hybrid_legalbert": HybridRetriever(bm25, dense_legalbert),
-    }
+
+def prepare_run_dir(run_dir: Path, run_config: dict, resume: bool) -> dict:
+    """Creates the run directory, or checks that a resumed one was made with
+    the same config, sample and data. Returns the run config to keep."""
+    config_path = run_dir / runlog.RUN_CONFIG_FILE
+    if config_path.exists():
+        if not resume:
+            raise SystemExit(f"{run_dir} already exists; pass --resume to continue it or pick another --run-id")
+        stored = runlog.read_run_config(run_dir)
+        changed = [key for key in RESUME_KEYS if stored.get(key) != run_config.get(key)]
+        if changed:
+            raise SystemExit(f"Cannot resume {run_dir}: {', '.join(changed)} differ from the stored run")
+        stored.setdefault("resumed", []).append(
+            {
+                "at": run_config["created_at"],
+                "git": run_config["git"],
+                "command": run_config["command"],
+                "environment": run_config["environment"],
+            }
+        )
+        return stored
+    run_dir.mkdir(parents=True, exist_ok=True)
+    return run_config
 
 
 def run(
@@ -94,7 +145,11 @@ def run(
     output_path: str | None = None,
     max_docs: int | None = None,
     max_queries_per_source: int | None = None,
-) -> None:
+    runs_dir: str = "runs",
+    run_id: str | None = None,
+    resume: bool = False,
+    command: list[str] | None = None,
+) -> Path:
     with open(config_path, encoding="utf-8") as f:
         config = yaml.safe_load(f)
 
@@ -105,72 +160,121 @@ def run(
         }
     else:
         dev_subset = config["dev_subset"] if dev else None
-    output_path = Path(output_path or config["output"])
-    output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Loaded once and reused by every RerankingRetriever in the grid instead
-    # of reloading the same cross-encoder weights for each (dataset,
-    # chunking, retriever) combination.
-    cross_encoder = CrossEncoder(config["models"]["reranker"]) if True in config["rerank"] else None
+    k_values = config["k_values"]
+    candidate_depth = config.get("candidate_depth", runlog.DEFAULT_CANDIDATE_DEPTH)
+    rerank_depth = config.get("rerank_depth", runlog.DEFAULT_RERANK_DEPTH)
+    if not max(k_values) <= rerank_depth <= candidate_depth:
+        raise ValueError("Need max(k_values) <= rerank_depth <= candidate_depth")
+    use_rerank = True in config["rerank"]
+    seed = config.get("seed", 0)
+    provenance.set_seeds(seed)
 
-    rows: list[dict] = []
-
+    datasets: dict[str, tuple[dict[str, Document], list[Query]]] = {}
     for dataset_name in config["datasets"]:
         documents, queries = load_dataset(dataset_name, dev_subset)
         if not documents or not queries:
             print(f"Skipping '{dataset_name}': no data found (see README for download steps).")
             continue
+        datasets[dataset_name] = (documents, queries)
+    if not datasets:
+        raise SystemExit("No dataset has data; nothing to run.")
 
+    gold_queries = {name: queries for name, (_, queries) in datasets.items()}
+    run_id = run_id or datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_dir = Path(runs_dir) / run_id
+    run_config = prepare_run_dir(
+        run_dir,
+        {
+            "run_id": run_id,
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "command": command,
+            "config_path": str(config_path),
+            "config": config,
+            "subset": dev_subset,
+            "sampling": provenance.SAMPLING_RULE,
+            "seed": seed,
+            "candidate_depth": candidate_depth,
+            "rerank_depth": rerank_depth,
+            "datasets": {name: provenance.dataset_stats(docs, qs) for name, (docs, qs) in datasets.items()},
+            "gold_sha256": provenance.sha256_lines(runlog.gold_lines(gold_queries)),
+            "git": provenance.git_state(),
+            "environment": provenance.environment(),
+            "models": model_revisions(config["models"]),
+        },
+        resume,
+    )
+    runlog.write_run_config(run_dir, run_config)
+    runlog.write_gold(run_dir / runlog.GOLD_FILE, gold_queries)
+
+    rerank_fn = None
+    if use_rerank:
+        from sentence_transformers import CrossEncoder
+
+        # Loaded once and shared by every (dataset, chunking, retriever).
+        cross_encoder = CrossEncoder(config["models"]["reranker"])
+
+        def rerank_fn(question: str, texts: list[str]):
+            # Same input as RerankingRetriever: the raw chunk text, no metadata header.
+            return cross_encoder.predict([(question, text) for text in texts])
+
+    for dataset_name, (documents, queries) in datasets.items():
         for chunking_name in config["chunking"]:
-            chunk_params = config["chunk_params"][chunking_name]
-            chunks = build_chunks(documents, chunking_name, chunk_params)
-            base_retrievers = build_base_retrievers(chunks, documents, config["models"])
+            pending = [
+                name
+                for name in config["retrievers"]
+                if not (resume and runlog.candidates_path(run_dir, dataset_name, chunking_name, name).exists())
+            ]
+            if not pending:
+                print(f"{dataset_name} | {chunking_name}: already logged, skipping")
+                continue
+            chunks = build_chunks(documents, chunking_name, config["chunk_params"][chunking_name])
+            retrievers = build_base_retrievers(chunks, documents, config["models"], pending)
 
-            for retriever_name in config["retrievers"]:
-                base = base_retrievers[retriever_name]
-
-                for rerank in config["rerank"]:
-                    retriever = (
-                        RerankingRetriever(base, cross_encoder=cross_encoder) if rerank else base
+            for retriever_name in pending:
+                logs = [
+                    runlog.collect_query_log(
+                        retrievers[retriever_name], q, dataset_name, candidate_depth, rerank_fn, rerank_depth
+                    )
+                    for q in queries
+                ]
+                runlog.write_query_logs(
+                    runlog.candidates_path(run_dir, dataset_name, chunking_name, retriever_name), logs
+                )
+                gold = {(dataset_name, q.query_id): q for q in queries}
+                for row in runlog.summarize(logs, gold, chunking_name, retriever_name, k_values, config["rerank"]):
+                    print(
+                        f"{dataset_name} | {chunking_name} | {retriever_name} | "
+                        f"rerank={row['rerank']} | k={row['k']} -> P={row['precision']:.3f} R={row['recall']:.3f}"
                     )
 
-                    max_k = max(config["k_values"])
-                    per_query_results = [retriever.query(q.question, max_k) for q in queries]
+    # Models are in the local cache only now, so their revisions can be read.
+    run_config["models"] = model_revisions(config["models"])
+    runlog.write_run_config(run_dir, run_config)
 
-                    for k in config["k_values"]:
-                        precision, recall = mean_precision_recall_at_k(per_query_results, queries, k)
-                        rows.append(
-                            {
-                                "dataset": dataset_name,
-                                "chunking": chunking_name,
-                                "retriever": retriever_name,
-                                "rerank": rerank,
-                                "k": k,
-                                "precision": precision,
-                                "recall": recall,
-                                "n_queries": len(queries),
-                            }
-                        )
-                        print(
-                            f"{dataset_name} | {chunking_name} | {retriever_name} | "
-                            f"rerank={rerank} | k={k} -> P={precision:.3f} R={recall:.3f}"
-                        )
-
-    with open(output_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()) if rows else [])
-        writer.writeheader()
-        writer.writerows(rows)
-    print(f"Wrote {len(rows)} rows to {output_path}")
+    rows = runlog.summarize_run(run_dir)
+    runlog.write_results(run_dir / runlog.RESULTS_FILE, rows)
+    print(f"Wrote {len(rows)} rows to {run_dir / runlog.RESULTS_FILE}")
+    output_path = output_path or config.get("output")
+    if output_path:
+        runlog.write_results(Path(output_path), rows)
+        print(f"Wrote {len(rows)} rows to {output_path}")
+    return run_dir
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/experiments.yaml")
     parser.add_argument("--dev", action="store_true", help="Run on a small subset for fast iteration")
-    parser.add_argument("--output", default=None)
+    parser.add_argument("--output", default=None, help="Also write results.csv here (default: config output)")
     parser.add_argument("--max-docs", type=int, default=None, help="Override subset doc cap per dataset")
     parser.add_argument(
         "--max-queries-per-source", type=int, default=None, help="Override subset query cap per source"
+    )
+    parser.add_argument("--runs-dir", default="runs", help="Parent directory of run directories")
+    parser.add_argument("--run-id", default=None, help="Run directory name (default: timestamp)")
+    parser.add_argument(
+        "--resume", action="store_true", help="Continue an interrupted run; skips logs that already exist"
     )
     args = parser.parse_args()
     run(
@@ -179,4 +283,8 @@ if __name__ == "__main__":
         output_path=args.output,
         max_docs=args.max_docs,
         max_queries_per_source=args.max_queries_per_source,
+        runs_dir=args.runs_dir,
+        run_id=args.run_id,
+        resume=args.resume,
+        command=sys.argv,
     )

@@ -1,8 +1,26 @@
-from sentence_transformers import CrossEncoder
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from src.retrieval.base import Retriever, ScoredChunk
 
+if TYPE_CHECKING:
+    from sentence_transformers import CrossEncoder
+
 DEFAULT_CANDIDATE_K = 50
+
+
+def rerank_order(scores: Sequence[float]) -> list[int]:
+    """Indices of the candidates sorted by rerank score, best first.
+
+    Python's sort is stable (also with ``reverse=True``), so candidates with
+    equal scores keep their first-stage order. Both ``RerankingRetriever``
+    and the per-query run logs (``src/eval/runlog.py``) order candidates
+    with this function, so a ranking rebuilt from the logs is the ranking
+    the retriever returned.
+    """
+    return sorted(range(len(scores)), key=lambda i: float(scores[i]), reverse=True)
 
 
 class RerankingRetriever:
@@ -23,7 +41,11 @@ class RerankingRetriever:
         # Loading a CrossEncoder is expensive; callers building many
         # RerankingRetrievers with the same model_name should load it once
         # and pass it in via `cross_encoder` instead of reloading per instance.
-        self._cross_encoder = cross_encoder or CrossEncoder(model_name)
+        if cross_encoder is None:
+            from sentence_transformers import CrossEncoder  # heavy import, deferred
+
+            cross_encoder = CrossEncoder(model_name)
+        self._cross_encoder = cross_encoder
         self._candidate_k = candidate_k
 
     def index(self, chunks) -> None:
@@ -38,9 +60,7 @@ class RerankingRetriever:
         pairs = [(question, sc.chunk.text) for sc in candidates]
         rerank_scores = self._cross_encoder.predict(pairs)
 
-        reranked = [
-            ScoredChunk(chunk=sc.chunk, score=float(score))
-            for sc, score in zip(candidates, rerank_scores)
+        return [
+            ScoredChunk(chunk=candidates[i].chunk, score=float(rerank_scores[i]))
+            for i in rerank_order(rerank_scores)[:k]
         ]
-        reranked.sort(key=lambda sc: sc.score, reverse=True)
-        return reranked[:k]

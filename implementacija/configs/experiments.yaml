@@ -19,6 +19,13 @@ rerank:
 
 k_values: [1, 5, 10]
 
+# Per-query logs (plan step O1): every query keeps its first-stage ranking
+# down to candidate_depth (top-20/50/100 candidate recall, step O4); the
+# cross-encoder rescores the top rerank_depth, 50 as in paper 1.
+candidate_depth: 100
+rerank_depth: 50
+seed: 42
+
 models:
   dense_generic: sentence-transformers/all-mpnet-base-v2
   dense_legalbert: nlpaueb/legal-bert-base-uncased
@@ -36,4 +43,5 @@ dev_subset:
   max_docs: 10
   max_queries_per_source: 5
 
+# results.csv is always written to runs/<run_id>/; also copied here.
 output: results/results.csv
