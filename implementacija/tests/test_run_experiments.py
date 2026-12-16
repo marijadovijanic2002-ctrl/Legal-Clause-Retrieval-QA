@@ -8,7 +8,6 @@ import types
 import pytest
 
 pytest.importorskip("yaml")
-pytest.importorskip("langchain_text_splitters")  # imported by src.chunking.rcts
 
 import yaml  # noqa: E402
 
@@ -81,7 +80,7 @@ def toy_run(tmp_path, monkeypatch):
 
     config = {
         "datasets": ["legalbenchrag"],
-        "chunking": ["naive"],
+        "chunking": ["naive", "struct_a"],
         "retrievers": ["bm25", "dense_generic"],
         "rerank": [False, True],
         "k_values": [1, 2],
@@ -90,7 +89,7 @@ def toy_run(tmp_path, monkeypatch):
         "candidate_depths": [4, 8, 20],  # 20 exceeds candidate_depth and is skipped
         "seed": 7,
         "models": {"dense_generic": "g", "dense_legalbert": "l", "reranker": "r"},
-        "chunk_params": {"naive": {"chunk_size": 60, "chunk_overlap": 15}},
+        "chunk_params": {"naive": {"chunk_size": 60, "chunk_overlap": 15}, "struct_a": {"max_len": 60, "min_len": 20}},
         "dev_subset": {"max_docs": 10, "max_queries_per_source": 5},
     }
     config_path = tmp_path / "experiments.yaml"
@@ -134,13 +133,14 @@ def test_run_writes_logs_and_results_that_recompute_reproduces(toy_run):
             assert all(c.rerank_rank is None for c in log.candidates[config["rerank_depth"]:])
 
     results = recompute.read_results(run_dir / runlog.RESULTS_FILE)
-    assert len(results) == 2 * 2 * 2  # retrievers x rerank x k
+    assert len(results) == 2 * 2 * 2 * 2  # chunkings x retrievers x rerank x k
     assert recompute.compare(runlog.summarize_run(run_dir), results, tolerance=1e-12).ok
     assert recompute.main([str(run_dir), "--compare", str(run_dir / runlog.RESULTS_FILE)]) == 0
 
     # O2 tables: every configuration at every k and default budget, with R_unique.
     summary = recompute.read_results(run_dir / tables.TABLES_DIR / "summary.csv")
-    assert len(summary) == 2 * 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS)) + 2 * 2
+    per_chunking = 2 * 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS)) + 2 * 2
+    assert len(summary) == 2 * per_chunking
     assert all(0.0 <= float(row["recall_unique"]) <= 1.0 for row in summary)
     for name in ("per_query", "comparisons", "best"):
         assert (run_dir / tables.TABLES_DIR / f"{name}.csv").exists()
@@ -153,7 +153,13 @@ def test_run_writes_logs_and_results_that_recompute_reproduces(toy_run):
 
     # O4 rerank decomposition
     decomposition = recompute.read_results(run_dir / tables.TABLES_DIR / "rerank_decomposition.csv")
-    assert len(decomposition) == 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS))
+    assert len(decomposition) == 2 * 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS))
+
+    # O8: fragmentation of the gold spans for every splitter
+    frag = {row["chunking"]: row for row in recompute.read_results(run_dir / tables.TABLES_DIR / "fragmentation.csv")
+            if row["source"] == "all"}
+    assert set(frag) == {"naive", "struct_a"}
+    assert all(int(row["n_spans"]) == 3 for row in frag.values())
     for row in decomposition:
         assert float(row["change"]) == pytest.approx(float(row["gained"]) - float(row["lost"]))
 

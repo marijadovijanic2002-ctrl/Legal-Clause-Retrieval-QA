@@ -50,8 +50,11 @@ to materialize the unified `Document`/`Query` schema into `data/processed/`.
 # Smoke test on a small subset first (fast, ~20 docs/queries per dataset)
 python -m src.eval.run_experiments --dev
 
-# Full grid
+# Paper 2's grid: fixed windows, RCTS and structure-aware variants A and B
 python -m src.eval.run_experiments --config configs/experiments.yaml
+
+# Paper 1's grid and sample (fixed windows and RCTS; 60 LegalBench-RAG + 15 CUAD queries)
+python -m src.eval.run_experiments --config configs/paper1.yaml --max-docs 15 --max-queries-per-source 15 --run-id paper1-grid
 ```
 
 Each run gets its own directory, `runs/<run_id>/` (timestamp by default,
@@ -141,6 +144,32 @@ query's distinct gold characters:
 |---|---|
 | `rerank_per_query.csv` | the decomposition per query, configuration and depth |
 | `rerank_decomposition.csv` | means per configuration and depth, queries that rose/dropped, `candidate_share_of_miss` |
+
+### Structure-aware chunking (plan step O8)
+
+`src/chunking/structure.py` parses a document into structural units.
+
+- **Contracts:** articles, exhibits, capitals headings, `Section 5.2`, `5.2`, definitions, recitals and `(a)`/`(i)` enumerations at block starts; numbered markers also mid-line in contracts whose line breaks were lost.
+- **Not boundaries:** page noise, page-break continuations and running headers.
+- **Privacy policies:** headings, paragraphs and bullets by line.
+
+`src/chunking/structural.py` turns the units into passages:
+
+- `struct_a`: one unit per passage, up to 500 characters. Longer units are split at paragraphs, then sentences, then `;`/`:`, then spaces; passages under 100 characters join a neighbor in the same section.
+- `struct_b`: one whole provision per passage (with its enumerations and definitions), natural length. Compare it only at character budgets.
+
+Each run writes `tables/fragmentation.csv`: the share of gold spans that fit in one passage per splitter and sub-collection, and passage lengths. The same numbers are available without a run:
+
+```bash
+python -m src.eval.fragmentation --datasets cuad --chunking naive struct_a struct_b
+```
+
+Boundary check by hand (20 documents per sub-collection). The reviewer deletes wrong `⟦B:...⟧` tokens and adds `⟦+⟧` where a boundary is missing; `score` then reports boundary precision and recall:
+
+```bash
+python -m src.chunking.boundary_review export --out annotations/boundaries --per-source 20
+python -m src.chunking.boundary_review score --out annotations/boundaries
+```
 
 Tests (no models or data needed):
 

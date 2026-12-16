@@ -1,5 +1,3 @@
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-
 from src.chunking.naive import Chunk
 from src.data.schema import Document
 
@@ -9,6 +7,8 @@ def chunk_rcts(document: Document, chunk_size: int = 500, chunk_overlap: int = 5
     (paragraph, sentence, word) instead of naive fixed offsets, which the
     cited literature (UCL RAG paper, Metadata-DPO paper) finds outperforms
     naive chunking for legal text."""
+    from langchain_text_splitters import RecursiveCharacterTextSplitter  # deferred: optional at import time
+
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,

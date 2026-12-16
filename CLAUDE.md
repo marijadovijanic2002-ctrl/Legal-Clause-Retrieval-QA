@@ -25,11 +25,14 @@ Studija pronalaženja pravnih dokaza na nivou karaktera (chunking, retrieveri, r
 Sav kod je u `implementacija/`; komande se pokreću iz tog foldera. Detalji su u [implementacija/README.md](implementacija/README.md).
 
 ```bash
-python -m src.eval.run_experiments --max-docs 15 --max-queries-per-source 15 --run-id <id>   # glavni run rada 1 (60 + 15 upita)
+python -m src.eval.run_experiments --config configs/paper1.yaml --max-docs 15 --max-queries-per-source 15 --run-id <id>   # mreža i uzorak rada 1 (O1)
+python -m src.eval.run_experiments --config configs/experiments.yaml --run-id <id>   # mreža rada 2: + struct_a, struct_b
 python -m src.eval.recompute runs/<id> --compare reference/paper1_reported.csv --partial      # O1: poređenje sa radom 1
 python -m src.eval.tables runs/<id>      # O2: tabele R_k / R_unique, po k i po budžetu
 python -m src.eval.stats runs/<id>       # O3: intervali, p-vrednosti, Holm
 python -m src.eval.rerank_effect runs/<id>   # O4: dobijeno/izgubljeno, promašaj kandidata/redosleda
+python -m src.eval.fragmentation --datasets cuad --chunking naive struct_a struct_b   # O8.7, radi i bez runa
+python -m src.chunking.boundary_review export|score --out annotations/boundaries     # O8.3 ručna provera granica
 python -m pytest                         # testovi; ne traže modele ni podatke
 ```
 
@@ -41,11 +44,15 @@ python -m pytest                         # testovi; ne traže modele ni podatke
 | `src/eval/tables.py` | `runs/<id>/tables/`: per_query, summary, comparisons, contrasts, best; dubine `k`, `chars` (budžet) i `candidates` (top-n prvog stepena, O4) |
 | `src/eval/stats.py` | Upareni bootstrap i permutacioni test po dokumentu, Holm |
 | `src/eval/rerank_effect.py` | Razlaganje efekta reranka po upitu (O4) |
+| `src/chunking/structure.py` | Parser strukture: ugovori (članovi, odeljci, nabrajanja, definicije) i politike privatnosti (O8) |
+| `src/chunking/structural.py` | Chunkeri `struct_a` (do 500 znakova) i `struct_b` (cela odredba) |
+| `src/eval/fragmentation.py` | Udeo gold spanova koji ceo staje u jedan pasus, po splitteru i pod-skupu |
+| `src/chunking/boundary_review.py` | Izvoz uzorka za ručnu proveru granica i računanje preciznosti i odziva |
 | `reference/paper1_reported.csv` | 21 konfiguracija iz rada 1 (tabele 4–5, odeljci 4.3–5), na 4 decimale |
 
 Nazivi iz rada u kodu: fiksni prozori = `naive`, RCTS = `rcts`; MPNet = `dense_generic`, LEGAL-BERT = `dense_legalbert`, BM25 + MPNet = `hybrid_generic`, BM25 + LEGAL-BERT = `hybrid_legalbert`; kolekcije `legalbenchrag` i `cuad`.
 
-Okruženje: pravi runovi traže `requirements.txt` (venv u WSL-u, prema README-u) i podatke u `implementacija/data/raw/`. Lokalni Windows Python nema sentence-transformers, faiss, rank_bm25 ni langchain; bez njih testovi prolaze, a test celog runnera se preskače.
+Okruženje: pravi runovi traže `requirements.txt` (venv u WSL-u, prema README-u) i podatke u `implementacija/data/raw/`. Lokalni Windows Python nema sentence-transformers, faiss, rank_bm25 ni langchain; svi testovi ipak prolaze. CUAD je skinut u `data/raw/cuad/`. LegalBench-RAG (Dropbox folder iz njihovog README-a) ne može da se skine automatski i treba ga skinuti ručno u `data/raw/legalbenchrag/{corpus,benchmarks}`.
 
 ## Koraci i stanje
 
@@ -55,7 +62,7 @@ Okruženje: pravi runovi traže `requirements.txt` (venv u WSL-u, prema README-u
 | O2 | R_unique i budžet karaktera | Janko i Matija | O1 | Kod gotov; čeka run |
 | O3 | Statistika | Janko i Matija | O1, O2 | Kod gotov; čeka run, pa provera zaključaka rada 1 (O3.6) |
 | O4 | Candidate recall pre reranka | Janko i Matija | O1 | Kod gotov; čeka run (za strukturne varijante čeka O8) |
-| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | — |
+| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A i B gotovi i provereni na CUAD-u; čekaju ručnu proveru granica (O8.3), LegalBench-RAG podatke i run; C nije počet |
 | O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | — |
 | O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
 
@@ -79,4 +86,7 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Bootstrap i test zamene znaka rade po dokumentu; test je tačan kada obuhvata najviše 12 dokumenata.
   - Holm familija: vrsta poređenja × metrika × vrsta dubine.
 - **O4.2 iz plana je preformulisan.** Plan kaže da se za upite čiji recall padne posle reranka razvrsta uzrok na (a) nije bio u top-50 i (b) reranker ga je spustio. Reranker preuređuje top-50 istog prvog stepena, pa je pad uvek (b). Podela kandidat/redosled se zato primenjuje na ono što posle reranka nedostaje (`missed_candidates` + `missed_order`), a promena se razlaže na `gained` − `lost`.
-- **Za proveru (O1/O3):** samostalni CUAD uzorak (prvih 15 ugovora, pa prvih 15 upita) verovatno dolazi iz samo 1–2 ugovora. Potvrdi preko `n_query_docs` u `run_config.json`. Ako je tako, intervali po dokumentu za CUAD su degenerisani i uzorak treba popraviti u O5.
+- **Potvrđeno: CUAD uzorak rada 1 je jedan ugovor.** Svih 15 upita samostalnog CUAD-a (prvih 15 ugovora, pa prvih 15 upita) dolazi iz `LIMEENERGYCO_09_09_1999-EX-10-DISTRIBUTOR AGREEMENT`; to su kategorije redom od Document Name do License Grant. Intervali po dokumentu za CUAD su zato degenerisani (p ≥ 0,5). Rad 1 to treba da navede, a uzorak za rad 2 treba popraviti (O5).
+- **O8, parser:** granica odredbe je blok posle praznog reda koji počinje oznakom. Kod spljoštenih ugovora granica je i oznaka usred reda posle kraja rečenice. Neoznačeni pasusi ostaju u jedinici, a `struct_a` deli po njima tek kada je jedinica duža od 500 znakova. Brojevi u zagradi priznaju se kao nabrajanje samo do 20, jer je „(30) days“ ostatak preloma.
+- **O8, prvi rezultat (svih 12.391 CUAD gold spanova):** ceo span staje u jedan pasus u 62,3% slučajeva kod fiksnih prozora, 84,7% kod `struct_a` (srednja dužina 319 znakova) i 99,5% kod `struct_b` (932). RCTS još nije izmeren, jer lokalno nema langchain-a.
+- **O8, varijanta C (parent–child) nije urađena.** Plan: indeks su pasusi `struct_a`, a vraća se ceo odeljak (`Unit.section`) odsečen na budžet. Može se izvesti iz logova `struct_a`, uz mapu pasus → odeljak, bez novog runa retrievera.

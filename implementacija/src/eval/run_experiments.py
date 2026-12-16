@@ -21,11 +21,12 @@ import yaml
 from src.chunking.metadata import build_embedding_text
 from src.chunking.naive import Chunk, chunk_naive
 from src.chunking.rcts import chunk_rcts
+from src.chunking.structural import chunk_struct_a, chunk_struct_b
 from src.data import cuad_loader, legalbenchrag_loader
 from src.data.schema import Document, Query
-from src.eval import provenance, rerank_effect, runlog, stats, tables
+from src.eval import fragmentation, provenance, rerank_effect, runlog, stats, tables
 
-CHUNKERS = {"naive": chunk_naive, "rcts": chunk_rcts}
+CHUNKERS = {"naive": chunk_naive, "rcts": chunk_rcts, "struct_a": chunk_struct_a, "struct_b": chunk_struct_b}
 
 # Retriever -> the base indexes it is built from.
 RETRIEVER_PARTS = {
@@ -223,8 +224,12 @@ def run(
             # Same input as RerankingRetriever: the raw chunk text, no metadata header.
             return cross_encoder.predict([(question, text) for text in texts])
 
+    fragmentation_rows = []
     for dataset_name, (documents, queries) in datasets.items():
         for chunking_name in config["chunking"]:
+            # Chunking is cheap; every run reports fragmentation for every splitter (O8).
+            chunks = build_chunks(documents, chunking_name, config["chunk_params"][chunking_name])
+            fragmentation_rows += fragmentation.fragmentation_rows(dataset_name, chunking_name, documents, chunks, queries)
             pending = [
                 name
                 for name in config["retrievers"]
@@ -233,7 +238,6 @@ def run(
             if not pending:
                 print(f"{dataset_name} | {chunking_name}: already logged, skipping")
                 continue
-            chunks = build_chunks(documents, chunking_name, config["chunk_params"][chunking_name])
             retrievers = build_base_retrievers(chunks, documents, config["models"], pending)
 
             for retriever_name in pending:
@@ -263,6 +267,7 @@ def run(
     runlog.write_results(run_dir / runlog.RESULTS_FILE, rows)
     print(f"Wrote {len(rows)} rows to {run_dir / runlog.RESULTS_FILE}")
     print(f"Wrote evidence-coverage tables to {tables.write_tables(run_dir, budgets)}")
+    fragmentation.write_rows(run_dir / tables.TABLES_DIR / "fragmentation.csv", fragmentation_rows)
     print(f"Wrote paired statistics to {stats.write_stats(run_dir, budgets, seed=seed)}")
     if use_rerank:
         print(f"Wrote rerank decomposition to {rerank_effect.write(run_dir, budgets)}")

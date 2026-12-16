@@ -2,9 +2,14 @@ datasets:
   - legalbenchrag
   - cuad
 
+# Paper 2: the two baselines of paper 1 and structure-aware chunking (O8).
+# struct_b has natural-length passages: compare it only at character budgets.
+# configs/paper1.yaml keeps paper 1's grid for the O1 reproduction check.
 chunking:
   - naive
   - rcts
+  - struct_a
+  - struct_b
 
 retrievers:
   - bm25
@@ -46,6 +51,11 @@ chunk_params:
   rcts:
     chunk_size: 500
     chunk_overlap: 50
+  struct_a:
+    max_len: 500
+    min_len: 100
+  struct_b:
+    min_len: 100
 
 dev_subset:
   max_docs: 10
