@@ -33,16 +33,24 @@ def total_length(merged: Sequence[Interval]) -> int:
     return sum(end - start for start, end in merged)
 
 
-def intersection_length(a: Sequence[Interval], b: Sequence[Interval]) -> int:
-    """Length of the intersection of two merged (sorted, disjoint) interval lists."""
-    i = j = total = 0
+def intersect_intervals(a: Sequence[Interval], b: Sequence[Interval]) -> list[Interval]:
+    """Intersection of two merged (sorted, disjoint) interval lists, merged."""
+    i = j = 0
+    out: list[Interval] = []
     while i < len(a) and j < len(b):
-        total += _overlap_len(a[i][0], a[i][1], b[j][0], b[j][1])
+        lo, hi = max(a[i][0], b[j][0]), min(a[i][1], b[j][1])
+        if lo < hi:
+            out.append((lo, hi))
         if a[i][1] <= b[j][1]:
             i += 1
         else:
             j += 1
-    return total
+    return out
+
+
+def intersection_length(a: Sequence[Interval], b: Sequence[Interval]) -> int:
+    """Length of the intersection of two merged (sorted, disjoint) interval lists."""
+    return total_length(intersect_intervals(a, b))
 
 
 def _merged_by_doc(chunks: Iterable[Chunk]) -> dict[str, list[Interval]]:

@@ -5,8 +5,9 @@ down to ``candidate_depth``; the cross-encoder scores the top
 ``rerank_depth``. The per-query logs go to ``runs/<run_id>/`` (layout in
 ``src/eval/runlog.py``) and every number in ``results.csv`` is computed
 from those logs, so ``python -m src.eval.recompute`` reproduces it exactly.
-The distinct-character tables of step O2 (``src/eval/tables.py``) and the
-paired statistics of step O3 (``src/eval/stats.py``) are written to
+The distinct-character tables of step O2 (``src/eval/tables.py``), the
+paired statistics of step O3 (``src/eval/stats.py``) and the rerank
+decomposition of step O4 (``src/eval/rerank_effect.py``) are written to
 ``runs/<run_id>/tables/`` from the same logs.
 """
 
@@ -22,7 +23,7 @@ from src.chunking.naive import Chunk, chunk_naive
 from src.chunking.rcts import chunk_rcts
 from src.data import cuad_loader, legalbenchrag_loader
 from src.data.schema import Document, Query
-from src.eval import provenance, runlog, stats, tables
+from src.eval import provenance, rerank_effect, runlog, stats, tables
 
 CHUNKERS = {"naive": chunk_naive, "rcts": chunk_rcts}
 
@@ -263,6 +264,8 @@ def run(
     print(f"Wrote {len(rows)} rows to {run_dir / runlog.RESULTS_FILE}")
     print(f"Wrote evidence-coverage tables to {tables.write_tables(run_dir, budgets)}")
     print(f"Wrote paired statistics to {stats.write_stats(run_dir, budgets, seed=seed)}")
+    if use_rerank:
+        print(f"Wrote rerank decomposition to {rerank_effect.write(run_dir, budgets)}")
     output_path = output_path or config.get("output")
     if output_path:
         runlog.write_results(Path(output_path), rows)

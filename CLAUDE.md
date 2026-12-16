@@ -29,6 +29,7 @@ python -m src.eval.run_experiments --max-docs 15 --max-queries-per-source 15 --r
 python -m src.eval.recompute runs/<id> --compare reference/paper1_reported.csv --partial      # O1: poređenje sa radom 1
 python -m src.eval.tables runs/<id>      # O2: tabele R_k / R_unique, po k i po budžetu
 python -m src.eval.stats runs/<id>       # O3: intervali, p-vrednosti, Holm
+python -m src.eval.rerank_effect runs/<id>   # O4: dobijeno/izgubljeno, promašaj kandidata/redosleda
 python -m pytest                         # testovi; ne traže modele ni podatke
 ```
 
@@ -37,8 +38,9 @@ python -m pytest                         # testovi; ne traže modele ni podatke
 | `src/eval/runlog.py` | Format runa: `runs/<id>/{run_config.json, gold.jsonl, candidates/*.jsonl, results.csv}`; top-100 prvog stepena po upitu i skor rerankera za top-50 |
 | `src/eval/provenance.py` | Verzije, revizije modela, git commit, otisci korpusa i gold fajla |
 | `src/eval/metrics.py` | P_k i R_k (jednačina 2, nepromenjeno), R_unique, preciznost bez duplikata, sečenje na budžet |
-| `src/eval/tables.py` | `runs/<id>/tables/`: per_query, summary, comparisons, contrasts, best |
+| `src/eval/tables.py` | `runs/<id>/tables/`: per_query, summary, comparisons, contrasts, best; dubine `k`, `chars` (budžet) i `candidates` (top-n prvog stepena, O4) |
 | `src/eval/stats.py` | Upareni bootstrap i permutacioni test po dokumentu, Holm |
+| `src/eval/rerank_effect.py` | Razlaganje efekta reranka po upitu (O4) |
 | `reference/paper1_reported.csv` | 21 konfiguracija iz rada 1 (tabele 4–5, odeljci 4.3–5), na 4 decimale |
 
 Nazivi iz rada u kodu: fiksni prozori = `naive`, RCTS = `rcts`; MPNet = `dense_generic`, LEGAL-BERT = `dense_legalbert`, BM25 + MPNet = `hybrid_generic`, BM25 + LEGAL-BERT = `hybrid_legalbert`; kolekcije `legalbenchrag` i `cuad`.
@@ -52,7 +54,7 @@ Okruženje: pravi runovi traže `requirements.txt` (venv u WSL-u, prema README-u
 | O1 | Logovanje po upitu, ponovno pokretanje | Janko i Matija | — | Kod gotov; čeka pravi run i poređenje sa radom 1 |
 | O2 | R_unique i budžet karaktera | Janko i Matija | O1 | Kod gotov; čeka run |
 | O3 | Statistika | Janko i Matija | O1, O2 | Kod gotov; čeka run, pa provera zaključaka rada 1 (O3.6) |
-| O4 | Candidate recall pre reranka | Janko i Matija | O1 | — |
+| O4 | Candidate recall pre reranka | Janko i Matija | O1 | Kod gotov; čeka run (za strukturne varijante čeka O8) |
 | O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | — |
 | O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | — |
 | O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
@@ -76,4 +78,5 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
 - **O3 testira na dva nivoa:** po podešavanju i zbirno po retrieveru preko 12 podešavanja, kao tabela 3 rada 1, sa jednakim težinama podešavanja.
   - Bootstrap i test zamene znaka rade po dokumentu; test je tačan kada obuhvata najviše 12 dokumenata.
   - Holm familija: vrsta poređenja × metrika × vrsta dubine.
+- **O4.2 iz plana je preformulisan.** Plan kaže da se za upite čiji recall padne posle reranka razvrsta uzrok na (a) nije bio u top-50 i (b) reranker ga je spustio. Reranker preuređuje top-50 istog prvog stepena, pa je pad uvek (b). Podela kandidat/redosled se zato primenjuje na ono što posle reranka nedostaje (`missed_candidates` + `missed_order`), a promena se razlaže na `gained` − `lost`.
 - **Za proveru (O1/O3):** samostalni CUAD uzorak (prvih 15 ugovora, pa prvih 15 upita) verovatno dolazi iz samo 1–2 ugovora. Potvrdi preko `n_query_docs` u `run_config.json`. Ako je tako, intervali po dokumentu za CUAD su degenerisani i uzorak treba popraviti u O5.

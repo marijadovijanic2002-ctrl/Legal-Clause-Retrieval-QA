@@ -54,6 +54,20 @@ def test_k_cut_means_equal_results_csv():
         assert (s["precision"], s["recall"], s["n_queries"]) == (r["precision"], r["recall"], r["n_queries"])
 
 
+def test_candidate_depths_are_first_stage_prefixes():
+    rows = tables.per_query_rows(logged(), GOLD, k_values=[1], budgets=[], candidate_depths=[2, 3])
+    candidates = [r for r in rows if r["cut"] == "candidates"]
+    assert {(r["rerank"], r["depth"]) for r in candidates} == {(False, 2), (False, 3)}
+    q1_top2 = next(r for r in candidates if r["query_id"] == "q1" and r["depth"] == 2)
+    assert q1_top2["recall_unique"] == 1.0 and q1_top2["n_passages"] == 2
+
+
+def test_candidate_depths_are_limited_by_the_logged_depth():
+    run_config = {"candidate_depth": 50, "config": {"candidate_depths": [20, 50, 100]}}
+    assert tables.candidate_depths(run_config) == [20, 50]
+    assert tables.candidate_depths({"config": {}}) == tables.DEFAULT_CANDIDATE_DEPTHS
+
+
 def summary_row(chunking, retriever, rerank, recall, recall_unique, precision=0.1, precision_unique=0.1):
     return {"dataset": "lb", "chunking": chunking, "retriever": retriever, "rerank": rerank, "cut": "k", "depth": 5,
             "n_queries": 10, "recall": recall, "recall_unique": recall_unique, "precision": precision,
@@ -147,9 +161,10 @@ def test_write_tables_from_run_directory(tmp_path):
     out_dir = tables.write_tables(tmp_path)
     with open(out_dir / "summary.csv", encoding="utf-8") as f:
         summary = list(csv.DictReader(f))
-    assert len(summary) == 2 * 3  # rerank x (2 k + 1 budget)
+    assert len(summary) == 2 * 3 + 3  # rerank x (2 k + 1 budget) + 3 candidate depths without rerank
     assert all(row["recall_unique"] != "" for row in summary)
-    assert {row["cut"] for row in summary} == {"k", "chars"}
+    assert {row["cut"] for row in summary} == {"k", "chars", "candidates"}
+    assert {row["rerank"] for row in summary if row["cut"] == "candidates"} == {"False"}
     for name in ("per_query", "comparisons", "contrasts", "best"):
         assert (out_dir / f"{name}.csv").exists()
 

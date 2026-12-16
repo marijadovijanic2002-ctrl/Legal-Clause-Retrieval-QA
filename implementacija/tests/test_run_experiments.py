@@ -87,6 +87,7 @@ def toy_run(tmp_path, monkeypatch):
         "k_values": [1, 2],
         "candidate_depth": 8,
         "rerank_depth": 4,
+        "candidate_depths": [4, 8, 20],  # 20 exceeds candidate_depth and is skipped
         "seed": 7,
         "models": {"dense_generic": "g", "dense_legalbert": "l", "reranker": "r"},
         "chunk_params": {"naive": {"chunk_size": 60, "chunk_overlap": 15}},
@@ -139,7 +140,7 @@ def test_run_writes_logs_and_results_that_recompute_reproduces(toy_run):
 
     # O2 tables: every configuration at every k and default budget, with R_unique.
     summary = recompute.read_results(run_dir / tables.TABLES_DIR / "summary.csv")
-    assert len(summary) == 2 * 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS))
+    assert len(summary) == 2 * 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS)) + 2 * 2
     assert all(0.0 <= float(row["recall_unique"]) <= 1.0 for row in summary)
     for name in ("per_query", "comparisons", "best"):
         assert (run_dir / tables.TABLES_DIR / f"{name}.csv").exists()
@@ -149,6 +150,12 @@ def test_run_writes_logs_and_results_that_recompute_reproduces(toy_run):
     assert contrasts and all(row["p_holm"] != "" for row in contrasts)
     settings = json.loads((run_dir / tables.TABLES_DIR / "stats_settings.json").read_text(encoding="utf-8"))
     assert settings["seed"] == 7 and settings["n_boot"] == 10_000
+
+    # O4 rerank decomposition
+    decomposition = recompute.read_results(run_dir / tables.TABLES_DIR / "rerank_decomposition.csv")
+    assert len(decomposition) == 2 * (len(config["k_values"]) + len(tables.DEFAULT_BUDGETS))
+    for row in decomposition:
+        assert float(row["change"]) == pytest.approx(float(row["gained"]) - float(row["lost"]))
 
 
 def test_existing_run_is_not_overwritten(toy_run):

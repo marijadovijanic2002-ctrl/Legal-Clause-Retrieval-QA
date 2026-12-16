@@ -6,6 +6,7 @@ from src.chunking.naive import Chunk, chunk_naive
 from src.data.schema import Document, GoldSpan
 from src.eval.metrics import (
     cut_to_budget,
+    intersect_intervals,
     intersection_length,
     merge_intervals,
     precision_recall,
@@ -68,6 +69,9 @@ def test_interval_arithmetic_matches_brute_force(seed):
     ma, mb = merge_intervals(a), merge_intervals(b)
     assert total_length(ma) == len(_chars(a))
     assert intersection_length(ma, mb) == len(_chars(a) & _chars(b))
+    both = intersect_intervals(ma, mb)
+    assert _chars(both) == _chars(a) & _chars(b)
+    assert both == merge_intervals(both)  # sorted and disjoint
 
 
 @pytest.mark.parametrize("seed", range(50))

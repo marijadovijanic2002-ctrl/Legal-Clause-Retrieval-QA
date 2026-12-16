@@ -30,6 +30,10 @@ seed: 42
 # summed length reaches B, the last one cut to fit.
 budgets: [500, 2500, 5000]
 
+# Candidate recall (plan step O4): R_unique of the first-stage top n,
+# before reranking; n up to candidate_depth.
+candidate_depths: [20, 50, 100]
+
 models:
   dense_generic: sentence-transformers/all-mpnet-base-v2
   dense_legalbert: nlpaueb/legal-bert-base-uncased

@@ -4,7 +4,10 @@ Every configuration is evaluated at two kinds of depth:
 
 - ``cut = "k"``: the top k passages, k from ``k_values`` (as in paper 1);
 - ``cut = "chars"``: passages in rank order up to a character budget B,
-  the last one cut to fit (``metrics.cut_to_budget``), B from ``budgets``.
+  the last one cut to fit (``metrics.cut_to_budget``), B from ``budgets``;
+- ``cut = "candidates"``: the first-stage top n before any reranking, n from
+  ``candidate_depths`` (plan step O4: candidate recall in the top 20, 50
+  and 100). Only for rerank = False, since reranking only reorders them.
 
 and with two versions of each metric: paper 1's P_k / R_k, where text
 shared by overlapping passages counts once per passage, and the
@@ -40,6 +43,7 @@ from src.eval import runlog
 from src.eval.metrics import cut_to_budget, precision_recall, unique_length, unique_precision_recall
 
 DEFAULT_BUDGETS = [500, 2500, 5000]
+DEFAULT_CANDIDATE_DEPTHS = [20, 50, 100]
 TABLES_DIR = "tables"
 
 CONFIG_FIELDS = ["dataset", "chunking", "retriever", "rerank", "cut", "depth"]
@@ -82,6 +86,7 @@ def per_query_rows(
     gold: dict[tuple[str, str], Query],
     k_values: Sequence[int],
     budgets: Sequence[int],
+    candidate_depths: Sequence[int] = (),
 ) -> list[dict]:
     rows = []
     for rerank in logged.rerank_settings:
@@ -89,6 +94,8 @@ def per_query_rows(
             query = gold[(log.dataset, log.query_id)]
             ranked = runlog.as_chunks(runlog.ranking(log, rerank))
             cuts = [("k", k, ranked[:k]) for k in k_values] + [("chars", b, cut_to_budget(ranked, b)) for b in budgets]
+            if not rerank:
+                cuts += [("candidates", n, ranked[:n]) for n in candidate_depths]
             for cut, depth, chunks in cuts:
                 rows.append(
                     {
@@ -232,15 +239,24 @@ def best(summary: Sequence[dict]) -> list[dict]:
     return rows
 
 
+def candidate_depths(run_config: dict) -> list[int]:
+    """Configured candidate depths the logs can serve (at most candidate_depth)."""
+    logged_depth = run_config.get("candidate_depth", runlog.DEFAULT_CANDIDATE_DEPTH)
+    wanted = run_config["config"].get("candidate_depths", DEFAULT_CANDIDATE_DEPTHS)
+    return [n for n in wanted if n <= logged_depth]
+
+
 def build_tables(run_dir: Path, budgets: Sequence[int] | None = None) -> dict[str, list[dict]]:
     run_dir = Path(run_dir)
-    config = runlog.read_run_config(run_dir)["config"]
+    run_config = runlog.read_run_config(run_dir)
+    config = run_config["config"]
     budgets = list(budgets or config.get("budgets", DEFAULT_BUDGETS))
+    depths = candidate_depths(run_config)
     gold = runlog.read_gold(run_dir / runlog.GOLD_FILE)
 
     per_query = []
     for logged in runlog.logged_files(run_dir, config):
-        per_query.extend(per_query_rows(logged, gold, config["k_values"], budgets))
+        per_query.extend(per_query_rows(logged, gold, config["k_values"], budgets, depths))
     summary = summarize(per_query)
     comparison_rows = comparisons(summary)
     return {

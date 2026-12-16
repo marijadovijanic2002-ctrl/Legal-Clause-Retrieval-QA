@@ -91,6 +91,8 @@ metric comes in two versions:
 - **Budget B**: passages in rank order until their summed length reaches B
   characters, the last one cut to keep its first characters. Overlapping
   text spends budget, as it would in an LLM context.
+- **Candidates** (`cut = candidates`, no reranking): the first-stage top 20,
+  50 and 100, i.e. candidate recall before reranking.
 
 | File | Content |
 |---|---|
@@ -119,6 +121,26 @@ settings of paper 1's Table 3 (equal weight per setting).
 | `stats_comparisons.csv` | per setting: mean difference, interval, queries better/worse/tied, p, Holm p |
 | `stats_contrasts.csv` | pooled per retriever (rerank, chunking) and per retriever pair: the same columns |
 | `stats_settings.json` | draws, seed and rules used |
+
+Runs with reranking also get the rerank decomposition (regenerate with
+`python -m src.eval.rerank_effect runs/<run_id>`), all in shares of a
+query's distinct gold characters:
+
+- `recall_rerank − recall_first = gained − lost`: gold text the reranker
+  lifted above the cut, minus gold text it pushed below it. Since the
+  reranker reorders the first-stage top 50, a drop is always an ordering
+  effect.
+- `1 − recall_rerank = missed_candidates + missed_order`: what is still
+  missing, split into gold text that never reached the reranker (not in the
+  top 50) and gold text it had but left below the cut.
+- Passage counts: relevant passages lifted into the cut (`n_lifted`; from
+  first-stage ranks beyond the largest k: `n_lifted_deep`) and pushed out
+  (`n_demoted`).
+
+| File | Content |
+|---|---|
+| `rerank_per_query.csv` | the decomposition per query, configuration and depth |
+| `rerank_decomposition.csv` | means per configuration and depth, queries that rose/dropped, `candidate_share_of_miss` |
 
 Tests (no models or data needed):
 
