@@ -1,6 +1,7 @@
 """End-to-end test of the runner with toy data and fake retrievers: run
 directory, run config, gold, per-query logs, results.csv, resume."""
 
+import json
 import sys
 import types
 
@@ -142,6 +143,12 @@ def test_run_writes_logs_and_results_that_recompute_reproduces(toy_run):
     assert all(0.0 <= float(row["recall_unique"]) <= 1.0 for row in summary)
     for name in ("per_query", "comparisons", "best"):
         assert (run_dir / tables.TABLES_DIR / f"{name}.csv").exists()
+
+    # O3 statistics, seeded from the run config
+    contrasts = recompute.read_results(run_dir / tables.TABLES_DIR / "stats_contrasts.csv")
+    assert contrasts and all(row["p_holm"] != "" for row in contrasts)
+    settings = json.loads((run_dir / tables.TABLES_DIR / "stats_settings.json").read_text(encoding="utf-8"))
+    assert settings["seed"] == 7 and settings["n_boot"] == 10_000
 
 
 def test_existing_run_is_not_overwritten(toy_run):

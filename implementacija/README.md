@@ -100,6 +100,26 @@ metric comes in two versions:
 | `contrasts.csv` | paper 1's Table 3 in both metric versions: mean rerank and chunking differences per retriever and how many are positive |
 | `best.csv` | best configuration per dataset and depth by R_unique, and whether R_k picks the same |
 
+The same run also writes paired statistics to `tables/` (regenerate with
+`python -m src.eval.stats runs/<run_id> [--n-boot 10000] [--seed 42]`).
+Every one-factor comparison is tested at two levels: per setting (fixed
+collection, other factors and depth) and pooled per retriever over the 12
+settings of paper 1's Table 3 (equal weight per setting).
+
+- **Interval**: 95% percentile, paired bootstrap that resamples documents
+  with all of their queries (10,000 draws).
+- **p-value**: two-sided sign-flip permutation test at document level;
+  exact when the test involves at most 12 documents. With very few documents
+  no p-value can be small, which is the honest answer.
+- **Holm correction** within each family: kind of comparison x metric x
+  kind of depth (k or budget).
+
+| File | Content |
+|---|---|
+| `stats_comparisons.csv` | per setting: mean difference, interval, queries better/worse/tied, p, Holm p |
+| `stats_contrasts.csv` | pooled per retriever (rerank, chunking) and per retriever pair: the same columns |
+| `stats_settings.json` | draws, seed and rules used |
+
 Tests (no models or data needed):
 
 ```bash
