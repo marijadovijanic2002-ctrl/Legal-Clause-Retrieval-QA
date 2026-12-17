@@ -1,0 +1,56 @@
+\begin{tabular}{lllrrrrrr}
+\toprule
+dataset & retriever & chunking & recall\_first & recall\_rerank & gained & lost & missed\_candidates & missed\_order \\
+\midrule
+LegalBench-RAG & BM25 & Fixed & 0.119 & 0.164 & 0.073 & 0.028 & 0.381 & 0.454 \\
+LegalBench-RAG & BM25 & RCTS & 0.134 & 0.184 & 0.082 & 0.031 & 0.394 & 0.422 \\
+LegalBench-RAG & BM25 & A & 0.142 & 0.195 & 0.082 & 0.029 & 0.438 & 0.367 \\
+LegalBench-RAG & BM25 & B & 0.129 & 0.162 & 0.061 & 0.028 & 0.083 & 0.754 \\
+LegalBench-RAG & BM25 & C & 0.117 & 0.157 & 0.061 & 0.021 & 0.210 & 0.633 \\
+LegalBench-RAG & MPNet & Fixed & 0.326 & 0.183 & 0.059 & 0.202 & 0.247 & 0.570 \\
+LegalBench-RAG & MPNet & RCTS & 0.390 & 0.207 & 0.052 & 0.234 & 0.236 & 0.557 \\
+LegalBench-RAG & MPNet & A & 0.415 & 0.224 & 0.056 & 0.248 & 0.250 & 0.527 \\
+LegalBench-RAG & MPNet & B & 0.336 & 0.166 & 0.046 & 0.215 & 0.075 & 0.759 \\
+LegalBench-RAG & MPNet & C & 0.328 & 0.173 & 0.048 & 0.204 & 0.085 & 0.743 \\
+LegalBench-RAG & LEGAL-BERT & Fixed & 0.154 & 0.173 & 0.089 & 0.071 & 0.417 & 0.410 \\
+LegalBench-RAG & LEGAL-BERT & RCTS & 0.161 & 0.191 & 0.098 & 0.068 & 0.470 & 0.338 \\
+LegalBench-RAG & LEGAL-BERT & A & 0.167 & 0.198 & 0.096 & 0.064 & 0.515 & 0.286 \\
+LegalBench-RAG & LEGAL-BERT & B & 0.145 & 0.165 & 0.088 & 0.068 & 0.323 & 0.511 \\
+LegalBench-RAG & LEGAL-BERT & C & 0.145 & 0.168 & 0.079 & 0.056 & 0.236 & 0.596 \\
+LegalBench-RAG & BM25+MPNet & Fixed & 0.225 & 0.166 & 0.049 & 0.108 & 0.256 & 0.578 \\
+LegalBench-RAG & BM25+MPNet & RCTS & 0.267 & 0.189 & 0.047 & 0.125 & 0.247 & 0.564 \\
+LegalBench-RAG & BM25+MPNet & A & 0.283 & 0.202 & 0.050 & 0.131 & 0.264 & 0.533 \\
+LegalBench-RAG & BM25+MPNet & B & 0.228 & 0.163 & 0.040 & 0.105 & 0.042 & 0.795 \\
+LegalBench-RAG & BM25+MPNet & C & 0.209 & 0.159 & 0.044 & 0.094 & 0.093 & 0.748 \\
+LegalBench-RAG & BM25+LEGAL-BERT & Fixed & 0.161 & 0.163 & 0.064 & 0.062 & 0.388 & 0.449 \\
+LegalBench-RAG & BM25+LEGAL-BERT & RCTS & 0.170 & 0.184 & 0.074 & 0.061 & 0.415 & 0.401 \\
+LegalBench-RAG & BM25+LEGAL-BERT & A & 0.169 & 0.194 & 0.079 & 0.054 & 0.451 & 0.354 \\
+LegalBench-RAG & BM25+LEGAL-BERT & B & 0.157 & 0.162 & 0.067 & 0.061 & 0.126 & 0.711 \\
+LegalBench-RAG & BM25+LEGAL-BERT & C & 0.149 & 0.157 & 0.061 & 0.053 & 0.203 & 0.640 \\
+CUAD & BM25 & Fixed & 0.004 & 0.006 & 0.005 & 0.003 & 0.966 & 0.027 \\
+CUAD & BM25 & RCTS & 0.006 & 0.010 & 0.007 & 0.003 & 0.958 & 0.032 \\
+CUAD & BM25 & A & 0.007 & 0.010 & 0.008 & 0.004 & 0.958 & 0.031 \\
+CUAD & BM25 & B & 0.003 & 0.007 & 0.007 & 0.003 & 0.929 & 0.064 \\
+CUAD & BM25 & C & 0.003 & 0.005 & 0.004 & 0.002 & 0.936 & 0.059 \\
+CUAD & MPNet & Fixed & 0.005 & 0.005 & 0.004 & 0.004 & 0.967 & 0.028 \\
+CUAD & MPNet & RCTS & 0.006 & 0.007 & 0.005 & 0.004 & 0.965 & 0.028 \\
+CUAD & MPNet & A & 0.007 & 0.009 & 0.006 & 0.004 & 0.965 & 0.026 \\
+CUAD & MPNet & B & 0.006 & 0.007 & 0.005 & 0.004 & 0.946 & 0.048 \\
+CUAD & MPNet & C & 0.003 & 0.004 & 0.003 & 0.002 & 0.946 & 0.050 \\
+CUAD & LEGAL-BERT & Fixed & 0.001 & 0.003 & 0.002 & 0.001 & 0.993 & 0.004 \\
+CUAD & LEGAL-BERT & RCTS & 0.001 & 0.003 & 0.002 & 0.001 & 0.994 & 0.003 \\
+CUAD & LEGAL-BERT & A & 0.001 & 0.004 & 0.003 & 0.000 & 0.994 & 0.002 \\
+CUAD & LEGAL-BERT & B & 0.001 & 0.003 & 0.002 & 0.000 & 0.992 & 0.005 \\
+CUAD & LEGAL-BERT & C & 0.001 & 0.002 & 0.002 & 0.001 & 0.986 & 0.012 \\
+CUAD & BM25+MPNet & Fixed & 0.006 & 0.006 & 0.005 & 0.004 & 0.962 & 0.031 \\
+CUAD & BM25+MPNet & RCTS & 0.007 & 0.010 & 0.007 & 0.004 & 0.956 & 0.034 \\
+CUAD & BM25+MPNet & A & 0.008 & 0.011 & 0.008 & 0.006 & 0.956 & 0.033 \\
+CUAD & BM25+MPNet & B & 0.004 & 0.008 & 0.007 & 0.003 & 0.924 & 0.068 \\
+CUAD & BM25+MPNet & C & 0.004 & 0.005 & 0.004 & 0.003 & 0.933 & 0.062 \\
+CUAD & BM25+LEGAL-BERT & Fixed & 0.003 & 0.006 & 0.005 & 0.002 & 0.977 & 0.017 \\
+CUAD & BM25+LEGAL-BERT & RCTS & 0.004 & 0.009 & 0.006 & 0.002 & 0.973 & 0.018 \\
+CUAD & BM25+LEGAL-BERT & A & 0.006 & 0.009 & 0.007 & 0.003 & 0.973 & 0.017 \\
+CUAD & BM25+LEGAL-BERT & B & 0.003 & 0.006 & 0.005 & 0.003 & 0.953 & 0.041 \\
+CUAD & BM25+LEGAL-BERT & C & 0.003 & 0.005 & 0.004 & 0.002 & 0.956 & 0.040 \\
+\bottomrule
+\end{tabular}

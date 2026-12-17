@@ -21,9 +21,11 @@ table, and figure1 as PNG and SVG. Nothing is typed in by hand.
 - table4a_candidates: candidate recall (R_unique of the first-stage top 20/50/100) (RQ3)
 - table4b_rerank: rerank decomposition at budget B (RQ3)
 - table5_scope: R_unique at budget B, no rerank, in both scopes and their difference
+- numbers.tex: every number the paper's text quotes, as \\res{key}, taken from the tables above
 """
 
 import argparse
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -44,6 +46,11 @@ RETRIEVER_NAMES = {
 }
 DATASETS = ["legalbenchrag", "cuad"]
 DATASET_NAMES = {"legalbenchrag": "LegalBench-RAG", "cuad": "CUAD"}
+SHORT_NAMES = {"legalbenchrag": "LBR", "cuad": "CUAD"}
+FRAGMENT_COLUMNS = {
+    "all": "LBR all", "legalbenchrag_contractnli": "LBR CNLI", "legalbenchrag_cuad": "LBR CUAD",
+    "legalbenchrag_maud": "LBR MAUD", "legalbenchrag_privacy_qa": "LBR PQA", "cuad": "CUAD",
+}
 MAIN_SCOPE = {"legalbenchrag": "corpus", "cuad": "document"}
 SCOPES = ["corpus", "document"]
 # Categorical slots 1-5 of the validated default palette (dataviz skill), with markers as a second channel.
@@ -78,6 +85,9 @@ def reader(run_of: dict[str, Path]) -> Reader:
 # --- output ---------------------------------------------------------------
 
 
+SIGNED = re.compile(r"^[+-]\d+\.\d+\*?$")
+
+
 def latex(df: pd.DataFrame, decimals: int) -> str:
     """A booktabs tabular for \\input inside a table environment of the paper."""
 
@@ -86,11 +96,16 @@ def latex(df: pd.DataFrame, decimals: int) -> str:
             return "yes" if v else "no"
         if isinstance(v, (float, np.floating)):
             return f"{v:.{decimals}f}".replace("-", "$-$") if pd.notna(v) else "--"
+        if isinstance(v, str) and SIGNED.match(v):  # e.g. "-0.004*" from a compact table
+            return v.replace("-", "$-$")
         return str(v).replace("_", "\\_").replace("&", "\\&").replace("%", "\\%")
 
-    align = "".join(
-        "r" if pd.api.types.is_numeric_dtype(t) and not pd.api.types.is_bool_dtype(t) else "l" for t in df.dtypes
-    )
+    def numeric(col: pd.Series) -> bool:
+        if pd.api.types.is_bool_dtype(col):
+            return False
+        return pd.api.types.is_numeric_dtype(col) or col.map(lambda v: isinstance(v, str) and bool(SIGNED.match(v))).all()
+
+    align = "".join("r" if numeric(df[c]) else "l" for c in df.columns)
     lines = [f"\\begin{{tabular}}{{{align}}}", "\\toprule", " & ".join(cell(c) for c in df.columns) + " \\\\", "\\midrule"]
     lines += [" & ".join(cell(v) for v in row) + " \\\\" for row in df.itertuples(index=False)]
     lines += ["\\bottomrule", "\\end{tabular}"]
@@ -130,8 +145,8 @@ def order(df: pd.DataFrame, **columns) -> pd.DataFrame:
 def table1_fragmentation(read_rows: Reader) -> pd.DataFrame:
     frag = read_rows("fragmentation")
     wide = frag.pivot_table(index="chunking", columns="source", values="share_intact")
-    wide.columns = [c.replace("legalbenchrag_", "LBR ") for c in wide.columns]
-    lengths = frag.groupby("chunking")["mean_passage_len"].mean().rename("mean length")
+    wide = wide.rename(columns=FRAGMENT_COLUMNS)[list(FRAGMENT_COLUMNS.values())]
+    lengths = frag.groupby("chunking")["mean_passage_len"].mean().rename("length")
     return rename(order(wide.join(lengths).reset_index(), chunking=CHUNKINGS))
 
 
@@ -183,7 +198,7 @@ def table4a_candidates(read_rows: Reader) -> pd.DataFrame:
     df = summary[(summary["cut"] == "candidates") & (~summary["rerank"])]
     wide = df.pivot_table(index=["retriever", "chunking"], columns=["dataset", "depth"], values="recall_unique")
     wide = wide.reindex(columns=[c for d in DATASETS for c in wide.columns if c[0] == d])
-    wide.columns = [f"{DATASET_NAMES[d]} {n}" for d, n in wide.columns]
+    wide.columns = [f"{SHORT_NAMES[d]} {n}" for d, n in wide.columns]
     return rename(order(wide.reset_index(), retriever=RETRIEVERS, chunking=CHUNKINGS))
 
 
@@ -204,6 +219,46 @@ def table5_scope(runs: dict[str, Path], budget: int) -> pd.DataFrame:
     df = parts[0].merge(parts[1], on=keys)
     df["document - corpus"] = df["document"] - df["corpus"]
     return rename(order(df, dataset=DATASETS, chunking=CHUNKINGS, retriever=RETRIEVERS))
+
+
+def short(df: pd.DataFrame) -> pd.DataFrame:
+    """Short dataset names, so that the paper's tables fit the LNCS text width."""
+    return df.assign(dataset=df["dataset"].map({DATASET_NAMES[d]: SHORT_NAMES[d] for d in DATASETS}))
+
+
+def table2_compact(t2: pd.DataFrame) -> pd.DataFrame:
+    """Table 2 at depth k, one row per dataset and retriever: the paper's version."""
+    k = t2[t2["cut"] == "k"]
+    wide = k.pivot_table(index=["dataset", "retriever"], columns="family", values=["diff_R", "diff_R_unique", "direction_changes"])
+    df = pd.DataFrame({
+        r"rerank $\Delta R$": wide[("diff_R", "rerank")], r"rerank $\Delta\Runique$": wide[("diff_R_unique", "rerank")],
+        r"RCTS $\Delta R$": wide[("diff_R", "chunking")], r"RCTS $\Delta\Runique$": wide[("diff_R_unique", "chunking")],
+        "flips": (wide[("direction_changes", "rerank")] + wide[("direction_changes", "chunking")]).astype(int),
+    }).reset_index()
+    return short(order(df, dataset=list(DATASET_NAMES.values()), retriever=list(RETRIEVER_NAMES.values())))
+
+
+def table3_compact(compact: pd.DataFrame) -> pd.DataFrame:
+    return short(compact)
+
+
+def table4b_compact(t4b: pd.DataFrame) -> pd.DataFrame:
+    """Table 4b for fixed windows and variant A only: the paper's version."""
+    df = short(t4b[t4b["chunking"].isin(["Fixed", "A"])].reset_index(drop=True))
+    return df.rename(columns={
+        "chunking": "split", "recall_first": "first", "recall_rerank": "rerank",
+        "missed_candidates": "miss cand.", "missed_order": "miss order",
+    })
+
+
+def table5_compact(t5: pd.DataFrame) -> pd.DataFrame:
+    """R_unique per scope for fixed windows and A, one row per dataset and retriever: the paper's version."""
+    df = t5[t5["chunking"].isin(["Fixed", "A"])]
+    wide = df.pivot_table(index=["dataset", "retriever"], columns="chunking", values=["corpus", "document"])
+    cols = [(s, c) for c in ("Fixed", "A") for s in SCOPES]
+    wide = wide.reindex(columns=cols)
+    wide.columns = [f"{c} {s[:3]}" for s, c in cols]
+    return short(order(wide.reset_index(), dataset=list(DATASET_NAMES.values()), retriever=list(RETRIEVER_NAMES.values())))
 
 
 def figure1_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> str:
@@ -237,10 +292,118 @@ def figure1_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> st
     axes[0].set_ylabel(r"$R_{unique}$ at budget B")
     axes[-1].legend(title=f"{RETRIEVER_NAMES[best]}, no rerank", frameon=False, fontsize=8, title_fontsize=8)
     fig.tight_layout()
-    for ext in ("png", "svg"):
+    for ext in ("png", "svg", "pdf"):
         fig.savefig(out / f"figure1_budget.{ext}", dpi=300)
     plt.close(fig)
     return best
+
+
+# --- numbers for the text ---------------------------------------------------
+
+SLUG = {
+    "LegalBench-RAG": "lbr", "LBR": "lbr", "CUAD": "cuad",
+    "BM25": "bm25", "MPNet": "mpnet", "LEGAL-BERT": "legalbert", "BM25+MPNet": "hybmpnet", "BM25+LEGAL-BERT": "hyblegalbert",
+    "Fixed": "fixed", "RCTS": "rcts", "A": "a", "B": "b", "C": "c",
+    "LBR all": "lbr", "LBR CNLI": "contractnli", "LBR CUAD": "lbrcuad", "LBR MAUD": "maud", "LBR PQA": "privacyqa",
+}
+
+
+def signed(v: float) -> str:
+    return f"+{v:.3f}" if v >= 0 else f"$-${-v:.3f}"
+
+
+def plain(v: float) -> str:
+    return f"{v:.3f}".replace("-", "$-$")
+
+
+def numbers(outputs: dict[str, pd.DataFrame], read_rows: Reader) -> dict[str, str]:
+    """Every number the text quotes, under keys like t3-lbr-mpnet-a-diff."""
+    out: dict[str, str] = {}
+    for row in outputs["table1_fragmentation"].to_dict("records"):
+        c = SLUG[row["chunking"]]
+        for col, v in row.items():
+            if col in SLUG and col != "chunking":
+                out[f"frag-{SLUG[col]}-{c}"] = f"{100 * v:.1f}\\%"
+        out[f"len-{c}"] = f"{row['length']:.0f}"
+    t2 = outputs["table2_double_credit"]
+    for row in t2.to_dict("records"):
+        key = f"{row['family']}-{SLUG[row['dataset']]}-{SLUG[row['retriever']]}-{row['cut']}"
+        out[f"{key}-r"] = signed(row["diff_R"])
+        out[f"{key}-ru"] = signed(row["diff_R_unique"])
+    for ds, rows in t2.groupby("dataset"):
+        out[f"dirchanges-{SLUG[ds]}"] = str(int(rows["direction_changes"].sum()))
+        out[f"settings-{SLUG[ds]}"] = str(int(rows["n"].sum()))
+    t3 = outputs["table3_chunking_intervals"]
+    for row in t3.to_dict("records"):
+        key = f"t3-{SLUG[row['dataset']]}-{SLUG[row['retriever']]}-{SLUG[row['variant']]}"
+        out[f"{key}-diff"] = signed(row["mean_diff"])
+        out[f"{key}-ci"] = f"[{plain(row['ci_low'])}, {plain(row['ci_high'])}]"
+        out[f"{key}-p"] = f"{row['p_holm']:.3f}"
+        out[f"queries-{SLUG[row['dataset']]}"] = f"{row['n_queries']:,}"
+        out[f"docs-{SLUG[row['dataset']]}"] = f"{row['n_docs']:,}"
+    for ds, rows in t3.groupby("dataset"):
+        out[f"t3sig-{SLUG[ds]}"] = str(int(rows["significant"].astype(str).eq("True").sum()))
+        out[f"t3all-{SLUG[ds]}"] = str(len(rows))
+    for row in outputs["table4a_candidates"].to_dict("records"):
+        for col, v in row.items():
+            if col not in ("retriever", "chunking"):
+                ds, n = col.rsplit(" ", 1)
+                out[f"cand-{SLUG[ds]}-{SLUG[row['retriever']]}-{SLUG[row['chunking']]}-{n}"] = plain(v)
+    for row in outputs["table4b_rerank"].to_dict("records"):
+        key = f"rr-{SLUG[row['dataset']]}-{SLUG[row['retriever']]}-{SLUG[row['chunking']]}"
+        for field in ("recall_first", "recall_rerank", "gained", "lost", "missed_candidates", "missed_order"):
+            out[f"{key}-{field.replace('_', '')}"] = plain(row[field])
+    for row in outputs["table5_scope"].to_dict("records"):
+        key = f"scope-{SLUG[row['dataset']]}-{SLUG[row['retriever']]}-{SLUG[row['chunking']]}"
+        out[f"{key}-corpus"] = plain(row["corpus"])
+        out[f"{key}-document"] = plain(row["document"])
+    comp = read_rows("comparisons")
+    comp = comp[(comp["metric"] == "recall") & comp["cut"].isin(["k", "chars"])]
+    for (ds, family), rows in comp.groupby(["dataset", "family"]):
+        key = f"{family}-{SLUG[DATASET_NAMES[ds]]}"
+        out[f"dc-{key}"] = str(int(rows["direction_changes"].sum()))
+        out[f"n-{key}"] = str(len(rows))
+        # R_k says the variant is worse, R_unique says it is better: double credit favoured the baseline.
+        out[f"dcbase-{key}"] = str(int(((rows["diff"] < 0) & (rows["diff_unique"] > 0)).sum()))
+    chunk = comp[(comp["family"] == "chunking") & (comp["rerank"].astype(str) == "False")]
+    for row in chunk.to_dict("records"):
+        key = "-".join([
+            SLUG[DATASET_NAMES[row["dataset"]]], SLUG[RETRIEVER_NAMES[row["retriever"]]],
+            SLUG[CHUNKING_NAMES[row["baseline"]]], SLUG[CHUNKING_NAMES[row["variant"]]], f"{row['cut']}{row['depth']}",
+        ])
+        out[f"cmp-{key}-r"] = signed(row["diff"])
+        out[f"cmp-{key}-ru"] = signed(row["diff_unique"])
+    for row in read_rows("summary").to_dict("records"):
+        key = "-".join([
+            SLUG[DATASET_NAMES[row["dataset"]]], SLUG[RETRIEVER_NAMES[row["retriever"]]], SLUG[CHUNKING_NAMES[row["chunking"]]],
+            "rr" if row["rerank"] else "first", f"{row['cut']}{row['depth']}",
+        ])
+        out[f"ru-{key}"] = plain(row["recall_unique"])
+    best = read_rows("best")
+    best = best[best["cut"].isin(["k", "chars"])]
+    for ds, rows in best.groupby("dataset"):
+        out[f"bestrerank-{SLUG[DATASET_NAMES[ds]]}"] = str(int(rows["best"].str.endswith("/rerank").sum()))
+        out[f"bestall-{SLUG[DATASET_NAMES[ds]]}"] = str(len(rows))
+        for row in rows.to_dict("records"):
+            chunking, retriever, rerank = row["best"].split("/")
+            name = f"{CHUNKING_NAMES[chunking]}, {RETRIEVER_NAMES[retriever]}{' + rerank' if rerank == 'rerank' else ''}"
+            key = f"{SLUG[DATASET_NAMES[ds]]}-{row['cut']}-{row['depth']}"
+            out[f"best-{key}"] = name
+            out[f"bestval-{key}"] = plain(row["recall_unique"])
+    return out
+
+
+def write_numbers(path: Path, values: dict[str, str], scope_of: dict[str, str]) -> None:
+    """\\res{key} prints a value; an unknown key prints ??key?? in red."""
+    lines = [
+        "% Generated by python -m src.eval.paper_tables; do not edit.",
+        f"% Scopes: {scope_of}",
+        r"\makeatletter",
+        r"\providecommand{\res}[1]{\@ifundefined{res@#1}{\textcolor{red}{??#1??}}{\@nameuse{res@#1}}}",
+    ]
+    lines += [f"\\@namedef{{res@{k}}}{{{v}}}" for k, v in sorted(values.items())]
+    lines.append(r"\makeatother")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> None:
@@ -266,15 +429,21 @@ def main() -> None:
     outputs = {
         "table1_fragmentation": table1_fragmentation(read_rows),
         "table2_double_credit": table2_double_credit(read_rows),
-        "table3_chunking": compact3,
+        "table3_chunking": table3_compact(compact3),
         "table3_chunking_intervals": long3,
         "table4a_candidates": table4a_candidates(read_rows),
         "table4b_rerank": table4b_rerank(read_rows, args.budget),
         "table5_scope": table5_scope(runs, args.budget),
     }
+    outputs["table2_compact"] = table2_compact(outputs["table2_double_credit"])
+    outputs["table4b_compact"] = table4b_compact(outputs["table4b_rerank"])
+    outputs["table5_compact"] = table5_compact(outputs["table5_scope"])
     for name, df in outputs.items():
         write(args.out, name, df)
         print(f"{name}: {len(df)} rows", flush=True)
+    values = numbers(outputs, read_rows)
+    write_numbers(args.out / "numbers.tex", values, scope_of)
+    print(f"numbers.tex: {len(values)} values", flush=True)
     best = figure1_budget(read_rows, args.out, scope_of)
     print(f"figure1_budget: {best}", flush=True)
     print(f"Wrote {args.out}", flush=True)

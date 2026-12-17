@@ -6,3 +6,4 @@
 *.pdf
 !llncsdoc.pdf
 !samplepaper.pdf
+!generated/**/*.pdf
