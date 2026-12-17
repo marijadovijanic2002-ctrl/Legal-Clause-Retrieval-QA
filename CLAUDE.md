@@ -53,7 +53,7 @@ python -m pytest                         # testovi; ne traže modele ni podatke
 
 Nazivi iz rada u kodu: fiksni prozori = `naive`, RCTS = `rcts`; MPNet = `dense_generic`, LEGAL-BERT = `dense_legalbert`, BM25 + MPNet = `hybrid_generic`, BM25 + LEGAL-BERT = `hybrid_legalbert`; kolekcije `legalbenchrag` i `cuad`.
 
-Okruženje: pravi runovi traže `requirements.txt` (venv u WSL-u, prema README-u) i podatke u `implementacija/data/raw/`. Lokalni Windows Python nema sentence-transformers, faiss, rank_bm25 ni langchain; svi testovi ipak prolaze. CUAD je skinut u `data/raw/cuad/`. LegalBench-RAG (Dropbox folder iz njihovog README-a) ne može da se skine automatski i treba ga skinuti ručno u `data/raw/legalbenchrag/{corpus,benchmarks}`.
+Okruženje: pravi runovi traže `requirements.txt` (venv u WSL-u, prema README-u) i podatke u `implementacija/data/raw/`. Lokalni Windows Python nema sentence-transformers, faiss, rank_bm25 ni langchain; svi testovi ipak prolaze. Oba skupa su skinuta: CUAD u `data/raw/cuad/` (md5 kao na Zenodu), LegalBench-RAG u `data/raw/legalbenchrag/{corpus,benchmarks}` komandom `python -m src.data.fetch_legalbenchrag` (17. 12. 2026). Lokalni pytest traži `--basetemp` van `%TEMP%\pytest-of-*`, jer mu sandbox ne dozvoljava taj folder.
 
 ## Koraci i stanje
 
@@ -63,7 +63,7 @@ Okruženje: pravi runovi traže `requirements.txt` (venv u WSL-u, prema README-u
 | O2 | R_unique i budžet karaktera | Janko i Matija | O1 | Kod gotov; čeka run |
 | O3 | Statistika | Janko i Matija | O1, O2 | Kod gotov; čeka run, pa provera zaključaka rada 1 (O3.6) |
 | O4 | Candidate recall pre reranka | Janko i Matija | O1 | Kod gotov; čeka run (za strukturne varijante čeka O8) |
-| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi i provereni na CUAD-u; čekaju ručnu proveru granica (O8.3), LegalBench-RAG podatke i run |
+| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi i provereni na CUAD-u; čekaju ručnu proveru granica (O8.3), proveru na LegalBench-RAG-u (podaci stigli) i run |
 | O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | — |
 | O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
 
@@ -96,3 +96,10 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Logovi se izvode iz `struct_a` logova, bez sopstvenog indeksa.
   - Na CUAD-u 97,3% pasusa A leži ceo u svom odeljku. Medijana je jedno dete po odeljku, pa se C razlikuje od A samo kod dugih odredbi.
   - Moguća izmena: rez oko pogođene klauzule umesto od početka odeljka. Za sada je urađeno doslovno po planu.
+- **LegalBench-RAG podaci (17. 12. 2026):** Dropbox folder se ipak skida automatski (`dl=1` vraća zip). Stavke u zipu nose datum 31. 10. 2025. Ne zna se da li je to ista verzija na kojoj je rađen rad 1. Ako O1 ne reprodukuje rad 1, proveri prvo `corpus_sha256` u `run_config.json`; za ceo korpus on je `3064f05d…bcef05`.
+  - Loader je dopunjen bez izmene gold spanova, da bi svaki doc_id bio isti kao `file_path` u benchmarku.
+    - 17 imena sa `:` ili `||` čuva se na disku kodirano: U+F000 + kod znaka, kao u WSL-u. Na njih se odnosi 266 MAUD i 25 privacy_qa snippeta.
+    - Procentno kodiranje nije korišćeno, jer 16 ContractNLI imena već sadrži `%20`.
+    - doc_id se normalizuje u NFC, jer 8 upita CUAD dela (indeksi 3759 i dalje) navodi `LECLANCHÉ` u NFD obliku. Bez toga ti upiti ne bi našli dokument.
+  - Tekst se čita sa CRLF pretvorenim u LF, kao i ranije. Spanovi 148 MAUD fajlova sa CRLF važe samo za taj tekst, i svih 10.928 snippeta tada daje tačno svoj `answer`.
+  - Uzorak rada 1 (prvih 15 upita po izvoru) ne dotiče nijednu od ovih izmena.

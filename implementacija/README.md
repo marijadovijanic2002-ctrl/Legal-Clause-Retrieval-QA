@@ -23,12 +23,24 @@ cp .env.example .env   # fill in OPENAI_API_KEY when reaching the generation ste
 Datasets are not committed to the repo (`data/raw/`, `data/processed/` are
 gitignored). Download instructions:
 
-- **LegalBenchRAG**: download the official data package from the Dropbox
-  link in `https://github.com/zeroentropy-ai/legalbenchrag` (the repo itself
-  is code only; the corpus/benchmarks are distributed separately). Extract it
-  so you end up with `data/raw/legalbenchrag/corpus/<source>/...` and
+- **LegalBenchRAG**: the official data package is the Dropbox folder linked
+  from `https://github.com/zeroentropy-ai/legalbenchrag` (the repo itself is
+  code only). One command downloads it as a zip (~90 MB) and extracts it to
+  `data/raw/legalbenchrag/corpus/<source>/...` and
   `data/raw/legalbenchrag/benchmarks/<source>.json` (sources: `cuad`,
-  `contractnli`, `maud`, `privacy_qa`).
+  `contractnli`, `maud`, `privacy_qa`; 714 documents, 6,889 test cases):
+
+  ```bash
+  python -m src.data.fetch_legalbenchrag            # or --zip <file> for a zip you already have
+  ```
+
+  17 file names contain `:` or `||`, which Windows forbids. They are stored
+  as U+F000 + the character's code (WSL's convention on NTFS), and the loader
+  maps them back, so a document's id is always the `file_path` its snippets
+  use. The loader also normalizes ids to NFC, because one CUAD snippet names
+  `LECLANCHÉ` in NFD. It reads text with CRLF turned into LF, which is where
+  the gold spans of the 148 CRLF MAUD files point. Every one of the 10,928
+  snippets then reproduces its `answer` field exactly.
 - **CUAD**: already scripted — `CUAD_v1.zip` is fetched directly from Zenodo
   (record 4595826) and extracted into `data/raw/cuad/CUAD_v1/`:
 
@@ -38,7 +50,8 @@ gitignored). Download instructions:
   unzip -o data/raw/cuad/CUAD_v1.zip -d data/raw/cuad/
   ```
 
-  The loader reads `CUAD_v1.json` (already in SQuAD format: per-contract
+  The zip's MD5 should be `c38f490a984420b8a62600db401fafd5`, as listed on
+  Zenodo. The loader reads `CUAD_v1.json` (already in SQuAD format: per-contract
   context + one QA pair per clause category with character-offset answers).
 
 Run `python -m src.data.legalbenchrag_loader` and `python -m src.data.cuad_loader`
