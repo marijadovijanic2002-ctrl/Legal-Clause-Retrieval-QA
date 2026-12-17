@@ -18,6 +18,15 @@ pip install -r requirements.txt
 cp .env.example .env   # fill in OPENAI_API_KEY when reaching the generation step
 ```
 
+On the Linux GPU machine (RTX 5090), `scripts/run_linux.sh` does the setup
+with a CUDA 12.8 build of torch, fetches both datasets, runs the tests with
+a GPU check, and runs the O1 reproduction:
+
+```bash
+bash scripts/run_linux.sh setup && bash scripts/run_linux.sh data
+bash scripts/run_linux.sh test && bash scripts/run_linux.sh o1
+```
+
 ## Data
 
 Datasets are not committed to the repo (`data/raw/`, `data/processed/` are
@@ -162,7 +171,7 @@ query's distinct gold characters:
 
 `src/chunking/structure.py` parses a document into structural units.
 
-- **Contracts:** articles, exhibits, capitals headings, `Section 5.2`, `5.2`, definitions, recitals and `(a)`/`(i)` enumerations at block starts; numbered markers also mid-line in contracts whose line breaks were lost.
+- **Contracts:** articles, exhibits, capitals headings, `Section 5.2`, `5.2`, `1.1)`, definitions, recitals and `(a)`/`(i)` enumerations at block starts; numbered markers also mid-line in contracts whose line breaks were lost. A block starts after a blank line, or at every line in a document without any blank line (all of ContractNLI, which puts one paragraph per line).
 - **Not boundaries:** page noise, page-break continuations and running headers.
 - **Privacy policies:** headings, paragraphs and bullets by line.
 

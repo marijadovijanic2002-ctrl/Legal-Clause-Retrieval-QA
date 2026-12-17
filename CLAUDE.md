@@ -53,18 +53,18 @@ python -m pytest                         # testovi; ne traže modele ni podatke
 
 Nazivi iz rada u kodu: fiksni prozori = `naive`, RCTS = `rcts`; MPNet = `dense_generic`, LEGAL-BERT = `dense_legalbert`, BM25 + MPNet = `hybrid_generic`, BM25 + LEGAL-BERT = `hybrid_legalbert`; kolekcije `legalbenchrag` i `cuad`.
 
-Okruženje: pravi runovi traže `requirements.txt` (venv u WSL-u, prema README-u) i podatke u `implementacija/data/raw/`. Lokalni Windows Python nema sentence-transformers, faiss, rank_bm25 ni langchain; svi testovi ipak prolaze. Oba skupa su skinuta: CUAD u `data/raw/cuad/` (md5 kao na Zenodu), LegalBench-RAG u `data/raw/legalbenchrag/{corpus,benchmarks}` komandom `python -m src.data.fetch_legalbenchrag` (17. 12. 2026). Lokalni pytest traži `--basetemp` van `%TEMP%\pytest-of-*`, jer mu sandbox ne dozvoljava taj folder.
+Okruženje: pravi runovi idu na Linux mašini sa RTX 5090, koju pokreće tim po skripti `implementacija/scripts/run_linux.sh` (`setup`, `data`, `test`, `o1`). Claude odavde nema pristup toj mašini; vraća se `<run_id>-tables.tgz`. Ovaj Windows računar (RTX 3060) nema Ubuntu u WSL-u. Lokalni Windows Python nema sentence-transformers, faiss, rank_bm25 ni langchain; svi testovi ipak prolaze. Oba skupa su skinuta: CUAD u `data/raw/cuad/` (md5 kao na Zenodu), LegalBench-RAG u `data/raw/legalbenchrag/{corpus,benchmarks}` komandom `python -m src.data.fetch_legalbenchrag` (17. 12. 2026). Lokalni pytest traži `--basetemp` van `%TEMP%\pytest-of-*`, jer mu sandbox ne dozvoljava taj folder.
 
 ## Koraci i stanje
 
 | Korak | Šta | Radi | Zavisi od | Stanje |
 | --- | --- | --- | --- | --- |
-| O1 | Logovanje po upitu, ponovno pokretanje | Janko i Matija | — | Kod gotov; čeka pravi run i poređenje sa radom 1 |
+| O1 | Logovanje po upitu, ponovno pokretanje | Janko i Matija | — | Kod gotov; skripta spremna (`run_linux.sh o1`); čeka run na Linux mašini i poređenje sa radom 1 |
 | O2 | R_unique i budžet karaktera | Janko i Matija | O1 | Kod gotov; čeka run |
 | O3 | Statistika | Janko i Matija | O1, O2 | Kod gotov; čeka run, pa provera zaključaka rada 1 (O3.6) |
 | O4 | Candidate recall pre reranka | Janko i Matija | O1 | Kod gotov; čeka run (za strukturne varijante čeka O8) |
-| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi i provereni na CUAD-u; čekaju ručnu proveru granica (O8.3), proveru na LegalBench-RAG-u (podaci stigli) i run |
-| O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | — |
+| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi; parser ispravljen za ContractNLI i proveren na LegalBench-RAG-u; zip za O8.3 spreman, recenzenti nisu određeni; čeka run |
+| O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | Odlučeno: ceo skup. Čeka odluku o BM25 i hibridu na celom korpusu (Odluke) |
 | O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
 
 Ostali koraci za časopis (O6, O7, O10–O13, A1–A10) su u planu. Kritični put: O1 → O2 → O3 → O9 → O10 → A4.
@@ -82,7 +82,7 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
 - **Čuva se top-100 prvog stepena**, a ne top-50, jer O4 traži i candidate recall u top-100. Reranker ocenjuje top-50, kao u radu 1.
 - **Revizije modela se beleže** u `run_config.json`, ali nisu zaključane u konfiguraciji.
 - **`runs/` je van gita** (desetine MB po runu); objavljivanje je deo O13.
-- **Budžet karaktera:** pasusi po rangu dok zbir dužina ne dostigne B; preklop troši budžet; poslednji pasus se seče i zadržava prve znakove. Tim još treba da potvrdi ovo pravilo, jer alternativa broji samo jedinstvene znakove.
+- **Budžet karaktera:** pasusi po rangu dok zbir dužina ne dostigne B; preklop troši budžet; poslednji pasus se seče i zadržava prve znakove. Potvrđeno 17. 12. 2026: LLM dobija i duplirani tekst, a RQ1 meri upravo dupli kredit; alternativa (samo jedinstveni znakovi) se ne koristi.
 - **O3 testira na dva nivoa:** po podešavanju i zbirno po retrieveru preko 12 podešavanja, kao tabela 3 rada 1, sa jednakim težinama podešavanja.
   - Bootstrap i test zamene znaka rade po dokumentu; test je tačan kada obuhvata najviše 12 dokumenata.
   - Holm familija: vrsta poređenja × metrika × vrsta dubine.
@@ -95,7 +95,7 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Indeks i reranker rade nad `struct_a` klauzulama. Svaki pogodak vraća svoj odeljak (pasus `struct_b` koji ga najviše preklapa). Odeljci idu redom prvog pogođenog deteta i seku se na budžet od početka.
   - Logovi se izvode iz `struct_a` logova, bez sopstvenog indeksa.
   - Na CUAD-u 97,3% pasusa A leži ceo u svom odeljku. Medijana je jedno dete po odeljku, pa se C razlikuje od A samo kod dugih odredbi.
-  - Moguća izmena: rez oko pogođene klauzule umesto od početka odeljka. Za sada je urađeno doslovno po planu.
+  - Rez od početka odeljka, doslovno po planu; potvrđeno 17. 12. 2026. Rez oko pogođene klauzule može se kasnije izvesti iz istih logova, bez novog pretraživanja.
 - **LegalBench-RAG podaci (17. 12. 2026):** Dropbox folder se ipak skida automatski (`dl=1` vraća zip). Stavke u zipu nose datum 31. 10. 2025. Ne zna se da li je to ista verzija na kojoj je rađen rad 1. Ako O1 ne reprodukuje rad 1, proveri prvo `corpus_sha256` u `run_config.json`; za ceo korpus on je `3064f05d…bcef05`.
   - Loader je dopunjen bez izmene gold spanova, da bi svaki doc_id bio isti kao `file_path` u benchmarku.
     - 17 imena sa `:` ili `||` čuva se na disku kodirano: U+F000 + kod znaka, kao u WSL-u. Na njih se odnosi 266 MAUD i 25 privacy_qa snippeta.
@@ -103,3 +103,26 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
     - doc_id se normalizuje u NFC, jer 8 upita CUAD dela (indeksi 3759 i dalje) navodi `LECLANCHÉ` u NFD obliku. Bez toga ti upiti ne bi našli dokument.
   - Tekst se čita sa CRLF pretvorenim u LF, kao i ranije. Spanovi 148 MAUD fajlova sa CRLF važe samo za taj tekst, i svih 10.928 snippeta tada daje tačno svoj `answer`.
   - Uzorak rada 1 (prvih 15 upita po izvoru) ne dotiče nijednu od ovih izmena.
+- **Run za rad 2 (odlučeno 17. 12. 2026):**
+  - Rezultati rada 2 se računaju na celom skupu: 6.889 LegalBench-RAG upita (714 dokumenata) i 6.702 CUAD upita (510 ugovora). Uzorak rada 1 služi samo za O1.
+  - Mreža je fiksni, RCTS, A, B i C × 5 retrievera × rerank (`configs/experiments.yaml`). Run se pokreće na Linux mašini sa RTX 5090.
+- **Otvoreno: BM25 i hibrid na celom korpusu.** Pretraga je ograničena na dokument upita, ali BM25 i hibrid rangiraju ceo korpus skupa podataka. BM25 uzima IDF i prosečnu dužinu iz celog korpusa, a hibrid spaja rangove iz celog korpusa (RRF), pa tek onda filtrira dokument.
+  - Rezultat BM25 i hibrida zato zavisi od toga koji su drugi dokumenti učitani: u radu 1 bilo ih je 15, na celom skupu ima ih 714. Gusti retriever ne zavisi.
+  - Na celom skupu je to i sporo, jer `rank_bm25` prolazi Python petljom kroz sve pasuse. Izmereno na i5-13400: 0,87 s po BM25 upitu, a 1,02 s za rangiranje celog korpusa koje hibrid traži, na 177.381 pasusa (fiksni prozori, LegalBench-RAG). Procena za celu mrežu je oko dva dana procesora, a GPU tu ne pomaže.
+  - Treba odlučiti da li rad 2 zadržava definiciju iz rada 1, uz ubrzanje koda, ili pretražuje po dokumentu. O1 u svakom slučaju ostaje sa definicijom iz rada 1.
+- **O8, parser na LegalBench-RAG-u (17. 12. 2026):**
+  - Svih 95 ContractNLI ugovora pišu odredbu po redu, bez praznih redova. Granica posle praznog reda tu ne postoji, pa 66 od 95 dokumenata nije imalo nijednu granicu i `struct_b` je vraćao ceo NDA.
+  - Ispravka: dokument bez ijednog praznog reda počinje blok na svakom redu; višeslojni brojevi smeju da se završe zagradom („1.1)“). Menja se samo 92 ContractNLI dokumenta; CUAD i MAUD su identični, pa brojevi za CUAD iznad važe.
+  - Fragmentacija na LegalBench-RAG-u (9.691 span), udeo spanova koji ceo staje u jedan pasus:
+
+    | Splitter | Ceo LBR | ContractNLI | CUAD deo | MAUD | PrivacyQA |
+    | --- | ---: | ---: | ---: | ---: | ---: |
+    | Fiksni prozori | 41,7% | 52,6% | 42,5% | 35,5% | 41,5% |
+    | `struct_a` | 65,6% | 78,2% | 74,2% | 44,1% | 49,8% |
+    | `struct_b` | 98,4% | 98,7% | 99,5% | 99,7% | 55,5% |
+
+  - Kod MAUD-a A pomaže malo, jer su njegovi spanovi dugi; kod PrivacyQA ni B ne pomaže, jer spanovi prelaze više pasusa.
+- **O8.3, ručna provera granica:**
+  - Zip je u `implementacija/annotations/o8_3_provera_granica.zip`: 87 dokumenata (20 po pod-skupu, PrivacyQA svih 7), uputstvo na srpskom, `pregled.csv` za raspodelu i podešavanja za VS Code. Izvoz je napravljen sa `--seed 0` iz commita `0416f6d`.
+  - Obim je oko 3.270 strana, od čega MAUD oko 2.290, a parser je postavio 12.146 oznaka. Ko radi proveru još nije određeno.
+  - Vraćeni folder se ocenjuje sa `python -m src.chunking.boundary_review score --out <folder>/boundaries`, kada su svi fajlovi u `pregled.csv` označeni kao gotovi.
