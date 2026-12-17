@@ -1,3 +1,5 @@
+import sys
+
 from src.chunking.naive import Chunk
 from src.retrieval.base import ScoredChunk
 from src.retrieval.bm25 import BM25Retriever
@@ -41,17 +43,16 @@ class HybridRetriever:
         self._dense = dense_retriever
         self._fetch_depth = fetch_depth
         self._rrf_k = rrf_k
-        self._n_chunks = 0
 
     def index(self, chunks: list[Chunk]) -> None:
-        self._n_chunks = len(chunks)
         self._bm25.index(chunks)
         self._dense.index(chunks)
 
     def query(self, question: str, k: int, doc_id: str | None = None) -> list[ScoredChunk]:
         # Restricted to a document, both rankings cover all of its passages
-        # and ranks are counted within the document before fusing.
-        fetch_k = self._n_chunks if doc_id is not None else self._fetch_depth
+        # and ranks are counted within the document before fusing. No count
+        # is kept here: the runner indexes the parts, not the hybrid.
+        fetch_k = self._fetch_depth if doc_id is None else sys.maxsize
         bm25_ranked = self._bm25.query(question, fetch_k, doc_id)
         dense_ranked = self._dense.query(question, fetch_k, doc_id)
         return reciprocal_rank_fusion([bm25_ranked, dense_ranked], rrf_k=self._rrf_k)[:k]

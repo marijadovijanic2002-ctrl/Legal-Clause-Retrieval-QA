@@ -105,3 +105,17 @@ def test_hybrid_document_scope_fuses_ranks_within_the_document(retrievers):
         dense_doc = dense_retriever.query(question, len(chunks), "d2")
         assert len(bm25_doc) == len(dense_doc) == n_doc  # every passage of the document, ranked within it
         assert as_pairs(got) == as_pairs(reciprocal_rank_fusion([bm25_doc, dense_doc]))
+
+
+def test_hybrid_built_from_indexed_parts_ranks_the_document(monkeypatch):
+    """As build_base_retrievers does: the parts are indexed, the hybrid is not."""
+    monkeypatch.setattr(dense, "_load_model", lambda name: FakeEncoder())
+    chunks = synthetic_chunks()
+    bm25, dense_retriever = BM25Retriever(), dense.DenseRetriever("fake")
+    bm25.index(chunks)
+    dense_retriever.index(chunks)
+    hybrid = HybridRetriever(bm25, dense_retriever)
+    n_doc = sum(c.doc_id == "d1" for c in chunks)
+    for question in queries():
+        assert len(hybrid.query(question, 100, "d1")) == n_doc
+        assert len(hybrid.query(question, 100)) == 100
