@@ -15,6 +15,7 @@ Studija pronalaženja pravnih dokaza na nivou karaktera (chunking, retrieveri, r
 - Dokumenti iz evaluacionih kolekcija nikad ne ulaze u trening ni u izbor hiperparametara. Samostalni CUAD i CUAD deo LegalBench-RAG-a dele izvorne ugovore, pa se iz treninga isključuju oba.
 - Postojeće runove u `runs/` ne briši i ne prepisuj (runner to i odbija bez `--resume`).
 - Brojevi u tabelama i tekstu rada dolaze iz skripti nad `runs/`; nikad ih ne unosi ručno.
+- Samo lokalni modeli. Ne pokreći ništa što zove OpenAI ili drugi API sa modelima u oblaku (`src/generation`, `src/extraction`, `run_generation_eval`, QA u demo aplikaciji), niti koristi `OPENAI_API_KEY`. Retrieval i reranking već rade lokalno.
 - Pre svakog novog eksperimenta pokreni testove.
 - Pre dugog treninga ili velikog pokretanja napiši kratak plan (šta, koliko konfiguracija, koji hardver) i sačekaj potvrdu.
 - Ako rezultat protivreči zaključku iz rada 1, prijavi ga. Ne prilagođavaj analizu da bi se zaključak održao.
