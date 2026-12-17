@@ -110,6 +110,41 @@ def test_contract_sections_and_provisions():
     assert "(30) days of invoice" in text[b.start:b.end]
 
 
+def test_contract_without_blank_lines_starts_a_block_at_every_line():
+    # ContractNLI layout: one paragraph per line, no blank line anywhere.
+    text = (
+        "NON-DISCLOSURE AGREEMENT\n"
+        "This Agreement is made between Alpha and Beta.\n"
+        "1. Background. The parties plan to meet.\n"
+        "2. Non-Disclosure. The Recipient shall not\n"
+        "disclose any information, including:\n"
+        "(a) notes;\n"
+        "(b) copies.\n"
+    )
+    units = parse(doc(text, source="legalbenchrag_contractnli"))
+    assert [(u.kind, u.marker) for u in units] == [
+        ("heading", "NON-DISCLOSURE AGREEMENT"),  # the preamble sentence stays in it
+        ("numbered", "1."),
+        ("numbered", "2."),  # the line starting lowercase continues it
+        ("enumerated", "(a)"),
+        ("enumerated", "(b)"),
+    ]
+
+
+def test_single_line_breaks_are_not_blocks_when_the_document_has_blank_lines():
+    text = "AGREEMENT\n\nThe parties agree as follows:\n1. Payment. Alpha pays Beta.\n2. Term. One year."
+    assert [u.kind for u in parse(doc(text))] == ["heading"]
+
+
+def test_deep_numbers_may_close_with_a_parenthesis():
+    text = '1) Definitions\n\n1.1) "Party" means Alpha or Beta.\n\n1.2) "Sample" means a test sample.'
+    assert [(u.kind, u.level, u.marker) for u in parse(doc(text))] == [
+        ("numbered", 1, "1)"),
+        ("numbered", 2, "1.1)"),
+        ("numbered", 2, "1.2)"),
+    ]
+
+
 def test_letter_i_after_h_is_a_letter():
     text = "\n\n".join(f"({c}) Item {c}." for c in "abcdefghij")
     units = [u for u in parse(doc("1. Items.\n\n" + text)) if u.kind == "enumerated"]
@@ -287,3 +322,12 @@ def test_review_export_and_score(tmp_path):
     assert rows["all"]["recall"] == pytest.approx(rows["all"]["n_kept"] / (rows["all"]["n_kept"] + 1))
     with pytest.raises(SystemExit):
         boundary_review.export(documents, tmp_path)
+
+
+def test_review_score_tolerates_bom_crlf_and_final_newline_from_editors(tmp_path):
+    documents = {"d": doc(CONTRACT.rstrip("\n"), doc_id="d")}
+    boundary_review.export(documents, tmp_path, per_source=1)
+    (path,) = (tmp_path / "cuad").glob("*.txt")
+    path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes().replace(b"\n", b"\r\n") + b"\r\n")
+    (row,) = [r for r in boundary_review.score(tmp_path) if r["source"] == "all"]
+    assert (row["precision"], row["recall"]) == (1.0, 1.0)
