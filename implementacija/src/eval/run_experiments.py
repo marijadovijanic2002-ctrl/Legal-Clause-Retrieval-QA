@@ -13,6 +13,7 @@ decomposition of step O4 (``src/eval/rerank_effect.py``) are written to
 
 import argparse
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -39,7 +40,7 @@ RETRIEVER_PARTS = {
 }
 
 # Changing any of these makes an existing run directory a different run.
-RESUME_KEYS = ["config", "subset", "seed", "candidate_depth", "rerank_depth", "datasets", "gold_sha256"]
+RESUME_KEYS = ["config", "subset", "seed", "candidate_depth", "rerank_depth", "retrieval_scope", "datasets", "gold_sha256"]
 
 
 def load_dataset(name: str, dev_subset: dict | None) -> tuple[dict[str, Document], list[Query]]:
@@ -165,6 +166,22 @@ def build_base_retrievers(
     return {n: built[n] for n in names}
 
 
+def collect_with_progress(label: str, queries: list[Query], collect, every: int = 500) -> list[runlog.QueryLog]:
+    """Collects one log per query and prints progress with an ETA, so a long
+    run's log shows where it is."""
+    started = time.perf_counter()
+    logs = []
+    for i, query in enumerate(queries, start=1):
+        logs.append(collect(query))
+        if i % every == 0 or i == len(queries):
+            elapsed = time.perf_counter() - started
+            print(
+                f"{label}: {i}/{len(queries)} queries, {elapsed:.0f} s, ETA {elapsed / i * (len(queries) - i):.0f} s",
+                flush=True,
+            )
+    return logs
+
+
 def model_revisions(models: dict) -> dict:
     return {key: {"name": name, "revision": provenance.model_revision(name)} for key, name in models.items()}
 
@@ -177,6 +194,7 @@ def prepare_run_dir(run_dir: Path, run_config: dict, resume: bool) -> dict:
         if not resume:
             raise SystemExit(f"{run_dir} already exists; pass --resume to continue it or pick another --run-id")
         stored = runlog.read_run_config(run_dir)
+        stored.setdefault("retrieval_scope", "corpus")  # runs made before the option ranked the corpus
         changed = [key for key in RESUME_KEYS if stored.get(key) != run_config.get(key)]
         if changed:
             raise SystemExit(f"Cannot resume {run_dir}: {', '.join(changed)} differ from the stored run")
@@ -203,10 +221,13 @@ def run(
     run_id: str | None = None,
     resume: bool = False,
     command: list[str] | None = None,
+    retrieval_scope: str = "corpus",
 ) -> Path:
     with open(config_path, encoding="utf-8") as f:
         config = yaml.safe_load(f)
     check_chunkings(config)
+    if retrieval_scope not in runlog.RETRIEVAL_SCOPES:
+        raise ValueError(f"Unknown retrieval scope '{retrieval_scope}'; known: {', '.join(runlog.RETRIEVAL_SCOPES)}")
 
     if max_docs is not None or max_queries_per_source is not None:
         dev_subset = {
@@ -252,6 +273,7 @@ def run(
             "seed": seed,
             "candidate_depth": candidate_depth,
             "rerank_depth": rerank_depth,
+            "retrieval_scope": retrieval_scope,
             "datasets": {name: provenance.dataset_stats(docs, qs) for name, (docs, qs) in datasets.items()},
             "gold_sha256": provenance.sha256_lines(runlog.gold_lines(gold_queries)),
             "git": provenance.git_state(),
@@ -298,10 +320,13 @@ def run(
                 make_logs = lambda name: derived_logs(run_dir, dataset_name, chunking_name, name, parent_of, config)  # noqa: E731
             else:
                 retrievers = build_base_retrievers(chunks, documents, config["models"], pending)
-                make_logs = lambda name: [  # noqa: E731
-                    runlog.collect_query_log(retrievers[name], q, dataset_name, candidate_depth, rerank_fn, rerank_depth)
-                    for q in queries
-                ]
+                make_logs = lambda name: collect_with_progress(  # noqa: E731
+                    f"{dataset_name} | {chunking_name} | {name}",
+                    queries,
+                    lambda q: runlog.collect_query_log(
+                        retrievers[name], q, dataset_name, candidate_depth, rerank_fn, rerank_depth, retrieval_scope
+                    ),
+                )
 
             for retriever_name in pending:
                 logs = make_logs(retriever_name)
@@ -344,6 +369,12 @@ if __name__ == "__main__":
     parser.add_argument(
         "--resume", action="store_true", help="Continue an interrupted run; skips logs that already exist"
     )
+    parser.add_argument(
+        "--retrieval-scope",
+        choices=runlog.RETRIEVAL_SCOPES,
+        default="corpus",
+        help="corpus: rank every passage of the dataset (paper 1); document: only the query's gold document",
+    )
     args = parser.parse_args()
     run(
         args.config,
@@ -355,4 +386,5 @@ if __name__ == "__main__":
         run_id=args.run_id,
         resume=args.resume,
         command=sys.argv,
+        retrieval_scope=args.retrieval_scope,
     )

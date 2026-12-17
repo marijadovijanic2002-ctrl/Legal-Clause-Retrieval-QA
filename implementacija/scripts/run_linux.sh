@@ -5,15 +5,17 @@
 #   bash scripts/run_linux.sh data    # CUAD from Zenodo (md5 checked), LegalBench-RAG from Dropbox
 #   bash scripts/run_linux.sh test    # unit tests and a GPU check
 #   bash scripts/run_linux.sh o1      # paper 1's grid on paper 1's sample, compared with paper 1 (O1)
+#   bash scripts/run_linux.sh paper2  # paper 2's grid on the full datasets: paper2-corpus, then paper2-doc
 #
-# Each step can be repeated. "o1" continues an interrupted run (--resume) and
-# ends with <run_id>-tables.tgz: the run's config, results and tables, small
+# Each step can be repeated. "o1" and "paper2" continue an interrupted run (--resume) and
+# end with <run_id>-tables.tgz: the run's config, results and tables, small
 # enough to send back. The per-query logs stay in runs/<run_id>/candidates/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VENV="${VENV:-$HOME/.venvs/legal-clause-rag}"
 PY="$VENV/bin/python"
+export PYTHONUNBUFFERED=1   # logs fill line by line, also through tee
 
 case "${1:-}" in
   setup)
@@ -61,8 +63,23 @@ EOF
       "runs/$RUN_ID/tables" "runs/$RUN_ID/compare_paper1.txt"
     echo "Send back: $(pwd)/$RUN_ID-tables.tgz"
     ;;
+  paper2)
+    # Two runs of the same grid: ranking the whole corpus of each dataset
+    # (as in paper 1) and ranking only the query's document. Hours each.
+    mkdir -p runs
+    for SCOPE in corpus document; do
+      RUN_ID="paper2-${SCOPE/document/doc}"
+      RESUME=()
+      [ -d "runs/$RUN_ID" ] && RESUME=(--resume)
+      "$PY" -m src.eval.run_experiments --config configs/experiments.yaml --retrieval-scope "$SCOPE" \
+        --run-id "$RUN_ID" "${RESUME[@]}" 2>&1 | tee -a "runs/$RUN_ID.log"
+      tar czf "$RUN_ID-tables.tgz" "runs/$RUN_ID.log" "runs/$RUN_ID/run_config.json" "runs/$RUN_ID/results.csv" \
+        "runs/$RUN_ID/tables"
+      echo "Send back: $(pwd)/$RUN_ID-tables.tgz"
+    done
+    ;;
   *)
-    sed -n '2,11p' "$0"
+    sed -n '2,12p' "$0"
     exit 2
     ;;
 esac

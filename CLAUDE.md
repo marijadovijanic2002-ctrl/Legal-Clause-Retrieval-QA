@@ -16,6 +16,7 @@ Studija pronalaženja pravnih dokaza na nivou karaktera (chunking, retrieveri, r
 - Postojeće runove u `runs/` ne briši i ne prepisuj (runner to i odbija bez `--resume`).
 - Brojevi u tabelama i tekstu rada dolaze iz skripti nad `runs/`; nikad ih ne unosi ručno.
 - Samo lokalni modeli. Ne pokreći ništa što zove OpenAI ili drugi API sa modelima u oblaku (`src/generation`, `src/extraction`, `run_generation_eval`, QA u demo aplikaciji), niti koristi `OPENAI_API_KEY`. Retrieval i reranking već rade lokalno.
+- Sve što se pokreće (runovi, provere, skripte, preuzimanja) piše log u fajl dok radi, ne samo na kraju: napredak (koliko je urađeno od ukupno), međurezultati i greške, sa `flush` posle svakog reda. Log ide u `runs/<ime>.log` i ne briše se. Dug posao se pokreće u tmux-u, a log se prati sa `tail -f`.
 - Pre svakog novog eksperimenta pokreni testove.
 - Pre dugog treninga ili velikog pokretanja napiši kratak plan (šta, koliko konfiguracija, koji hardver) i sačekaj potvrdu.
 - Ako rezultat protivreči zaključku iz rada 1, prijavi ga. Ne prilagođavaj analizu da bi se zaključak održao.
@@ -54,18 +55,18 @@ python -m pytest                         # testovi; ne traže modele ni podatke
 
 Nazivi iz rada u kodu: fiksni prozori = `naive`, RCTS = `rcts`; MPNet = `dense_generic`, LEGAL-BERT = `dense_legalbert`, BM25 + MPNet = `hybrid_generic`, BM25 + LEGAL-BERT = `hybrid_legalbert`; kolekcije `legalbenchrag` i `cuad`.
 
-Okruženje: pravi runovi idu na Linux mašini sa RTX 5090, koju pokreće tim po skripti `implementacija/scripts/run_linux.sh` (`setup`, `data`, `test`, `o1`). Claude odavde nema pristup toj mašini; vraća se `<run_id>-tables.tgz`. Ovaj Windows računar (RTX 3060) nema Ubuntu u WSL-u. Lokalni Windows Python nema sentence-transformers, faiss, rank_bm25 ni langchain; svi testovi ipak prolaze. Oba skupa su skinuta: CUAD u `data/raw/cuad/` (md5 kao na Zenodu), LegalBench-RAG u `data/raw/legalbenchrag/{corpus,benchmarks}` komandom `python -m src.data.fetch_legalbenchrag` (17. 12. 2026). Lokalni pytest traži `--basetemp` van `%TEMP%\pytest-of-*`, jer mu sandbox ne dozvoljava taj folder.
+Okruženje: pravi runovi idu na Linux mašini sa RTX 5090, koju pokreće tim po skripti `implementacija/scripts/run_linux.sh` (`setup`, `data`, `test`, `o1`, `paper2`). Od 17. 12. 2026 Claude radi i direktno na toj mašini; venv je u `~/.venvs/legal-clause-rag`. Za svaki run se pravi `<run_id>-tables.tgz`. Ovaj Windows računar (RTX 3060) nema Ubuntu u WSL-u. Lokalni Windows Python nema sentence-transformers, faiss, rank_bm25 ni langchain; svi testovi ipak prolaze. Oba skupa su skinuta: CUAD u `data/raw/cuad/` (md5 kao na Zenodu), LegalBench-RAG u `data/raw/legalbenchrag/{corpus,benchmarks}` komandom `python -m src.data.fetch_legalbenchrag` (17. 12. 2026). Lokalni pytest traži `--basetemp` van `%TEMP%\pytest-of-*`, jer mu sandbox ne dozvoljava taj folder.
 
 ## Koraci i stanje
 
 | Korak | Šta | Radi | Zavisi od | Stanje |
 | --- | --- | --- | --- | --- |
-| O1 | Logovanje po upitu, ponovno pokretanje | Janko i Matija | — | Kod gotov; skripta spremna (`run_linux.sh o1`); čeka run na Linux mašini i poređenje sa radom 1 |
+| O1 | Logovanje po upitu, ponovno pokretanje | Janko i Matija | — | Gotovo: `paper1-repro` reprodukuje rad 1 (Odluke) |
 | O2 | R_unique i budžet karaktera | Janko i Matija | O1 | Kod gotov; čeka run |
 | O3 | Statistika | Janko i Matija | O1, O2 | Kod gotov; čeka run, pa provera zaključaka rada 1 (O3.6) |
 | O4 | Candidate recall pre reranka | Janko i Matija | O1 | Kod gotov; čeka run (za strukturne varijante čeka O8) |
 | O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi; parser ispravljen za ContractNLI i proveren na LegalBench-RAG-u; zip za O8.3 spreman, recenzenti nisu određeni; čeka run |
-| O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | Odlučeno: ceo skup. Čeka odluku o BM25 i hibridu na celom korpusu (Odluke) |
+| O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | Ceo skup, dva runa (`paper2-corpus`, `paper2-doc`; `run_linux.sh paper2`); u toku |
 | O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
 
 Ostali koraci za časopis (O6, O7, O10–O13, A1–A10) su u planu. Kritični put: O1 → O2 → O3 → O9 → O10 → A4.
@@ -107,10 +108,20 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
 - **Run za rad 2 (odlučeno 17. 12. 2026):**
   - Rezultati rada 2 se računaju na celom skupu: 6.889 LegalBench-RAG upita (714 dokumenata) i 6.702 CUAD upita (510 ugovora). Uzorak rada 1 služi samo za O1.
   - Mreža je fiksni, RCTS, A, B i C × 5 retrievera × rerank (`configs/experiments.yaml`). Run se pokreće na Linux mašini sa RTX 5090.
-- **Otvoreno: BM25 i hibrid na celom korpusu.** Pretraga je ograničena na dokument upita, ali BM25 i hibrid rangiraju ceo korpus skupa podataka. BM25 uzima IDF i prosečnu dužinu iz celog korpusa, a hibrid spaja rangove iz celog korpusa (RRF), pa tek onda filtrira dokument.
-  - Rezultat BM25 i hibrida zato zavisi od toga koji su drugi dokumenti učitani: u radu 1 bilo ih je 15, na celom skupu ima ih 714. Gusti retriever ne zavisi.
-  - Na celom skupu je to i sporo, jer `rank_bm25` prolazi Python petljom kroz sve pasuse. Izmereno na i5-13400: 0,87 s po BM25 upitu, a 1,02 s za rangiranje celog korpusa koje hibrid traži, na 177.381 pasusa (fiksni prozori, LegalBench-RAG). Procena za celu mrežu je oko dva dana procesora, a GPU tu ne pomaže.
-  - Treba odlučiti da li rad 2 zadržava definiciju iz rada 1, uz ubrzanje koda, ili pretražuje po dokumentu. O1 u svakom slučaju ostaje sa definicijom iz rada 1.
+- **BM25 i hibrid na celom korpusu (ispravka 17. 12. 2026).** Ranija stavka „Otvoreno“ bila je netačna: evaluacija ne ograničava pretragu na dokument upita. `runlog.collect_query_log` zove `retriever.query(question, candidate_depth)` bez `doc_id`, pa svaki retriever, i gusti, vraća top-100 iz svih učitanih dokumenata skupa: u radu 1 iz 15, na celom skupu iz 714 (LegalBench-RAG) i 510 (CUAD). Spor je bio samo BM25, a hibrid zbog njega: `rank_bm25.get_scores` za svaki token prolazi Python petljom kroz sve pasuse (0,87 s po upitu na 177.381 pasusa, i5-13400).
+- **BM25 ubrzan bez promene rezultata (17. 12. 2026).**
+  - `src/retrieval/bm25.py` pravi posting liste iz statistika samog `BM25Okapi`, istim izrazom kao `get_scores`. Doprinose sabira po tokenima upita, istim redom i sa ponavljanjima, a rangira sa `np.argsort(-scores, kind="stable")`.
+  - Provera (`scripts/verify_bm25.py`, log `runs/verify_bm25.log`): 300 nasumičnih upita po skupu, fiksni prozori, ceo korpus i sa `doc_id`. Top-100 id-jevi i skorovi jednaki su starom kodu sa `==` u svih 1.200 poziva.
+  - Vreme po upitu na RTX 5090 mašini: LegalBench-RAG 687 → 7,4 ms, CUAD 356 → 2,9 ms.
+  - Stari kod ostaje kao `reference_query`, samo za proveru.
+- **Rad 2 ima dva runa koji se porede (odlučeno 17. 12. 2026):**
+  - `paper2-corpus`: rangira ceo korpus skupa, kao rad 1.
+  - `paper2-doc` (`--retrieval-scope document`): svaki retriever rangira samo pasuse dokumenta upita, nad istim indeksom (IDF i prosečna dužina i dalje iz celog korpusa).
+    - Gusti retriever filtrira FAISS rangiranje celog korpusa vektorski, istim redosledom kao ranije.
+    - Hibrid spaja RRF-om dva rangiranja ograničena na dokument (svi njegovi pasusi), a ne globalne rangove pa filter.
+  - Izbor se upisuje u `run_config.json` (`retrieval_scope`), ne u yaml. `--resume` odbija drugačiji izbor; runovi napravljeni pre ove opcije važe kao `corpus`.
+  - O1 ostaje sa definicijom iz rada 1 (`corpus`).
+- **O1 (17. 12. 2026):** `paper1-repro` na RTX 5090 mašini, kod iz `298b6a1`, reprodukuje rad 1: 36 vrednosti u 21 konfiguraciji, najveća razlika 0,00005 (zaokruživanje na 4 decimale). `paper1-repro-tables.tgz` je u `implementacija/`.
 - **O8, parser na LegalBench-RAG-u (17. 12. 2026):**
   - Svih 95 ContractNLI ugovora pišu odredbu po redu, bez praznih redova. Granica posle praznog reda tu ne postoji, pa 66 od 95 dokumenata nije imalo nijednu granicu i `struct_b` je vraćao ceo NDA.
   - Ispravka: dokument bez ijednog praznog reda počinje blok na svakom redu; višeslojni brojevi smeju da se završe zagradom („1.1)“). Menja se samo 92 ContractNLI dokumenta; CUAD i MAUD su identični, pa brojevi za CUAD iznad važe.

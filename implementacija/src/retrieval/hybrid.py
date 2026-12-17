@@ -49,11 +49,9 @@ class HybridRetriever:
         self._dense.index(chunks)
 
     def query(self, question: str, k: int, doc_id: str | None = None) -> list[ScoredChunk]:
+        # Restricted to a document, both rankings cover all of its passages
+        # and ranks are counted within the document before fusing.
         fetch_k = self._n_chunks if doc_id is not None else self._fetch_depth
-        bm25_ranked = self._bm25.query(question, fetch_k)
-        dense_ranked = self._dense.query(question, fetch_k)
-
-        fused = reciprocal_rank_fusion([bm25_ranked, dense_ranked], rrf_k=self._rrf_k)
-        if doc_id is not None:
-            fused = [sc for sc in fused if sc.chunk.doc_id == doc_id]
-        return fused[:k]
+        bm25_ranked = self._bm25.query(question, fetch_k, doc_id)
+        dense_ranked = self._dense.query(question, fetch_k, doc_id)
+        return reciprocal_rank_fusion([bm25_ranked, dense_ranked], rrf_k=self._rrf_k)[:k]
