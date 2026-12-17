@@ -1,0 +1,46 @@
+\begin{tabular}{lllrrrrrrl}
+\toprule
+dataset & retriever & variant & n\_queries & n\_docs & mean\_diff & ci\_low & ci\_high & p\_holm & significant \\
+\midrule
+LegalBench-RAG & BM25 & RCTS & 6889 & 714 & $-$0.0038 & $-$0.0077 & $-$0.0001 & 1.0000 & no \\
+LegalBench-RAG & BM25 & A & 6889 & 714 & $-$0.0039 & $-$0.0079 & $-$0.0000 & 1.0000 & no \\
+LegalBench-RAG & BM25 & B & 6889 & 714 & 0.0104 & 0.0040 & 0.0168 & 0.8112 & no \\
+LegalBench-RAG & BM25 & C & 6889 & 714 & $-$0.0037 & $-$0.0089 & 0.0016 & 1.0000 & no \\
+LegalBench-RAG & MPNet & RCTS & 6889 & 714 & 0.0494 & 0.0399 & 0.0588 & 0.0600 & no \\
+LegalBench-RAG & MPNet & A & 6889 & 714 & 0.0647 & 0.0551 & 0.0745 & 0.0600 & no \\
+LegalBench-RAG & MPNet & B & 6889 & 714 & 0.0148 & 0.0024 & 0.0273 & 1.0000 & no \\
+LegalBench-RAG & MPNet & C & 6889 & 714 & 0.0031 & $-$0.0083 & 0.0147 & 1.0000 & no \\
+LegalBench-RAG & LEGAL-BERT & RCTS & 6889 & 714 & 0.0017 & $-$0.0016 & 0.0052 & 1.0000 & no \\
+LegalBench-RAG & LEGAL-BERT & A & 6889 & 714 & 0.0014 & $-$0.0018 & 0.0046 & 1.0000 & no \\
+LegalBench-RAG & LEGAL-BERT & B & 6889 & 714 & $-$0.0022 & $-$0.0056 & 0.0012 & 1.0000 & no \\
+LegalBench-RAG & LEGAL-BERT & C & 6889 & 714 & $-$0.0013 & $-$0.0049 & 0.0023 & 1.0000 & no \\
+LegalBench-RAG & BM25+MPNet & RCTS & 6889 & 714 & 0.0240 & 0.0170 & 0.0310 & 0.0600 & no \\
+LegalBench-RAG & BM25+MPNet & A & 6889 & 714 & 0.0418 & 0.0332 & 0.0505 & 0.0600 & no \\
+LegalBench-RAG & BM25+MPNet & B & 6889 & 714 & $-$0.0012 & $-$0.0108 & 0.0083 & 1.0000 & no \\
+LegalBench-RAG & BM25+MPNet & C & 6889 & 714 & $-$0.0165 & $-$0.0250 & $-$0.0081 & 0.0956 & no \\
+LegalBench-RAG & BM25+LEGAL-BERT & RCTS & 6889 & 714 & $-$0.0058 & $-$0.0101 & $-$0.0015 & 1.0000 & no \\
+LegalBench-RAG & BM25+LEGAL-BERT & A & 6889 & 714 & $-$0.0022 & $-$0.0068 & 0.0025 & 1.0000 & no \\
+LegalBench-RAG & BM25+LEGAL-BERT & B & 6889 & 714 & 0.0036 & $-$0.0019 & 0.0091 & 1.0000 & no \\
+LegalBench-RAG & BM25+LEGAL-BERT & C & 6889 & 714 & $-$0.0044 & $-$0.0093 & 0.0005 & 1.0000 & no \\
+CUAD & BM25 & RCTS & 6702 & 510 & 0.0019 & 0.0003 & 0.0036 & 1.0000 & no \\
+CUAD & BM25 & A & 6702 & 510 & 0.0025 & 0.0008 & 0.0042 & 1.0000 & no \\
+CUAD & BM25 & B & 6702 & 510 & $-$0.0013 & $-$0.0029 & 0.0002 & 1.0000 & no \\
+CUAD & BM25 & C & 6702 & 510 & $-$0.0011 & $-$0.0026 & 0.0004 & 1.0000 & no \\
+CUAD & MPNet & RCTS & 6702 & 510 & 0.0006 & $-$0.0012 & 0.0024 & 1.0000 & no \\
+CUAD & MPNet & A & 6702 & 510 & 0.0019 & 0.0001 & 0.0037 & 1.0000 & no \\
+CUAD & MPNet & B & 6702 & 510 & 0.0003 & $-$0.0018 & 0.0024 & 1.0000 & no \\
+CUAD & MPNet & C & 6702 & 510 & $-$0.0025 & $-$0.0044 & $-$0.0007 & 1.0000 & no \\
+CUAD & LEGAL-BERT & RCTS & 6702 & 510 & $-$0.0003 & $-$0.0011 & 0.0004 & 1.0000 & no \\
+CUAD & LEGAL-BERT & A & 6702 & 510 & $-$0.0005 & $-$0.0012 & 0.0001 & 1.0000 & no \\
+CUAD & LEGAL-BERT & B & 6702 & 510 & $-$0.0006 & $-$0.0015 & 0.0002 & 1.0000 & no \\
+CUAD & LEGAL-BERT & C & 6702 & 510 & $-$0.0006 & $-$0.0013 & 0.0001 & 1.0000 & no \\
+CUAD & BM25+MPNet & RCTS & 6702 & 510 & 0.0016 & $-$0.0002 & 0.0035 & 1.0000 & no \\
+CUAD & BM25+MPNet & A & 6702 & 510 & 0.0024 & 0.0007 & 0.0043 & 1.0000 & no \\
+CUAD & BM25+MPNet & B & 6702 & 510 & $-$0.0015 & $-$0.0032 & 0.0003 & 1.0000 & no \\
+CUAD & BM25+MPNet & C & 6702 & 510 & $-$0.0016 & $-$0.0035 & 0.0003 & 1.0000 & no \\
+CUAD & BM25+LEGAL-BERT & RCTS & 6702 & 510 & 0.0008 & $-$0.0005 & 0.0021 & 1.0000 & no \\
+CUAD & BM25+LEGAL-BERT & A & 6702 & 510 & 0.0023 & 0.0007 & 0.0040 & 1.0000 & no \\
+CUAD & BM25+LEGAL-BERT & B & 6702 & 510 & $-$0.0001 & $-$0.0015 & 0.0014 & 1.0000 & no \\
+CUAD & BM25+LEGAL-BERT & C & 6702 & 510 & $-$0.0003 & $-$0.0018 & 0.0012 & 1.0000 & no \\
+\bottomrule
+\end{tabular}

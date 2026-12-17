@@ -4,7 +4,7 @@ Studija pronalaženja pravnih dokaza na nivou karaktera (chunking, retrieveri, r
 
 - **Plan istraživanja:** [docs/plan_istrazivanja.pdf](docs/plan_istrazivanja.pdf). Za svaki korak navodi cilj, korake, izlaz i uslov „Gotovo kada“; korake za rad 2 (O1–O4, O8) opisuju strane 13–15, a korake za časopis strane 16–24. Pročitaj opis koraka pre nego što ga počneš.
 - **Rad 1** („When Does Reranking Help?“, gotov, ide na ICIST 2027): `rad.pdf` na grani `icist2027`. Jednačina 2 (P_k, R_k), jednačina 3 (R_unique) i tabele 1–5 su referenca za ovaj kod.
-- **Rok za rad 2:** 1. 2. 2027, strog. Word šablon, 8–16 strana.
+- **Rok za rad 2:** 1. 2. 2027, strog. Springer LNCS šablon (`paper/`), 8–16 strana.
 
 ## Pravila rada
 
@@ -122,6 +122,11 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Izbor se upisuje u `run_config.json` (`retrieval_scope`), ne u yaml. `--resume` odbija drugačiji izbor; runovi napravljeni pre ove opcije važe kao `corpus`.
   - O1 ostaje sa definicijom iz rada 1 (`corpus`).
 - **O1 (17. 12. 2026):** `paper1-repro` na RTX 5090 mašini, kod iz `298b6a1`, reprodukuje rad 1: 36 vrednosti u 21 konfiguraciji, najveća razlika 0,00005 (zaokruživanje na 4 decimale). `paper1-repro-tables.tgz` je u `implementacija/`.
+- **Samostalni CUAD se ne može pretraživati nad celim korpusom (17. 12. 2026).** 6.702 CUAD upita imaju samo 41 različit tekst pitanja (jedan po kategoriji klauzule), a nijedan ne imenuje ugovor. Nad 510 ugovora svi upiti iste kategorije dobijaju isto rangiranje, pa se pravi ugovor pogađa slučajno: u `paper2-corpus` CUAD R_unique za MPNet pri k=10 je 0,009. LegalBench-RAG pitanja imenuju ugovor, pa tamo pretraga nad korpusom ima smisla.
+  - **Ovo ograničava rad 1:** CUAD rezultati rada 1 (korpus od 15 ugovora, svih 15 upita iz jednog) zavise od broja ugovora u korpusu, a ne samo od retrievera.
+  - **Odluka (potvrđena 17. 12. 2026):** u radu 2 glavni rezultati za CUAD dolaze iz `doc` runa, a za LegalBench-RAG iz `corpus` runa. Drugi run za svaki skup ide kao dodatna analiza.
+- **`paper2-doc`: hibridi su neispravni (17. 12. 2026).** `build_base_retrievers` ne zove `HybridRetriever.index()`, pa je u `doc` režimu hibrid tražio 0 kandidata i svih 20 hibridnih fajlova je prazno. BM25 i dense fajlovi su ispravni. Ispravljeno u `7ec3310`. `paper2-doc` se ne briše; ispravljen run je `paper2-doc-fixed`: kopija BM25 i dense logova iz `paper2-doc`, a hibridi se računaju ponovo sa `--resume`. `paper2-corpus` nije pogođen (hibrid tamo uzima fiksnih 100).
+- **Rad 2 se piše u Springer LNCS šablonu** (`paper/`, LaTeX), a ne u Wordu; `paper/rad2.tex`. Tabele i slika dolaze iz `python -m src.eval.paper_tables` u `paper/generated/`. Redosled autora u radu 2: Dodović, Tufegdžić, Dovijanić, Drašković.
 - **O8, parser na LegalBench-RAG-u (17. 12. 2026):**
   - Svih 95 ContractNLI ugovora pišu odredbu po redu, bez praznih redova. Granica posle praznog reda tu ne postoji, pa 66 od 95 dokumenata nije imalo nijednu granicu i `struct_b` je vraćao ceo NDA.
   - Ispravka: dokument bez ijednog praznog reda počinje blok na svakom redu; višeslojni brojevi smeju da se završe zagradom („1.1)“). Menja se samo 92 ContractNLI dokumenta; CUAD i MAUD su identični, pa brojevi za CUAD iznad važe.

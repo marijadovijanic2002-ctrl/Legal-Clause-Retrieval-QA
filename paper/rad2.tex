@@ -1,0 +1,131 @@
+% Paper 2 for ICIST 2027, Springer LNCS template (llncs.cls).
+% Tables and numbers come from implementacija/src/eval/paper_tables.py
+% (written to generated/); never type a result in by hand.
+\documentclass[runningheads]{llncs}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext}
+\usepackage[varvw]{newtxmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{color}
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+\usepackage{hyperref}
+\urlstyle{rm}
+
+% TODO markers for parts that wait for results; remove before submission.
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\Runique}{R^{\mathrm{unique}}}
+
+\begin{document}
+
+\title{Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evidence Coverage in Legal Retrieval}
+\titlerunning{Do Clause Boundaries Help?}
+
+\author{Matija Dodovi\'c \and Janko Tufegd\v{z}i\'c \and Marija Dovijani\'c \and Dra\v{z}en Dra\v{s}kovi\'c}
+\authorrunning{M. Dodovi\'c et al.}
+\institute{University of Belgrade, School of Electrical Engineering, Belgrade, Serbia\\
+\email{mdodovic@etf.rs, janko@etf.bg.ac.rs, marijadovijanic2002@gmail.com, drazen.draskovic@etf.bg.ac.rs}}
+
+\maketitle
+
+\begin{abstract}
+\todo{150--250 words, written last from the results: question, data (full LegalBench-RAG and CUAD), splitters, distinct coverage and budget, main findings for RQ1--RQ3.}
+\keywords{Legal information retrieval \and Contract review \and Text segmentation \and Evaluation metrics \and Passage reranking}
+\end{abstract}
+
+\section{Introduction}
+
+A retrieval system that supplies contract text to a reviewer or a language model is judged by the evidence it returns, not by the documents it names. In our earlier study \todo{cite paper 1} we compared fixed windows and recursive splitting, five first-stage retrievers and a cross-encoder on a sample of 75 queries, scoring the overlap of retrieved passages with annotated character spans. Two properties of that evaluation limit what it can say about passage boundaries.
+
+First, the character recall $R_k$ sums the overlap of every retrieved passage with every gold span. Text that two overlapping windows share is credited twice, so $R_k$ can exceed one and favours splitters that repeat text. Second, the comparison was made at a fixed number of passages. Passages of different splitters differ in length, so equal $k$ does not mean an equal amount of text for the reader.
+
+Contracts have an explicit structure of articles, sections and enumerated clauses. A splitter that follows it should keep a provision and its exceptions together, which neither fixed windows nor typographic separators guarantee. We ask three questions:
+
+\begin{description}
+\item[RQ1] How much does double credit in $R_k$ change the comparison of splitters and retrievers, and do the conclusions hold at an equal character budget?
+\item[RQ2] Does structure-aware chunking increase distinct evidence coverage, and for which retrievers?
+\item[RQ3] How do passage boundaries change what the reranker receives: candidate recall in the top 50 and the direction of change after reranking?
+\end{description}
+
+\paragraph{Contributions.} \todo{after results.} We evaluate on all 6,889 LegalBench-RAG and 6,702 CUAD queries instead of a sample; we report distinct coverage $\Runique$ and character budgets alongside $R_k$; we introduce three structure-aware splitters built on a parser of contract and policy structure; we decompose the effect of reranking into candidate and ordering failures; and we test every comparison with document-level resampling.
+
+\section{Related Work}
+
+\paragraph{Evidence retrieval in legal documents.} CUAD annotates 41 categories of contract clauses \cite{cuad}. ContractNLI asks whether a contract entails, contradicts or does not mention a hypothesis and marks the evidence \cite{contractnli}. LegalBench-RAG \cite{legalbenchrag} combines these and two further sources (MAUD and PrivacyQA) into a benchmark of character-level evidence retrieval. Its CUAD component and standalone CUAD share source contracts.
+
+\paragraph{Passage boundaries.} Searching paragraphs improved on searching whole cases in the COLIEE case retrieval task \cite{althammer2021}. Semantic segmentation gave inconsistent gains over fixed windows across tasks \cite{qu2024}. Our splitters use document structure rather than embedding similarity and do not cost a model call per boundary. \todo{add work on structure-aware or hierarchical chunking and on parent--child (small-to-big) retrieval; verify every reference.}
+
+\paragraph{Retrieval and reranking.} We keep the retrievers of the earlier study: BM25, which remains competitive on formulaic legal text \cite{mori2025}; a sentence encoder \cite{sbert}; mean-pooled LEGAL-BERT \cite{legalbert}; and their reciprocal rank fusion \cite{rrf}. Dense retrievers are usually trained on query--passage pairs \cite{dpr}; neither encoder here is. The cross-encoder follows \cite{monobert}; rerankers are strong on average across heterogeneous tasks \cite{beir}, and our question is how they act on each first stage.
+
+\section{Method}
+
+\subsection{Data}
+
+We use all 714 documents and 6,889 queries of LegalBench-RAG (sub-collections CUAD, ContractNLI, MAUD, PrivacyQA) and all 510 contracts and 6,702 queries of standalone CUAD, one query per contract and clause category with an annotation. \todo{dataset table from generated/ if space allows.} Results are reported per collection; the two share source contracts, so we do not pool them as independent evidence.
+
+\subsection{Splitters}
+
+\paragraph{Baselines.} Fixed windows of 500 characters with a 50-character overlap, and the recursive character text splitter (RCTS) with the same maximum length and target overlap, as in the earlier study.
+
+\paragraph{Structure parser.} For contracts the parser marks articles, exhibits, capitalised headings, numbered sections (\textit{Section 5.2}, \textit{5.2}, \textit{1.1)}), definitions, recitals and \textit{(a)}/\textit{(i)} enumerations at the start of a block. A block starts after a blank line, or at every line in documents without blank lines, which is how ContractNLI stores one paragraph per line. Numbered markers are also recognised mid-line in contracts whose line breaks were lost. Page noise, running headers and page-break continuations are not boundaries. For privacy policies the parser marks headings, paragraphs and bullets. Every unit keeps its character offsets.
+
+\paragraph{Variant A (clause).} One unit per passage, up to 500 characters. Longer units are split at paragraphs, then sentences, then semicolons and colons, then spaces; passages under 100 characters join a neighbour in the same section.
+
+\paragraph{Variant B (provision).} One whole provision per passage, with its enumerations and definitions, at its natural length. Its passages are longer than 500 characters on average, so we compare B only at character budgets.
+
+\paragraph{Variant C (parent--child).} The index and the reranker work on A's clauses; each retrieved clause returns the B provision that overlaps it most. Provisions follow the order of their first retrieved clause and are cut to the budget from their start. C has no index of its own: its rankings are derived from those of A.
+
+\subsection{Retrieval and Reranking}
+
+Each collection and splitter has a BM25 index over lowercased alphanumeric tokens and two dense indexes with cosine similarity: all-mpnet-base-v2 (MPNet) and mean-pooled legal-bert-base-uncased (LEGAL-BERT). Two hybrids fuse BM25 with one dense ranking each by reciprocal rank fusion with constant 60. Every query keeps its first-stage top 100; ms-marco-MiniLM-L-6-v2 rescores the top 50. Both ranking settings and all cutoffs are views of the same logged list.
+
+\paragraph{Retrieval scope.} As in the earlier study and in LegalBench-RAG, each retriever ranks all passages of the collection, so it can fail by choosing the wrong document or the wrong place in the right one (\emph{corpus} scope). In a second run each retriever ranks only the passages of the query's document over the same index (\emph{document} scope), which isolates the second failure and corresponds to asking about a known contract. A hybrid then fuses two rankings restricted to the document.
+
+\subsection{Measures}
+
+Let $C$ be the retrieved passages and $G$ the gold spans of a query, each an interval of characters in a document. The earlier study used
+\begin{equation}
+R_k = \frac{\sum_{c \in C_k}\sum_{g \in G} |c \cap g|}{\sum_{g \in G}|g|},
+\end{equation}
+which counts a gold character once per passage that contains it. We add distinct coverage, which merges the retrieved passages and the gold spans per document so that every character counts once:
+\begin{equation}
+\Runique_k = \frac{\bigl|\bigl(\bigcup_{c \in C_k} c\bigr) \cap \bigl(\bigcup_{g \in G} g\bigr)\bigr|}{\bigl|\bigcup_{g \in G} g\bigr|},
+\end{equation}
+and the corresponding precision without duplicates.
+
+\paragraph{Character budget.} At budget $B$ the passages are taken in rank order until their summed length reaches $B$; the last one is cut and keeps its first characters. Overlapping text spends budget, as it would in a language model's context. We use $B \in \{500, 2500, 5000\}$ besides $k \in \{1, 5, 10\}$.
+
+\paragraph{Candidate recall and reranking.} Candidate recall is $\Runique$ of the first-stage top $n \in \{20, 50, 100\}$ before reranking. Since the cross-encoder reorders the first-stage top 50, a change in recall at a cutoff splits into gold text it lifted above the cut (\emph{gained}) minus gold text it pushed below it (\emph{lost}), and what remains missing splits into gold text that never reached the reranker (\emph{missed candidates}) and gold text it had but left below the cut (\emph{missed order}).
+
+\subsection{Statistics}
+
+Every comparison changes one factor (splitter, retriever or reranking) and is paired by query. Intervals are 95\% percentile bootstrap intervals that resample documents with all their queries (10,000 draws). $p$-values come from a two-sided sign-flip permutation test at document level (10,000 permutations). We correct with Holm's procedure \cite{holm} within each family of comparison kind, metric and depth kind ($k$ or budget). Comparisons are made per setting and pooled per retriever with equal weight per setting, as in the earlier study.
+
+\section{Results}
+
+\subsection{Fragmentation of Gold Spans}
+\todo{Table~\ref{tab:fragmentation}: share of gold spans that fit inside one passage, per splitter and sub-collection.}
+
+\subsection{Double Credit and Equal Budgets (RQ1)}
+\todo{Table~\ref{tab:double-credit} and Fig.~\ref{fig:budget}.}
+
+\subsection{Structure-Aware Chunking (RQ2)}
+\todo{Table~\ref{tab:chunking}.}
+
+\subsection{What the Reranker Receives (RQ3)}
+\todo{Tables~\ref{tab:candidates} and \ref{tab:rerank}.}
+
+\subsection{Corpus and Document Scope}
+\todo{Table~\ref{tab:scope}.}
+
+\section{Discussion and Limitations}
+\todo{after results. Known limitations: no legal fine-tuning of encoders or reranker; parser boundaries checked by hand only on a sample (step O8.3); CUAD and LegalBench-RAG share contracts; no answer generation is evaluated.}
+
+\section{Conclusion}
+\todo{after results.}
+
+\bibliographystyle{splncs04}
+\bibliography{refs}
+
+\end{document}
