@@ -4,6 +4,7 @@ import numpy as np
 from sentence_transformers import SentenceTransformer, models
 
 from src.chunking.naive import Chunk
+from src.eval.provenance import PINNED_REVISIONS
 from src.retrieval.base import ScoredChunk
 from src.retrieval.index import FaissIndex
 
@@ -20,7 +21,14 @@ def _load_model(model_name: str) -> SentenceTransformer:
 
     # Generic HF encoder (e.g. nlpaueb/legal-bert-base-uncased): wrap with
     # mean pooling over token embeddings to get a fixed-size sentence vector.
-    transformer = models.Transformer(model_name)
+    path = model_name
+    if model_name in PINNED_REVISIONS:
+        from huggingface_hub import snapshot_download
+
+        path = snapshot_download(
+            model_name, revision=PINNED_REVISIONS[model_name], allow_patterns=["*.json", "*.txt", "*.safetensors"]
+        )
+    transformer = models.Transformer(path)
     pooling = models.Pooling(transformer.get_word_embedding_dimension(), pooling_mode="mean")
     return SentenceTransformer(modules=[transformer, pooling])
 

@@ -16,6 +16,10 @@ torch
 faiss-cpu
 langchain-text-splitters
 
+# Training (plan O9)
+datasets
+accelerate
+
 # Generation / evaluation
 openai
 bert-score

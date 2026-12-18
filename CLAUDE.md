@@ -33,6 +33,8 @@ python -m src.eval.stats runs/<id>       # O3: intervali, p-vrednosti, Holm
 python -m src.eval.rerank_effect runs/<id>   # O4: dobijeno/izgubljeno, promašaj kandidata/redosleda
 python -m src.eval.fragmentation --datasets cuad --chunking naive struct_a struct_b   # O8.7, radi i bez runa
 python -m src.chunking.boundary_review export|score --out annotations/boundaries     # O8.3 ručna provera granica
+python -m src.training.pairs             # O9: podela i parovi
+python -m src.training.train --model d --seed 42   # O9: trening
 python -m pytest                         # testovi; ne traže modele ni podatke
 ```
 
@@ -65,7 +67,7 @@ Okruženje: pravi runovi traže `requirements.txt` (venv u WSL-u, prema README-u
 | O4 | Candidate recall pre reranka | Janko i Matija | O1 | Kod gotov; čeka run (za strukturne varijante čeka O8) |
 | O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi i provereni na CUAD-u; čekaju ručnu proveru granica (O8.3), LegalBench-RAG podatke i run |
 | O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | — |
-| O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
+| O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | Podela, parovi i trening kod gotovi i probani; čeka odluku o `held_out.scope`, trening na GPU-u i evaluaciju (O9.7) |
 
 Ostali koraci za časopis (O6, O7, O10–O13, A1–A10) su u planu. Kritični put: O1 → O2 → O3 → O9 → O10 → A4.
 
@@ -96,3 +98,8 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Logovi se izvode iz `struct_a` logova, bez sopstvenog indeksa.
   - Na CUAD-u 97,3% pasusa A leži ceo u svom odeljku. Medijana je jedno dete po odeljku, pa se C razlikuje od A samo kod dugih odredbi.
   - Moguća izmena: rez oko pogođene klauzule umesto od početka odeljka. Za sada je urađeno doslovno po planu.
+- **O9, šta je evaluacioni dokument (otvoreno, odlučuje tim):** LegalBench-CUAD (462) je ceo podskup CUAD-a (510). Ako se isključe obe cele kolekcije, od njih ne ostaje ništa za trening.
+  - `collections` (podrazumevano, doslovno pravilo): trening je samo na ContractNLI ugovorima van LegalBench-RAG-a: 453 dokumenta, 7.293 para, ali samo 17 različitih pitanja.
+  - `sample`: izdvaja se samo korpus evaluacionog uzorka (probno 60/60): 1.432 dokumenta, 24.733 para, 4.806 pitanja. Važi samo ako se uzorak iz O5 zaključa pre treninga i evaluira na njemu ili manjem.
+- **O9, pozitivan pasus po pokrivenosti spana:** daje par za 98% upita; pravilo „bar 50% pasusa je relevantno" samo za 80%, jer gubi kratke spanove.
+- **O9, pitanja se ponavljaju:** 41 CUAD pitanje i 17 ContractNLI hipoteza isti su u svim ugovorima. Podela po dokumentu sprečava curenje teksta, ne i pitanja; navesti u ograničenjima.

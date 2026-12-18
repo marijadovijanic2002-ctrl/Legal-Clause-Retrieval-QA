@@ -16,6 +16,8 @@ data/processed/
 runs/
 results/*.csv
 results/*.png
+# Trained models (plan O9), published separately (plan O13)
+models/
 .cache/
 *.faiss
 
