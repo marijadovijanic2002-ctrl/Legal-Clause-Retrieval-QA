@@ -1,8 +1,8 @@
 """Tables and the figure for paper 2, read only from the runs' tables/.
 
     python -m src.eval.paper_tables --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed \\
-        --out ../paper/generated/main --latex-out ../paper/rad2/generated   # main results, copied into the paper
-    python -m src.eval.paper_tables ... --other-scope --out ../paper/generated/other   # each dataset's other scope
+        --out runs/paper-tables/main --latex-out ../paper/generated   # main results; the paper's files copied to paper/
+    python -m src.eval.paper_tables ... --other-scope --out runs/paper-tables/other   # each dataset's other scope
 
 Each dataset is read from the run of its main retrieval scope (decided
 17. 12. 2026): LegalBench-RAG questions name their contract, so it is read
@@ -85,6 +85,12 @@ def reader(run_of: dict[str, Path]) -> Reader:
 
 # --- output ---------------------------------------------------------------
 
+
+# The files rad2.tex includes; only these are copied into the paper folder.
+PAPER_FILES = [
+    "numbers.tex", "table1_fragmentation.tex", "table2_compact.tex", "table3_chunking.tex",
+    "table4a_candidates.tex", "table4b_compact.tex", "table5_compact.tex", "table6_subsets.tex", "figure1_budget.pdf",
+]
 
 SIGNED = re.compile(r"^[+-]\d+\.\d+\*?$")
 
@@ -451,7 +457,7 @@ def main() -> None:
     print(f"Wrote {args.out}", flush=True)
     if args.latex_out:
         args.latex_out.mkdir(parents=True, exist_ok=True)
-        files = sorted(args.out.glob("*.tex")) + [args.out / "figure1_budget.pdf"]
+        files = [args.out / name for name in PAPER_FILES if (args.out / name).exists()]
         for path in files:
             shutil.copy2(path, args.latex_out / path.name)
         print(f"Copied {len(files)} LaTeX files to {args.latex_out}", flush=True)

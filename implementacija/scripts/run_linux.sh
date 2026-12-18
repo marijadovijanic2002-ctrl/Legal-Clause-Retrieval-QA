@@ -8,7 +8,7 @@
 #   bash scripts/run_linux.sh paper2  # paper 2's grid on the full datasets: paper2-corpus, then paper2-doc
 #
 # Each step can be repeated. "o1" and "paper2" continue an interrupted run (--resume) and
-# end with <run_id>-tables.tgz: the run's config, results and tables, small
+# end with runs/archives/<run_id>-tables.tgz: the run's config, results and tables, small
 # enough to send back. The per-query logs stay in runs/<run_id>/candidates/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -59,9 +59,9 @@ EOF
     # Exit status 1 means some value differs from paper 1 by more than 1e-4: report it, do not stop.
     "$PY" -m src.eval.recompute "runs/$RUN_ID" --compare reference/paper1_reported.csv --partial \
       > "runs/$RUN_ID/compare_paper1.txt" 2>&1 || echo "Differences from paper 1: see runs/$RUN_ID/compare_paper1.txt"
-    tar czf "$RUN_ID-tables.tgz" "runs/$RUN_ID.log" "runs/$RUN_ID/run_config.json" "runs/$RUN_ID/results.csv" \
+    mkdir -p runs/archives && tar czf "runs/archives/$RUN_ID-tables.tgz" "runs/$RUN_ID.log" "runs/$RUN_ID/run_config.json" "runs/$RUN_ID/results.csv" \
       "runs/$RUN_ID/tables" "runs/$RUN_ID/compare_paper1.txt"
-    echo "Send back: $(pwd)/$RUN_ID-tables.tgz"
+    echo "Send back: $(pwd)/runs/archives/$RUN_ID-tables.tgz"
     ;;
   paper2)
     # Two runs of the same grid: ranking the whole corpus of each dataset
@@ -73,9 +73,9 @@ EOF
       [ -d "runs/$RUN_ID" ] && RESUME=(--resume)
       "$PY" -m src.eval.run_experiments --config configs/experiments.yaml --retrieval-scope "$SCOPE" \
         --run-id "$RUN_ID" "${RESUME[@]}" 2>&1 | tee -a "runs/$RUN_ID.log"
-      tar czf "$RUN_ID-tables.tgz" "runs/$RUN_ID.log" "runs/$RUN_ID/run_config.json" "runs/$RUN_ID/results.csv" \
+      mkdir -p runs/archives && tar czf "runs/archives/$RUN_ID-tables.tgz" "runs/$RUN_ID.log" "runs/$RUN_ID/run_config.json" "runs/$RUN_ID/results.csv" \
         "runs/$RUN_ID/tables"
-      echo "Send back: $(pwd)/$RUN_ID-tables.tgz"
+      echo "Send back: $(pwd)/runs/archives/$RUN_ID-tables.tgz"
     done
     ;;
   *)
