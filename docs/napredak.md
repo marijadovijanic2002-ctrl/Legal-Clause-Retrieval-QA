@@ -130,7 +130,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [~] 4. Paketi `A1_glavna_anotacija.zip` (450) i `Pravnik.zip` (100) u korenu, sa smernicama v0.2; spajanje: `span_types merge`.
 - [-] 5. Predanotacija: ne radi se, sve oznake rade ljudi (odluka 18. 12. 2026).
 - [~] 6. Alat gotov (`span_types span-recall`, recall po spanu sa intervalom); čeka oznake.
-- [ ] 7. Test hipoteze o izuzecima i uslovima.
+- [~] 7. Test hipoteze o izuzecima i uslovima: utvrđen unapred (odluka tima 18. 12. 2026, `implementacija/annotations/a1/grupisanje_odluke.xlsx`, smernice v0.3 odeljak „Analiza“, `journal/sections/methods.tex` „Test for qualifications“); čeka glavnu anotaciju i drugo označavanje 50 spanova.
 
 ### A2 · Analiza po CUAD kategorijama
 - [x] 1. Rezultati po 41 kategoriji: `runs/paper2-doc-fixed/cuad_categories/` (`src/eval/cuad_categories.py`), B = 2500, Holm po kategorijama.

@@ -1,6 +1,6 @@
 # A1: Smernice za označavanje tipova ciljnih spanova
 
-Verzija 0.2 (18. 12. 2026), dopunjena posle pilota. Dalje dopune se upisuju; izmene se upisuju u odeljak „Izmene“ na kraju.
+Verzija 0.3 (18. 12. 2026): pravila označavanja kao u 0.2, dodat odeljak „Analiza (A1.7)“. Dalje dopune se upisuju; izmene se upisuju u odeljak „Izmene“ na kraju.
 
 ## Šta se označava
 
@@ -153,6 +153,29 @@ Pravila 14–21 dodata su posle pilota (v0.2), iz odluka o neslaganjima.
 20. **Opšte pozivanje na pravo.** Opšte pozivanje na pravo države nije upucivanje ako nije izdvojen konkretan pravni izvor čiji je sadržaj potreban za tumačenje.
 21. **Zabrana uz saglasnost.** Zabrana formulisana kao „shall not … without approval“ dobija uslov za potrebnu saglasnost, a izuzetak se dodaje samo ako tekst izričito izdvaja slučaj iz šire zabrane.
 
+## Analiza (A1.7), utvrđeno unapred
+
+Odlučio tim 18. 12. 2026, pre analize i dok glavna anotacija traje (`annotations/a1/grupisanje_odluke.xlsx`). Ne menja se posle uvida u rezultate.
+
+**Grupe.** Svaki span ide u tačno jednu grupu:
+
+1. **Kvalifikacija:** span ima `izuzetak` ili `uslov`. Ova oznaka ima prednost nad svim drugim. Mešoviti spanovi (kvalifikacija uz `obaveza` ili `zabrana_pravilo`) su u ovoj grupi i prikazuju se i kao zasebna podgrupa.
+2. **Opšte pravilo:** span ima `obaveza` ili `zabrana_pravilo`, a nema `izuzetak` ni `uslov`. Dodatna `definicija`, `upucivanje` ili `rok_trajanje` ne menja grupu.
+3. **Definicija i upućivanje:** `definicija` i/ili `upucivanje`, bez kvalifikacije i bez opšteg pravila; prikazuje se, ali je van glavnog poređenja.
+4. **Izostavljeno:** samo `rok_trajanje` i/ili `ostalo`.
+
+Izjave i garancije su `obaveza`; činjenični uvod bez drugih tipova je `ostalo`. Uz „Subject to Section X“ ide `upucivanje` i `izuzetak` kada druga odredba ima prednost, odnosno `uslov` kada propisuje preduslov; oba slučaja su kvalifikacije (pravilo 5).
+
+**Mera.** R_unique po spanu pri budžetu od 2.500 znakova, posebno za CUAD (`paper2-doc-fixed`) i LegalBench-RAG (`paper2-corpus`). Oznaka važi za ceo span, pa test meri spanove koji sadrže kvalifikaciju, a ne samu kvalifikaciju; i uz visok R_unique može izostati baš red sa izuzetkom. To se navodi uz rezultate.
+
+**Poređenje.** Za svaki skup, retriever (5) i konfiguraciju (fiksni prozori ili A, sa ili bez reranka): Δ = ponderisani prosek R_unique kvalifikacija − ponderisani prosek R_unique opštih pravila. Kontrasti: Δ(konfiguracija) − Δ(A bez reranka) za preostale tri konfiguracije; negativan kontrast znači relativno slabiju pokrivenost kvalifikacija. Intervali 95% uparenim bootstrapom po dokumentima, Holm preko pet retrievera po kontrastu i skupu.
+
+**Težine.** Ponderisani prosek grupe je zbir `weight` × R_unique podeljen zbirom težina grupe; ponavlja se sa jednakim težinama kao provera.
+
+**Dužina spana.** U svakom skupu zajedničke granice na 1/3 i 2/3 raspodele dužine (u znakovima) svih uključenih spanova; vrednost na granici ide u nižu grupu; iste granice za sve konfiguracije. Isti Δ i kontrasti po grupi dužine; ako u grupi nema jednog od dva tipa, razlika se ne procenjuje.
+
+**Pouzdanost.** Kappa 0,956 je rezultat pilota i navodi se samo tako. Drugi anotator nezavisno označava 50 nasumičnih spanova glavnog uzorka (`annotations/a1/drugo_oznacavanje_50.xlsx`); pre usaglašavanja računa se Cohenova kappa za konačne grupe (sve četiri, uključujući izostavljene) i procenat slaganja.
+
 ## Ocena slaganja
 
 Posle pilota (iz foldera `implementacija/`):
@@ -167,3 +190,4 @@ Komanda ispisuje Cohenovu kappu po tipu, udeo spanova sa istim skupom tipova i s
 
 - 0.1 (18. 12. 2026): nacrt pre pilota.
 - 0.2 (18. 12. 2026): posle pilota (kappa 0,956, 8 neslaganja); dodata pravila 14–21 iz odluka o neslaganjima (`annotations/a1/neslaganja_pilot_odluke.xlsx`); konačne oznake pilota u `annotations/a1/pilot_konacno.csv`.
+- 0.3 (18. 12. 2026): dodat odeljak „Analiza (A1.7)“ sa odlukom tima o grupama, meri, poređenju, težinama, dužini i pouzdanosti; pravila označavanja nepromenjena.
