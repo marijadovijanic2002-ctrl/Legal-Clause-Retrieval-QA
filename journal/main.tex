@@ -1,6 +1,5 @@
 % Journal article for Artificial Intelligence and Law (Springer Nature).
-% Extends two ICIST 2027 papers: "When Does Reranking Help?" (icist_1/) and
-% "Do Clause Boundaries Help?" (icist_2/). Plan: docs/updated_plan.pdf, pp. 11 and 16-25.
+% Plan: docs/updated_plan.pdf, pp. 11 and 16-25.
 % Submission requirements and their sources: journal/submission_checklist.md.
 %
 % Template: Springer Nature LaTeX template v3.1 (Dec 2024), sn-jnl.cls, unchanged,
@@ -42,7 +41,7 @@
 \makeatother
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \newcommand{\Runique}{R^{\mathrm{unique}}}
-% Numbers generated from runs/ (src.eval.paper_tables), as in icist_2/tables/numbers.tex.
+% Numbers generated from runs/ (src.eval.journal_tables).
 % Until the file exists every \res{key} prints as a red ??key??; the keys the
 % sections use are listed in sections/KEYS_NEEDED.md.
 \IfFileExists{tables/numbers.tex}{\input{tables/numbers.tex}}{}
@@ -75,7 +74,7 @@
 % models (O7), keeping the total within 250 words.
 \abstract{In contract review, the exception or condition that qualifies a rule, and the definition that fixes its terms, can decide the answer, so a retrieval system must return that text and not only a passage on the right topic. We evaluate pipelines of passage splitting, first-stage retrieval and reranking on every query of two benchmarks that mark evidence as character spans in contracts and privacy policies, LegalBench-RAG and the Contract Understanding Atticus Dataset (CUAD). We measure distinct evidence coverage, which counts every annotated character once, at equal amounts of retrieved text, with document-level paired tests. Passages that follow clause boundaries never retrieve significantly less evidence than fixed-length windows and retrieve more for every retriever on CUAD, while whole provisions spend the text budget on their surroundings. Whether a general-purpose reranker helps depends on the first stage, the collection and the wording of the question: it lowers coverage for the best dense retriever on LegalBench-RAG and raises it on CUAD, and removing the sentence ``that should be reviewed by a lawyer'', which every CUAD question shares, raises its coverage in every setting. A reranker fine-tuned on legal question--passage pairs outperforms the general-purpose one on held-out CUAD contracts in every setting, by \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max} in coverage, but gives mixed results on LegalBench-RAG. Adding definitions and referenced provisions to retrieved passages does not help within a fixed budget. We turn these results into recommendations for building and evaluating contract retrieval. \todo{A1, A4, O9, O7: one sentence each once finished; stay within 250 words.}}
 
-% 4 to 6 keywords (journal requirement). Earlier choice, taken from paper 2:
+% 4 to 6 keywords (journal requirement). Earlier choice:
 % Legal information retrieval, Contract review, Text segmentation, Evaluation metrics, Passage reranking
 % TODO: consider "Legal expert evaluation" once A4 is done (replace "Evaluation methodology").
 \keywords{Legal information retrieval, Contract review, Retrieval-augmented generation, Text segmentation, Passage reranking, Evaluation methodology}
@@ -118,7 +117,7 @@ We asked which pipelines return the evidence a contract reviewer needs, measured
 
 \paragraph{RQ1: configurations, sub-collections and the wording of the query.} Splitting at clause boundaries with passages of the baseline length is the most reliable choice. At an equal character budget it is never significantly worse than fixed windows, in no source of LegalBench-RAG and in no CUAD category, and it is significantly better for all \res{spb-cuad-a-npos} first stages on CUAD and for the two systems built on MPNet on LegalBench-RAG. Larger units keep spans intact but spend the budget on the text around them, and passage counts, $R_k$ and nDCG reward them for it; only distinct coverage at an equal budget gives the comparison that matters to a reader. A general-purpose reranker is not a uniform improvement. It lowers the coverage of MPNet on LegalBench-RAG in every source, by \res{rrb-lbr-mpnet-max} to \res{rrb-lbr-mpnet-min}, and the loss is a matter of order within the same candidates; it raises coverage on CUAD in all \res{rrb-cuad-npos} settings; and its gains for weak first stages on LegalBench-RAG come from the CUAD part of that collection. A sample of the size used in earlier evaluations reversed the CUAD result, and a single fixed sentence in the CUAD questions changes its size: without ``that should be reviewed by a lawyer'' the reranker gains \res{tmpl-gain-min} to \res{tmpl-gain-max} more in every setting. \todo{O7: whether the conclusions hold with BGE, E5 and GTE as first stages and with bge-reranker-v2-m3.}
 
-\paragraph{RQ2: qualifications and expert judgement.} The span typology can be applied consistently: two annotators agreed with a mean kappa of \res{a1-kappa-pilot} on \res{a1-pilot-n} pilot spans. Per CUAD category, reranking loses on substantive commercial clauses and gains on formulaic ones, and part of this pattern is due to the question template; pricing and control clauses lose with either wording. \todo{A1: whether exceptions, conditions, definitions and cross-references are covered less than general rules, and by which configurations. A4: agreement of the legal expert with the typology, usability ratings of the top passages and their correlation with $\Runique$.}
+\paragraph{RQ2: qualifications and expert judgement.} The span typology can be applied consistently: two annotators agreed with a mean kappa of \res{a1-kappa-pilot} on \res{a1-pilot-n} pilot spans, and an independent second annotation of \res{a1-main-n} spans of the main sample gave a mean kappa of \res{a1-kappa-main-mean} per type and \res{a1-kappa-main-groups} on the groups of the test. Per CUAD category, reranking loses on substantive commercial clauses and gains on formulaic ones, and part of this pattern is due to the question template; pricing and control clauses lose with either wording. At the level of spans, the configurations do not lose qualifications more often than general rules: in a test fixed before the analysis, none of the \res{a1q-con-n} contrasts between fixed windows or reranking and A without reranking is significant, and the largest point to reranking costing general rules more than qualifications. Coverage differs little between span types; where reranking after MPNet loses on LegalBench-RAG, it loses every type. Because most qualifications share a span with their rule, this does not exclude losses of the qualifying words inside a returned clause, which the examples of Section~\ref{sec:disc-legal} show. \todo{A4: agreement of the legal expert with the typology, usability ratings of the top passages and their correlation with $\Runique$.}
 
 \paragraph{RQ3: legal adaptation and context.} Fine-tuning the MS MARCO reranker on legal pairs from the training documents makes it better than the original on held-out CUAD contracts in all \res{o10-cuad-lm-b2500-n} settings, by \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max}, but only in \res{o10-lbr-lm-b2500-npos} of \res{o10-lbr-lm-b2500-n} settings on LegalBench-RAG; it narrows the loss of reranking after MPNet without removing it, and part of its gain on CUAD may come from questions that recur across contracts. Expanding retrieved passages with the definitions and provisions they refer to does not help within a fixed budget: the apparent gain from definitions on CUAD comes from four categories whose evidence is the preamble, and referenced provisions lower coverage in \res{a3-cuad-refs-nneg} of \res{a3-cuad-refs-n} settings. \todo{O9: which factor, legal pretraining or similarity training, explains the gap between MPNet and LEGAL-BERT on the held-out documents. A3: result with the final rule for generic terms.}
 
@@ -183,6 +182,31 @@ This appendix gives the annotation guidelines (version~0.2) in English; the anno
 
 \paragraph{Examples.} The examples below are not chosen by hand. For each type, the script \texttt{src/annotation/guideline\_examples.py} takes, among the pilot spans whose final label set contains the type and whose text has at most 300 characters, the span with the fewest types, preferring spans not already used for an earlier type and breaking ties by the span identifier. Each example therefore also carries the other types of its span, given after it as the final pilot labels. Whitespace is collapsed and double quotes in the span are printed as single quotes.
 \input{tables/appendix_a1_examples}
+
+\section{Span types and the test for qualifications}\label{app:a1}
+
+Table~\ref{tab:app-a1-kappa} gives the agreement per type in the pilot and in the independent second annotation of \res{a1-main-n} spans of the main sample (Section~\ref{sec:typology}). Table~\ref{tab:app-a1-types} gives, per span type, the number of annotated spans, their weighted share of the collection and the weighted mean $\Runique$ of the span at $B = 2500$ for the first stage shown in Figure~\ref{fig:res-span-types}; values for every first stage, splitter, depth and both weightings, with intervals, are in the repository (\texttt{runs/a1-span-types}). Table~\ref{tab:app-a1-contrasts} gives every contrast of the pre-registered test (Section~\ref{sec:res-types}) with its interval and Holm-adjusted $p$-value, weighted to the collection and with equal weights.
+
+\begin{table}[htbp]
+\caption{Agreement per span type between two annotators: in the pilot (\res{a1-pilot-n} spans, before discussion) and in the second annotation of \res{a1-main-n} spans of the main sample (before reconciliation). Positive (A/B): spans that each annotator labelled with the type.}
+\label{tab:app-a1-kappa}
+\centering\footnotesize
+\input{tables/appendix_a1_kappa}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Coverage per span type at $B = 2500$: annotated spans ($n$; a span with several types counts for each), weighted share of the collection, and weighted mean $\Runique$ of the span for the first stage named after the collection, with fixed windows and A, without and with reranking; the last column is the weighted mean $P^{\mathrm{unique}}$ of the span's query with A.}
+\label{tab:app-a1-types}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_a1_types}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Pre-registered test for qualifications, all contrasts: $\Delta$ (qualifications minus general rules, weighted mean $\Runique$ of the span at $B = 2500$) for configuration $c$ and for A without reranking, their difference (contrast) with a 95\% bootstrap interval over documents and the Holm-adjusted $p$-value over the five first stages, and the same contrast with equal weights.}
+\label{tab:app-a1-contrasts}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_a1_contrasts}
+\end{table}
 
 \section{Manual check of parser boundaries}\label{app:boundaries}
 \todo{O8.3: sample, instructions, precision and recall of boundaries per sub-collection.}

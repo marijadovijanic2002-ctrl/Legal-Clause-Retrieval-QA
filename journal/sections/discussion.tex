@@ -1,8 +1,8 @@
 % Section 8: Discussion (plan: ~3 pages; A6, A7). Only results reported in this
 % article may be used (A6); every number is a \res{key} from tables/numbers.tex.
 % Parts that wait for A4, A7, O7 and O9 are \todo. The guide (A6) uses finished
-% results only (O3/O5 grid, O4, O6, O8, A2 with the template ablation, A3
-% preliminary, O10); rows that need O7, O9, A1 or A4 are marked as pending.
+% results only (O3/O5 grid, O4, O6, O8, A1, A2 with the template ablation, A3
+% preliminary, O10); rows that need O7, O9 or A4 are marked as pending.
 
 \section{Discussion: Legal Consequences and a Guide for Practice}\label{sec:discussion}
 
@@ -14,7 +14,7 @@ Character coverage counts every gold character alike, but a reviewer does not lo
 
 \todo{A4: confirm the consequences in Table~\ref{tab:disc-misses} with the legal expert; replace or drop examples the expert does not accept.}
 
-\todo{Link to Section~\ref{sec:res-types}: whether qualifications are lost more often than general rules, and for which configurations; whether expert ratings (Section~\ref{sec:expert}) follow $\Runique$.}
+How often do such losses happen? At the level of spans, not more often for qualifications than for general rules. In the test fixed in advance (Section~\ref{sec:res-types}), no configuration, neither fixed windows nor the reranker, covers spans with an exception or a condition significantly worse, relative to general rules, than A without reranking (\res{a1q-con-nsig} of \res{a1q-con-n} contrasts, also with equal weights), and the largest contrasts point the other way: after MPNet on LegalBench-RAG, reranking costs general rules more coverage than qualifications. Where the reranker loses, it loses rules and qualifications alike. This does not make the examples of Table~\ref{tab:disc-misses} rare, and it does not show that qualifications are safe. Most qualifications in the sample share a span with the rule they qualify, so a span-level label cannot separate a configuration that returns the rule and its exception from one that returns the rule only; the cases in the table are exactly the second kind. The test also has limited power, with \res{a1q-n-gr-lbr} and \res{a1q-n-gr-cuad} general rules per collection, so it excludes large relative losses, not small ones. What the results do support is narrower: the choice of splitter and reranker is not a choice between retrieving rules and retrieving their qualifications, and the configurations that cover more gold text in total do not do so at the expense of qualifications. Whether the qualification inside a retrieved span is itself returned needs annotation at the level of the qualifying words, which we leave to future work. \todo{A4: whether expert ratings (Section~\ref{sec:expert}) follow $\Runique$, and whether the expert judges passages that miss a qualification as unusable.}
 
 \subsection{When the reranker helps, and why the question matters}\label{sec:disc-rerank}
 
@@ -26,7 +26,7 @@ Implication: test a reranker against its own first stage, on the full collection
 
 \subsection{A legally adapted reranker}\label{sec:disc-legal-reranker}
 
-Fine-tuning the MS MARCO reranker on question--passage pairs from the training documents answers part of the question left open by the conference studies, whether its losses come from the lack of legal adaptation (Section~\ref{sec:res-reranker}). On held-out CUAD contracts the answer is clear: the legal reranker is better than the original in all \res{o10-cuad-lm-b2500-n} settings at $B = 2500$, by \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max}, significantly in every seed in \res{o10-cuad-lm-b2500-nsigpos-all} of them, and better than no reranking in all \res{o10-cuad-ln-b2500-n} (\res{o10-cuad-ln-b2500-min} to \res{o10-cuad-ln-b2500-max}). On LegalBench-RAG it is ahead of the original in \res{o10-lbr-lm-b2500-npos} of \res{o10-lbr-lm-b2500-n} settings at $B = 2500$ and behind in \res{o10-lbr-lm-k10-nneg} of \res{o10-lbr-lm-k10-n} at $k = 10$. Three observations bound how far these results carry.
+Fine-tuning the MS MARCO reranker on question--passage pairs from the training documents answers part of an open question, whether its losses come from the lack of legal adaptation (Section~\ref{sec:res-reranker}). On held-out CUAD contracts the answer is clear: the legal reranker is better than the original in all \res{o10-cuad-lm-b2500-n} settings at $B = 2500$, by \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max}, significantly in every seed in \res{o10-cuad-lm-b2500-nsigpos-all} of them, and better than no reranking in all \res{o10-cuad-ln-b2500-n} (\res{o10-cuad-ln-b2500-min} to \res{o10-cuad-ln-b2500-max}). On LegalBench-RAG it is ahead of the original in \res{o10-lbr-lm-b2500-npos} of \res{o10-lbr-lm-b2500-n} settings at $B = 2500$ and behind in \res{o10-lbr-lm-k10-nneg} of \res{o10-lbr-lm-k10-n} at $k = 10$. Three observations bound how far these results carry.
 
 First, adaptation does not turn the reranker into a component that can be added to any first stage. After MPNet on LegalBench-RAG the legal reranker still lowers coverage in every setting (\res{o10-lbr-mpnet-ln-b2500-max} to \res{o10-lbr-mpnet-ln-b2500-min}), and after LEGAL-BERT it is no better than the original (\res{o10-lbr-legalbert-lm-b2500-min} to \res{o10-lbr-legalbert-lm-b2500-max}), because that first stage rarely puts the right contract among its candidates. Its training pairs take positives and hard negatives from the same document, so it learns to find the provision within a known contract, which is the task of document scope; choosing the right contract among hundreds remains the job of the first stage. This explanation follows from the design of the pairs and has not been tested separately.
 
@@ -77,10 +77,12 @@ Clause categories & Check reranking per category; pricing and control clauses lo
 \multicolumn{3}{@{}l}{\emph{Context added to passages}} \\
 Definitions and references & Do not add generic definitions or whole referenced provisions within a fixed budget. & Definitions on CUAD without the preamble categories: mean \res{a3-cuad-defs-mean-nopre}, negative in \res{a3-cuad-defs-nneg-nopre} of \res{a3-cuad-defs-n} settings; references significantly negative in \res{a3-cuad-refs-nneg} of \res{a3-cuad-refs-n}; definitions on LBR significantly negative in \res{a3-lbr-defs-nneg} of \res{a3-lbr-defs-n} (preliminary; App.~\ref{app:expansion}). \\
 \midrule
+\multicolumn{3}{@{}l}{\emph{Exceptions and conditions}} \\
+Qualifications & Choose configurations by total distinct coverage; no tested configuration loses qualifications more than general rules. Check the qualification inside a returned clause by reading it, since span-level coverage cannot show it. & Qualifications $-$ general rules relative to A without reranking: \res{a1q-con-nsig} of \res{a1q-con-n} contrasts significant (\res{a1q-con-eq-nsig} with equal weights), range \res{a1q-con-lbr-min} to \res{a1q-con-lbr-max} (LBR) and \res{a1q-con-cuad-min} to \res{a1q-con-cuad-max} (CUAD); mixed spans \res{a1q-n-mixed-cuad} of \res{a1q-n-q-cuad} on CUAD (Sec.~\ref{sec:res-types}). \\
+\midrule
 \multicolumn{3}{@{}l}{\emph{Pending}} \\
 Newer models & \todo{O7: BGE, E5, GTE and bge-reranker-v2-m3.} & \\
 Legal encoders & \todo{O9: whether a legally trained encoder should replace MPNet, per scope.} & \\
-Qualifications & \todo{A1: configurations that lose exceptions and conditions.} & \\
 Expert & \todo{A4: whether the recommended configurations give usable passages.} & \\
 \bottomrule
 \end{tabular}
@@ -88,7 +90,7 @@ Expert & \todo{A4: whether the recommended configurations give usable passages.}
 
 \paragraph{When not to use a reranker.} Three rules follow from the results. Do not add a general-purpose reranker to a first stage that already finds the right passages; on LegalBench-RAG this is MPNet, and legal fine-tuning narrows but does not remove the loss. Do not expect a reranker, general or legal, to repair a first stage that misses the document; check candidate recall at an equal candidate budget first (Table~\ref{tab:res-candidates}). And do not judge a reranker by its mean effect on templated questions: test it with the questions users ask and per clause category.
 
-\paragraph{Order of evaluation for a new deployment.} The conference studies proposed testing a sentence encoder first, then fusion at the same depth, then a reranker. The results here extend that order.
+\paragraph{Order of evaluation for a new deployment.} A natural order is to test a sentence encoder first, then fusion at the same depth, then a reranker. The results here refine that order.
 \begin{enumerate}
 \item Fix the measure before comparing anything: distinct coverage at the character budget the reader or language model will receive, on all queries of the collection, with document-level tests.
 \item Choose the first stage in the scope of the deployment: over a collection, the encoder that finds the right contract (MPNet here); within an identified contract, consider fusion with BM25 at the same depth. \todo{O7 and O9: newer and legally trained encoders.}

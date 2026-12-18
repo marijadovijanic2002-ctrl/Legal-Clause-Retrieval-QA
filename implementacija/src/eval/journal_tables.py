@@ -50,6 +50,11 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   (src.eval.subsets --budget, one folder per budget, --subsets-budgets).
 - appendix_question_clusters: main comparisons at B = 2500 with intervals
   resampling documents, question clusters and both (src.eval.question_clusters).
+- A1 (--a1-qualification, --a1-span-types, --a1-main-kappa): keys a1q-* of
+  the pre-registered A1.7 test (results_a1_qualification, appendix_a1_contrasts),
+  a1t-* of the coverage per span type (appendix_a1_types, figure_span_types),
+  a1-kappa-main-* / a1-main-* of the second annotation of 50 main-sample spans
+  (appendix_a1_kappa, with the pilot).
 - text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
   A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
   and pairs (splits/o9_test.json, runs/o9-pairs.log), and the O9 encoders'
@@ -1686,6 +1691,326 @@ def qc_numbers(df: pd.DataFrame, clusters: pd.DataFrame) -> Numbers:
     return n
 
 
+# --- A1: span types, the pre-registered qualification test, reliability ------------
+
+A1_TYPES = {"obligation": "Obligation", "prohibition_rule": "Prohibition or rule", "exception": "Exception",
+            "condition": "Condition", "definition": "Definition", "deadline_duration": "Term or duration",
+            "cross_reference": "Cross-reference", "other": "Other", "all": "All spans"}
+A1_GROUPS = {"qualification": "q", "general_rule": "gr", "definition_reference": "defref", "excluded": "excl"}
+A1_CONFIGS = {("naive", False): "fixed", ("naive", True): "fixedrr", ("struct_a", False): "a", ("struct_a", True): "arr"}
+A1_CONFIG_NAMES = {"fixed": "Fixed", "fixedrr": "Fixed + rerank", "a": "A", "arr": "A + rerank"}
+A1_EFFECTS = {"rerank_fixed": "rrfixed", "rerank_a": "rra", "a_minus_fixed": "afixed"}
+A1_WEIGHTING = {"weighted": "", "equal": "-eq"}
+LENGTH_NAMES = {"short": "shortest", "medium": "middle", "long": "longest"}
+
+
+def a1_config(chunking: str, rerank) -> str:
+    return A1_CONFIGS[(chunking, str(rerank) == "True")]
+
+
+def read_a1q(folder: Path) -> dict[str, pd.DataFrame] | None:
+    names = ("group_counts", "levels", "deltas", "contrasts", "length_cuts")
+    if not all((folder / f"{n}.csv").exists() for n in names):
+        return None
+    out = {n: pd.read_csv(folder / f"{n}.csv") for n in names}
+    if (out["contrasts"]["status"] != "MAIN").any():
+        raise ValueError(f"{folder}: not the main A1.7 analysis (status {out['contrasts']['status'].iloc[0]})")
+    for n in ("levels", "deltas", "contrasts"):
+        out[n]["cfg"] = [a1_config(c, r) for c, r in zip(out[n]["chunking"], out[n]["rerank"])]
+    out["contrasts"]["significant"] = as_bool(out["contrasts"]["significant"])
+    return out
+
+
+def a1q_numbers(q: dict[str, pd.DataFrame]) -> Numbers:
+    """Keys a1q-*: groups, Delta and contrasts of the pre-registered A1.7 test (runs/a1-qualification)."""
+    n = Numbers()
+    for r in q["group_counts"].to_dict("records"):
+        ds = DS_SLUG[r["dataset"]]
+        n.add(f"a1q-n-{A1_GROUPS[r['group']]}-{ds}", str(int(r["n_spans"])), f"A1.7 {r['dataset']}: spans in group {r['group']}")
+        if r["group"] == "qualification":
+            n.add(f"a1q-n-mixed-{ds}", str(int(r["n_mixed"])), f"A1.7 {r['dataset']}: qualifications that also state a rule (mixed)")
+            n.add(f"a1q-n-pure-{ds}", str(int(r["n_spans"] - r["n_mixed"])), f"A1.7 {r['dataset']}: qualifications without a rule label (pure)")
+    for d, g in q["group_counts"].groupby("dataset"):
+        n.add(f"a1q-n-spans-{DS_SLUG[d]}", str(int(g["n_spans"].sum())), f"A1.7 {d}: annotated spans")
+    for d, g in q["length_cuts"].groupby("dataset"):
+        r = g.iloc[0]
+        n.add(f"a1q-cut1-{DS_SLUG[d]}", f"{r['cut_1']:.0f}", f"A1.7 {d}: first length tercile cut point (characters)")
+        n.add(f"a1q-cut2-{DS_SLUG[d]}", f"{r['cut_2']:.0f}", f"A1.7 {d}: second length tercile cut point (characters)")
+    c, dl, lv = q["contrasts"], q["deltas"], q["levels"]
+    main = c[(c["comparison"] == "main")]
+    for w, suf in A1_WEIGHTING.items():
+        allc = main[(main["weighting"] == w) & (main["length_group"] == "all")]
+        n.add(f"a1q-con{suf}-n", str(len(allc)), f"A1.7 ({w}): contrasts Delta(config) - Delta(A) over both collections")
+        n.add(f"a1q-con{suf}-nsig", str(int(allc["significant"].sum())), f"A1.7 ({w}): of these, significant after Holm")
+        n.add(f"a1q-con{suf}-nneg", str(int((allc["contrast"] < 0).sum())), f"A1.7 ({w}): contrasts below zero")
+        n.add(f"a1q-con{suf}-nciexcl", str(int(((allc["ci_high"] < 0) | (allc["ci_low"] > 0)).sum())),
+              f"A1.7 ({w}): contrasts whose uncorrected 95% interval excludes zero")
+        for d, g in allc.groupby("dataset"):
+            ds = DS_SLUG[d]
+            n.add(f"a1q-con{suf}-{ds}-n", str(len(g)), f"A1.7 {d} ({w}): contrasts")
+            n.add(f"a1q-con{suf}-{ds}-nneg", str(int((g["contrast"] < 0).sum())), f"A1.7 {d} ({w}): contrasts below zero")
+            n.add(f"a1q-con{suf}-{ds}-min", signed(g["contrast"].min()), f"A1.7 {d} ({w}): smallest contrast")
+            n.add(f"a1q-con{suf}-{ds}-max", signed(g["contrast"].max()), f"A1.7 {d} ({w}): largest contrast")
+            n.add(f"a1q-con{suf}-{ds}-pmin", plain(g["p_holm"].min()), f"A1.7 {d} ({w}): smallest Holm-adjusted p")
+        terc = main[(main["weighting"] == w) & (main["length_group"] != "all") & main["p_value"].notna()]
+        n.add(f"a1q-terc{suf}-n", str(len(terc)), f"A1.7 ({w}): estimable contrasts within length terciles")
+        n.add(f"a1q-terc{suf}-nsig", str(int(terc["significant"].sum())), f"A1.7 ({w}): of these, significant after Holm")
+        for r in allc.to_dict("records"):
+            key = f"a1q-con{suf}-{DS_SLUG[r['dataset']]}-{RETR_SLUG[r['retriever']]}-{r['cfg']}"
+            n.add(key, signed(r["contrast"]), f"A1.7 ({w}): Delta({r['cfg']}) - Delta(A), {r['dataset']}, {r['retriever']}")
+            n.add(f"{key}-ci", ci(r["ci_low"], r["ci_high"]), "95% bootstrap interval over documents")
+            n.add(f"{key}-p", plain(r["p_holm"]), "Holm-adjusted p over the five first stages")
+        dall = dl[(dl["comparison"] == "main") & (dl["weighting"] == w) & (dl["length_group"] == "all")]
+        for d, g in dall.groupby("dataset"):
+            ds = DS_SLUG[d]
+            n.add(f"a1q-delta{suf}-{ds}-n", str(len(g)), f"A1.7 {d} ({w}): Delta values (5 first stages x 4 configurations)")
+            n.add(f"a1q-delta{suf}-{ds}-npos", str(int((g["delta"] > 0).sum())), f"A1.7 {d} ({w}): Delta > 0 (qualifications covered better)")
+            n.add(f"a1q-delta{suf}-{ds}-min", signed(g["delta"].min()), f"A1.7 {d} ({w}): smallest Delta")
+            n.add(f"a1q-delta{suf}-{ds}-max", signed(g["delta"].max()), f"A1.7 {d} ({w}): largest Delta")
+            unc = g[g["p_value"] < 0.05]
+            n.add(f"a1q-delta{suf}-{ds}-nunc", str(len(unc)), f"A1.7 {d} ({w}): Delta with uncorrected p < 0.05")
+            n.add(f"a1q-delta{suf}-{ds}-nunc-pos", str(int((unc["delta"] > 0).sum())), f"A1.7 {d} ({w}): of these, positive")
+            n.add(f"a1q-delta{suf}-{ds}-cihw", f"{((g['ci_high'] - g['ci_low']) / 2).median():.2f}",
+                  f"A1.7 {d} ({w}): median half-width of the 95% interval of Delta")
+        for r in dall.to_dict("records"):
+            key = f"a1q-delta{suf}-{DS_SLUG[r['dataset']]}-{RETR_SLUG[r['retriever']]}-{r['cfg']}"
+            n.add(key, signed(r["delta"]), f"A1.7 ({w}): Delta = qualification - general rule, {r['dataset']}, {r['retriever']}, {r['cfg']}")
+            n.add(f"{key}-ci", ci(r["ci_low"], r["ci_high"]), "95% bootstrap interval over documents")
+        lall = lv[(lv["weighting"] == w) & (lv["length_group"] == "all") & lv["group"].isin(["qualification", "general_rule"])]
+        for r in lall.to_dict("records"):
+            key = f"a1q-level{suf}-{DS_SLUG[r['dataset']]}-{A1_GROUPS[r['group']]}-{RETR_SLUG[r['retriever']]}-{r['cfg']}"
+            n.add(key, plain(r["mean_r_unique"]), f"A1.7 ({w}): mean R_unique at B = 2500 of {r['group']}")
+    terc_all = main[(main["length_group"] != "all") & main["p_value"].notna()]
+    n.add("a1q-terc-n-all", str(len(terc_all)), "A1.7: estimable contrasts within terciles, both weightings")
+    n.add("a1q-terc-nsig-all", str(int(terc_all["significant"].sum())), "A1.7: of these, significant after Holm")
+    sig = terc_all[terc_all["significant"]]
+    n.add("a1q-terc-sig-desc", "; ".join(
+        f"{DATASET_NAMES[r['dataset']]}, {LENGTH_NAMES[r['length_group']]} third, {RETRIEVER_NAMES[r['retriever']]}, "
+        f"{A1_CONFIG_NAMES[r['cfg']]}, {'weighted' if r['weighting'] == 'weighted' else 'equal weights'}: "
+        f"{signed(r['contrast'])} {ci(r['ci_low'], r['ci_high'])}" for r in sig.to_dict("records")) or "none",
+          "A1.7: the significant contrasts within terciles")
+    if len(sig) == 1:
+        r = sig.iloc[0]
+        g = q["length_cuts"]
+        g = g[(g["dataset"] == r["dataset"]) & (g["length_group"] == r["length_group"])].set_index("group")["n_spans"]
+        n.add("a1q-terc-sig-nq", str(int(g["qualification"])), "A1.7: qualifications in the tercile of the significant contrast")
+        n.add("a1q-terc-sig-ngr", str(int(g["general_rule"])), "A1.7: general rules in the tercile of the significant contrast")
+    sub = c[(c["comparison"] != "main") & c["p_value"].notna()]
+    n.add("a1q-sub-n", str(len(sub)), "A1.7: estimable contrasts for the mixed and pure subgroups (all lengths and terciles)")
+    n.add("a1q-sub-nsig", str(int(sub["significant"].sum())), "A1.7: of these, significant after Holm")
+    for comp in ("mixed", "pure"):
+        sc = sub[(sub["comparison"] == comp) & sub["significant"]]
+        n.add(f"a1q-sub-nsig-{comp}", str(len(sc)), f"A1.7: significant contrasts for the {comp} subgroup")
+        if len(sc):
+            n.add(f"a1q-sub-{comp}-sig-maxnq", str(int(sc["n_qualification"].max())),
+                  f"A1.7: largest number of {comp} qualifications in a cell with a significant contrast")
+    pure = c[(c["comparison"] == "pure") & (c["length_group"] == "all") & (c["weighting"] == "weighted")]
+    for d, g in pure.groupby("dataset"):
+        n.add(f"a1q-pure-nsig-{DS_SLUG[d]}", str(int(g["significant"].sum())), f"A1.7 {d}: pure-subgroup contrasts significant (weighted, all lengths)")
+    return n
+
+
+def a1q_tables(q: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """results_a1_qualification (compact: Delta for A and the three contrasts, weighted) and
+    appendix_a1_contrasts (every contrast with interval and Holm p, weighted and equal weights)."""
+    c = q["contrasts"]
+    c = c[(c["comparison"] == "main") & (c["length_group"] == "all")]
+    d = q["deltas"]
+    d = d[(d["comparison"] == "main") & (d["length_group"] == "all")]
+    compact, full = [], []
+    for ds in pt.DATASETS:
+        for r in RETRIEVERS:
+            dd = d[(d["dataset"] == ds) & (d["retriever"] == r) & (d["weighting"] == "weighted")].set_index("cfg")
+            row = {"collection": DATASET_NAMES[ds], "first stage": RETRIEVER_NAMES[r],
+                   "$\\Delta$, A": signed(dd.loc["a", "delta"])}
+            for cfg in ("arr", "fixed", "fixedrr"):
+                cw = c[(c["dataset"] == ds) & (c["retriever"] == r) & (c["cfg"] == cfg) & (c["weighting"] == "weighted")].iloc[0]
+                row[A1_CONFIG_NAMES[cfg]] = signed(cw["contrast"]) + ("*" if cw["significant"] else "")
+                ce = c[(c["dataset"] == ds) & (c["retriever"] == r) & (c["cfg"] == cfg) & (c["weighting"] == "equal")].iloc[0]
+                full.append({"collection": DATASET_NAMES[ds], "first stage": RETRIEVER_NAMES[r],
+                             "configuration": A1_CONFIG_NAMES[cfg],
+                             "$\\Delta$": signed(dd.loc[cfg, "delta"]), "$\\Delta$, A": signed(dd.loc["a", "delta"]),
+                             "contrast": signed(cw["contrast"]), "95% interval": ci(cw["ci_low"], cw["ci_high"]),
+                             "Holm $p$": plain(cw["p_holm"]),
+                             "contrast, equal w.": signed(ce["contrast"]), "Holm $p$, equal w.": plain(ce["p_holm"])})
+            compact.append(row)
+    return pd.DataFrame(compact), pd.DataFrame(full)
+
+
+def read_a1t(folder: Path) -> dict[str, pd.DataFrame] | None:
+    names = ("type_counts", "type_summary", "type_effects")
+    if not all((folder / f"{n}.csv").exists() for n in names):
+        return None
+    out = {n: pd.read_csv(folder / f"{n}.csv") for n in names}
+    s = out["type_summary"]
+    out["type_summary"] = s[(s["cut"] == "chars") & (s["depth"] == BUDGET) & s["chunking"].isin(["naive", "struct_a"])].copy()
+    out["type_summary"]["cfg"] = [a1_config(c, r) for c, r in zip(out["type_summary"]["chunking"], out["type_summary"]["rerank"])]
+    out["type_effects"]["significant"] = as_bool(out["type_effects"]["significant"])
+    return out
+
+
+def a1_type_slug(t: str) -> str:
+    return slug(t.replace("group:", "grp"))
+
+
+def a1t_numbers(t: dict[str, pd.DataFrame]) -> Numbers:
+    """Keys a1t-*: coverage per span type at B = 2500 (runs/a1-span-types)."""
+    n = Numbers()
+    for r in t["type_counts"].to_dict("records"):
+        key = f"a1t-{DS_SLUG[r['dataset']]}-{a1_type_slug(r['type'])}"
+        n.add(f"{key}-n", str(int(r["n_spans"])), f"A1.6 {r['dataset']}: annotated spans with type {r['type']}")
+        n.add(f"{key}-share", pct(r["weighted_share"]), f"A1.6 {r['dataset']}: weighted share of spans with type {r['type']}")
+    for r in t["type_summary"].to_dict("records"):
+        suf = A1_WEIGHTING[r["weighting"]]
+        key = f"a1t{suf}-{DS_SLUG[r['dataset']]}-{a1_type_slug(r['type'])}-{RETR_SLUG[r['retriever']]}-{r['cfg']}"
+        n.add(f"{key}-r", plain(r["r_unique"]), f"A1.6 ({r['weighting']}): mean R_unique of the span, B = 2500")
+        n.add(f"{key}-rci", ci(r["r_unique_low"], r["r_unique_high"]), "95% bootstrap interval over documents")
+        n.add(f"{key}-p", plain(r["p_unique"]), f"A1.6 ({r['weighting']}): mean P_unique of the span's query, B = 2500")
+        n.add(f"{key}-pci", ci(r["p_unique_low"], r["p_unique_high"]), "95% bootstrap interval over documents")
+    e = t["type_effects"]
+    typed = e[e["type"].isin(list(A1_TYPES)[:-1])]
+    for (w, eff), g in typed.groupby(["weighting", "effect"]):
+        suf, es = A1_WEIGHTING[w], A1_EFFECTS[eff]
+        n.add(f"a1t-eff{suf}-{es}-n", str(len(g)), f"A1.6 ({w}): {eff} tests per type x first stage, both collections")
+        n.add(f"a1t-eff{suf}-{es}-nsig", str(int(g["significant"].sum())), f"A1.6 ({w}): {eff}, significant after Holm")
+        for d, gd in g.groupby("dataset"):
+            sig = gd[gd["significant"]]
+            n.add(f"a1t-eff{suf}-{es}-{DS_SLUG[d]}-nsig", str(len(sig)), f"A1.6 {d} ({w}): {eff}, significant after Holm")
+            n.add(f"a1t-eff{suf}-{es}-{DS_SLUG[d]}-nsigneg", str(int((sig["mean_diff"] < 0).sum())), f"A1.6 {d} ({w}): {eff}, significant and negative")
+            n.add(f"a1t-eff{suf}-{es}-{DS_SLUG[d]}-ntypesneg", str(sig.loc[sig["mean_diff"] < 0, "type"].nunique()),
+                  f"A1.6 {d} ({w}): {eff}, types with a significant loss for at least one first stage")
+    for r in e.to_dict("records"):
+        suf = A1_WEIGHTING[r["weighting"]]
+        key = f"a1t-eff{suf}-{DS_SLUG[r['dataset']]}-{a1_type_slug(r['type'])}-{RETR_SLUG[r['retriever']]}-{A1_EFFECTS[r['effect']]}"
+        n.add(key, signed(r["mean_diff"]), f"A1.6 ({r['weighting']}): {r['effect']} on the span's R_unique, B = 2500")
+        n.add(f"{key}-ci", ci(r["ci_low"], r["ci_high"]), "95% bootstrap interval over documents")
+        if not np.isnan(r["p_holm"]):
+            n.add(f"{key}-p", plain(r["p_holm"]), "Holm-adjusted p over 8 types x 5 first stages")
+    return n
+
+
+def a1t_table(t: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """appendix_a1_types: per collection and type, spans, weighted share and R_unique at B = 2500 of the
+    recommended first stage in the four configurations, with P_unique for A."""
+    counts = t["type_counts"].set_index(["dataset", "type"])
+    s = t["type_summary"]
+    s = s[s["weighting"] == "weighted"]
+    rows = []
+    for ds in pt.DATASETS:
+        retriever = RECOMMENDED[ds][1]
+        part = s[(s["dataset"] == ds) & (s["retriever"] == retriever)]
+        for ty, name in A1_TYPES.items():
+            sel = part[part["type"] == ty].set_index("cfg")
+            if sel.empty:
+                continue
+            row = {"collection": f"{DATASET_NAMES[ds]} ({RETRIEVER_NAMES[retriever]})", "type": name,
+                   "n": str(int(counts.loc[(ds, ty), "n_spans"])), "share": f"{100 * counts.loc[(ds, ty), 'weighted_share']:.0f}%"}
+            for cfg in ("fixed", "fixedrr", "a", "arr"):
+                row[A1_CONFIG_NAMES[cfg]] = plain(sel.loc[cfg, "r_unique"])
+            row["$P^{\\mathrm{u}}$, A"] = plain(sel.loc["a", "p_unique"])
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def span_type_figure(t: dict[str, pd.DataFrame], out: Path, name: str) -> None:
+    """R_unique (top) and P_unique (bottom) per span type at B = 2500, weighted, with 95% intervals, for the
+    recommended first stage of each collection: Fixed and A, first stage (filled) and reranked (hollow)."""
+    plt = _plt()
+    s = t["type_summary"]
+    s = s[s["weighting"] == "weighted"]
+    types = list(A1_TYPES)
+    y = np.arange(len(types))[::-1].astype(float)
+    series = [("naive", False), ("naive", True), ("struct_a", False), ("struct_a", True)]
+    offsets = np.linspace(0.3, -0.3, len(series))
+    fig, axes = plt.subplots(2, len(pt.DATASETS), figsize=(JOURNAL_WIDTH, 5.0), sharey=True)
+    shown = pd.concat([s[(s["dataset"] == ds) & (s["retriever"] == RECOMMENDED[ds][1])] for ds in pt.DATASETS])
+    p_max = max(0.3, 1.05 * float(shown["p_unique_high"].max()))
+    for col, ds in enumerate(pt.DATASETS):
+        retriever = RECOMMENDED[ds][1]
+        part = s[(s["dataset"] == ds) & (s["retriever"] == retriever)]
+        for row, (metric, label) in enumerate((("r_unique", r"$R^{\mathrm{unique}}$ of the span"),
+                                               ("p_unique", r"$P^{\mathrm{unique}}$ of its query"))):
+            ax = axes[row, col]
+            for yi in y:
+                ax.axhline(yi, color="#eeeeee", linewidth=0.6, zorder=0)
+            for (chunking, rerank), dy in zip(series, offsets):
+                color, marker = pt.SERIES[chunking]
+                sub = part[(part["chunking"] == chunking) & (part["rerank"].astype(str) == str(rerank))]
+                sub = sub.set_index("type").reindex(types)
+                ax.hlines(y + dy, sub[f"{metric}_low"], sub[f"{metric}_high"], color=color, linewidth=1.0, zorder=2)
+                label_s = f"{CHUNKING_NAMES[chunking]}{', reranked' if rerank else ''}"
+                ax.scatter(sub[metric], y + dy, marker=marker, s=16, zorder=3, linewidth=0.9,
+                           facecolor="white" if rerank else color, edgecolor=color, label=label_s)
+            if row == 0:
+                ax.set_title(f"{DATASET_NAMES[ds]} ({MAIN_SCOPE[ds]} scope), {RETRIEVER_NAMES[retriever]}", fontsize=8)
+            ax.set_xlim(0, 1.0 if metric == "r_unique" else p_max)
+            ax.set_xlabel(label + r", $B = 2500$")
+            ax.tick_params(colors="#555555", length=2)
+            ax.tick_params(axis="y", length=0)
+            ax.spines["left"].set_visible(False)
+        axes[0, col].set_yticks(y, [A1_TYPES[ty] for ty in types])
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0))
+    fig.tight_layout(rect=(0, 0.04, 1, 1), w_pad=1.5, h_pad=1.2)
+    _save(fig, out, name)
+    plt.close(fig)
+
+
+def a1_main_kappa_numbers(kappa_csv: Path, reliability_csv: Path, files: list[Path]) -> Numbers:
+    """Reliability of the main annotation: per-type kappa (span_types kappa on 50 spans), kappa and
+    agreement on the four A1.7 groups (qualification_test reliability), exact match from the two files."""
+    from src.annotation import span_types as st
+
+    n = Numbers()
+    if kappa_csv.exists():
+        k = pd.read_csv(kappa_csv)
+        k = k[k["kappa"].notna()]
+        lo, hi = k.loc[k["kappa"].idxmin()], k.loc[k["kappa"].idxmax()]
+        n.add("a1-kappa-main-mean", f"{k['kappa'].mean():.2f}", "A1 main sample, second annotation: mean per-type Cohen's kappa")
+        n.add("a1-kappa-main-min", f"{lo['kappa']:.2f}", "A1 main sample: lowest per-type kappa")
+        n.add("a1-kappa-main-min-type", lo["type"].replace("_", " "), "A1 main sample: type with the lowest kappa")
+        n.add("a1-kappa-main-max", f"{hi['kappa']:.2f}", "A1 main sample: highest per-type kappa")
+        n.add("a1-kappa-main-n-perfect", str(int((k["kappa"] >= 1 - 1e-12).sum())), "A1 main sample: types with kappa 1")
+        n.add("a1-kappa-main-n-types", str(len(k)), "A1 main sample: span types with a kappa")
+        for r in k.to_dict("records"):
+            n.add(f"a1-kappa-main-{slug(r['type'])}", f"{r['kappa']:.2f}", f"A1 main sample: kappa for {r['type']}")
+    if reliability_csv.exists():
+        r = pd.read_csv(reliability_csv).iloc[0]
+        n.add("a1-main-n", str(int(r["n"])), "A1 main sample: spans annotated independently by a second annotator")
+        n.add("a1-kappa-main-groups", f"{r['kappa']:.2f}", "A1 main sample: Cohen's kappa on the four A1.7 groups")
+        n.add("a1-agree-main-groups", f"{r['percent_agreement']:.0f}\\%", "A1 main sample: percentage agreement on the A1.7 groups")
+        conf = pd.read_csv(reliability_csv.parent / "reliability_confusion.csv").set_index("annotator_a")
+        groups = list(conf.index)
+        off = {}
+        for i, a in enumerate(groups):
+            for b in groups[i + 1:]:
+                off[(a, b)] = int(conf.loc[a, f"b_{b}"] + conf.loc[b, f"b_{a}"])
+        n.add("a1-main-groups-ndis", str(sum(off.values())), "A1 main sample: spans in different A1.7 groups")
+        for (a, b), v in off.items():
+            n.add(f"a1-main-groups-dis-{A1_GROUPS[a]}-{A1_GROUPS[b]}", str(v), f"A1 main sample: spans put in {a} by one annotator and {b} by the other")
+    if all(f.exists() for f in files):
+        rows, info = st.agreement(*(st.read_annotations(f) for f in files))
+        if info["compared"]:
+            n.add("a1-main-exact", f"{100 * info['exact_match']:.0f}\\%", "A1 main sample: spans with the same set of types")
+            n.add("a1-main-n-disagree", str(len(info["disagreements"])), "A1 main sample: spans whose type sets differ")
+            n.add("a1-main-jaccard", f"{info['mean_jaccard']:.2f}", "A1 main sample: mean Jaccard similarity of the type sets")
+    return n
+
+
+def a1_kappa_table(pilot_csv: Path, main_csv: Path) -> pd.DataFrame | None:
+    """appendix_a1_kappa: per-type kappa in the pilot and in the second annotation of the main sample."""
+    if not (pilot_csv.exists() and main_csv.exists()):
+        return None
+    p, m = pd.read_csv(pilot_csv).set_index("type"), pd.read_csv(main_csv).set_index("type")
+    rows = []
+    for ty in list(A1_TYPES)[:-1]:
+        rows.append({"type": A1_TYPES[ty], "pilot: positive (A/B)": f"{int(p.loc[ty, 'positive_a'])}/{int(p.loc[ty, 'positive_b'])}",
+                     "pilot $\\kappa$": f"{p.loc[ty, 'kappa']:.2f}",
+                     "main: positive (A/B)": f"{int(m.loc[ty, 'positive_a'])}/{int(m.loc[ty, 'positive_b'])}",
+                     "main $\\kappa$": f"{m.loc[ty, 'kappa']:.2f}"})
+    return pd.DataFrame(rows)
+
+
 # --- output ------------------------------------------------------------------
 
 def write_numbers(path: Path, numbers: Numbers) -> None:
@@ -1742,6 +2067,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--macro-sources", type=Path, default=Path("runs/macro-sources"),
                         help="src.eval.macro_sources output (levels.csv, comparisons.csv)")
     parser.add_argument("--a1-dir", type=Path, default=Path("annotations/a1"))
+    parser.add_argument("--a1-qualification", type=Path, default=Path("runs/a1-qualification"),
+                        help="A1.7 test (src.annotation.qualification_test analyze, + reliability*.csv)")
+    parser.add_argument("--a1-span-types", type=Path, default=Path("runs/a1-span-types"),
+                        help="A1.6 coverage per span type (src.annotation.type_coverage)")
+    parser.add_argument("--a1-main-kappa", type=Path, default=Path("annotations/a1/kappa_glavna_50.csv"),
+                        help="per-type kappa of the second annotation of 50 main-sample spans (span_types kappa)")
+    parser.add_argument("--a1-main-files", type=Path, nargs=2,
+                        default=[Path("annotations/a1/odgovori/drugo_oznacavanje_50.xlsx"),
+                                 Path("annotations/a1/odgovori/glavna_anotacija.xlsx")],
+                        help="second annotator's and main annotator's files (exact match of type sets)")
     parser.add_argument("--a3-stats", type=Path, default=Path("runs/a3-extraction/cuad_stats_v2.csv"))
     parser.add_argument("--o9-split", type=Path, default=Path("splits/o9_test.json"))
     parser.add_argument("--o9-pairs-log", type=Path, default=Path("runs/o9-pairs.log"))
@@ -1865,6 +2200,30 @@ def main(argv: list[str] | None = None) -> int:
         log(f"journal_tables: {qc_dir} missing, question-cluster keys skipped")
     numbers.update(a1_numbers(args.a1_dir))
     numbers.update(a3_numbers(args.a3_stats))
+    numbers.update(a1_main_kappa_numbers(args.a1_main_kappa, args.a1_qualification / "reliability.csv", args.a1_main_files))
+    kt = a1_kappa_table(args.a1_dir / "kappa_pilot.csv", args.a1_main_kappa)
+    if kt is not None:
+        tables["appendix_a1_kappa"] = kt
+        aligned["appendix_a1_kappa"] = "lrrrr"
+    a1q = read_a1q(args.a1_qualification)
+    if a1q is not None:
+        numbers.update(a1q_numbers(a1q))
+        tables["results_a1_qualification"], tables["appendix_a1_contrasts"] = a1q_tables(a1q)
+        aligned["results_a1_qualification"] = "llrrrr"
+        aligned["appendix_a1_contrasts"] = "lllrrrlrrr"
+        log(f"journal_tables: A1.7 test from {args.a1_qualification}")
+    else:
+        log(f"journal_tables: {args.a1_qualification} missing, A1.7 keys skipped")
+    a1t = read_a1t(args.a1_span_types)
+    if a1t is not None:
+        numbers.update(a1t_numbers(a1t))
+        tables["appendix_a1_types"] = a1t_table(a1t)
+        aligned["appendix_a1_types"] = "llrrrrrrr"
+        span_type_figure(a1t, args.out, "figure_span_types")
+        figures["figure_span_types.pdf"] = "figure_span_types.pdf"
+        log(f"journal_tables: A1.6 span types from {args.a1_span_types}")
+    else:
+        log(f"journal_tables: {args.a1_span_types} missing, A1.6 keys skipped")
     numbers.update(o9_numbers(args.o9_split, args.o9_pairs_log))
     numbers.update(o9_dev_numbers(args.o9_models, log))
 

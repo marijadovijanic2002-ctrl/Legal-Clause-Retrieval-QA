@@ -22,13 +22,13 @@ Poslednja provera: 18. 12. 2026.
 | O9 | Legal SBERT, 2×2 | Marija | U toku: trening 9 modela na GPU-u |
 | O10 | Pravni reranker | Janko i Matija | Čeka O9 |
 | A3 | Definicije i upućivanja | Janko i Matija | Pun run i statistika gotovi; dobitak je artefakt preambule, čeka odluku o stop-listi |
-| A1 | Pravna tipologija spanova | Janko i Matija | Šema, uzorak i alati gotovi; čeka anotatore |
+| A1 | Pravna tipologija spanova | Janko i Matija | Glavna anotacija, pokrivenost po tipu i test za kvalifikacije gotovi (hipoteza nije potvrđena na nivou spana); čeka kappa sa pravnikom (A4) |
 | A2 | Analiza po CUAD kategorijama | Janko i Matija | Izračunato; čeka pravno tumačenje |
 | O11 | Analiza grešaka | Janko i Matija | Uzorak spreman; čeka anotaciju uzroka |
 | A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | Nije počelo |
 | O12 | Novi srodni radovi | Janko i Dražen | Nacrt gotov; tim proverava |
 | A5 | Pozicioniranje u AI and Law | Janko i Dražen | Skoro gotovo: 1–3 urađeni, 4 čeka konačne rezultate |
-| A6 | Vodič za praksu | Matija i Dražen | Nacrt iz gotovih rezultata (tabela `tab:disc-guide`); redovi za O7, O9, A1, A4 čekaju |
+| A6 | Vodič za praksu | Matija i Dražen | Nacrt iz gotovih rezultata (tabela `tab:disc-guide`); redovi za O7, O9, A4 čekaju |
 | A7 | Šta propust znači pravno | Janko i Dražen | Čeka A4, O11 |
 | A8 | Ograničenja i etika | Matija i Dražen | Nije počelo |
 | O13 | Reproduktivnost | Janko i Matija | Korak 5 gotov; objava čeka kraj |
@@ -129,8 +129,8 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 3. Pilot (18. 12. 2026): dva anotatora nezavisno, prosečna kappa 0,956 (po tipu 0,878–1,000), tačno poklapanje 84% (`annotations/a1/kappa_pilot.csv`). 8 neslaganja rešeno dogovorom (`annotations/a1/neslaganja_pilot_odluke.xlsx`); konačne oznake `annotations/a1/pilot_konacno.csv`; smernice v0.2 sa pravilima 14–21. Izmene v0.1 → v0.2 i koje neslaganje je dalo koje pravilo opisane u `journal/sections/data.tex` (paragraf „Changes to the guidelines after the pilot“). Podela tipova na opšta pravila i kvalifikacije još nije fiksirana (predlog u `neslaganja_pilot_odluke.xlsx`, list „Predlozi za v0.2“; TODO u `data.tex` ostaje).
 - [~] 4. Paketi `A1_glavna_anotacija.zip` (450) i `Pravnik.zip` (100) u korenu, sa smernicama v0.2; spajanje: `span_types merge`.
 - [-] 5. Predanotacija: ne radi se, sve oznake rade ljudi (odluka 18. 12. 2026).
-- [~] 6. Alat gotov (`span_types span-recall`, recall po spanu sa intervalom); čeka oznake.
-- [~] 7. Test hipoteze o izuzecima i uslovima: utvrđen unapred (odluka tima 18. 12. 2026, `implementacija/annotations/a1/grupisanje_odluke.xlsx`, smernice v0.3 odeljak „Analiza“, `journal/sections/methods.tex` „Test for qualifications“); čeka glavnu anotaciju i drugo označavanje 50 spanova.
+- [x] 6. Pokrivenost po tipu spana (18. 12. 2026): `python -m src.annotation.type_coverage` → `implementacija/runs/a1-span-types/` (log `runs/a1-span-types.log`): R_unique spana i P_unique upita po svakom od 8 tipova (višestruke oznake), ponderisano i sa jednakim težinama, svi splitteri, retrieveri, rerank i dubine, bootstrap po dokumentima; dodatno (nije utvrđeno unapred) efekti reranka i A − fiksni po tipu pri B = 2500, Holm preko 8 tipova × 5 retrievera (`type_effects.csv`). Pokrivenost se malo razlikuje po tipu; rerank posle MPNet-a na LBR-u gubi sve tipove (značajno 6 od 8 tipova sa fiksnim prozorima). U časopisu: slika `figure_span_types`, tabela `tab:app-a1-types`, ključevi `a1t-*` (`journal_tables`, v9).
+- [x] 7. Test hipoteze o izuzecima i uslovima: utvrđen unapred (odluka tima 18. 12. 2026, `implementacija/annotations/a1/grupisanje_odluke.xlsx`, smernice v0.3 odeljak „Analiza“, `journal/sections/methods.tex` „Test for qualifications“). Pokrenut na glavnoj anotaciji (`python -m src.annotation.qualification_test analyze` → `runs/a1-qualification/`): nijedan od 30 kontrasta nije značajan posle Holma (ni sa jednakim težinama; u tercilima dužine 1 od 180), najveći kontrasti su pozitivni (rerank posle MPNet-a više gubi opšta pravila). Hipoteza nije potvrđena na nivou spana; ograničenje: većina kvalifikacija je u istom spanu kao pravilo (CUAD 113 od 121). Pouzdanost: drugo nezavisno označavanje 50 spanova pre usaglašavanja, kappa za 4 grupe 0,871 (94% slaganja), prosečna kappa po tipu 0,899 (`runs/a1-qualification/reliability*.csv`, `annotations/a1/kappa_glavna_50.csv`). U časopisu: `results.tex` (`sec:res-types`, tabela `tab:res-a1-test`), prilog `app:a1`, `data.tex`, diskusija, zaključak i uvod; ključevi `a1q-*`, `a1-kappa-main-*`, `a1-main-*` (`journal_tables` v9).
 
 ### A2 · Analiza po CUAD kategorijama
 - [x] 1. Rezultati po 41 kategoriji: `runs/paper2-doc-fixed/cuad_categories/` (`src/eval/cuad_categories.py`), B = 2500, Holm po kategorijama.
@@ -194,7 +194,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 
 ### A10 · Propratno pismo i slanje
 - [ ] 1. Propratno pismo.
-- [ ] 2. Navesti oba ICIST rada i obim proširenja.
+- [-] 2. Navesti oba ICIST rada i obim proširenja. Ne radi se: časopis je odvojen rad i ne pominje ICIST radove (Odluke u CLAUDE.md, 18. 12. 2026); uklonjeno iz `journal/` i `refs.bib`.
 - [ ] 3. Predlog recenzenata.
 - [ ] 4. Interna recenzija i odobrenje koautora.
 - [ ] 5. Slanje i tabela odgovora recenzentima.
