@@ -134,7 +134,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### A2 · Analiza po CUAD kategorijama
 - [x] 1. Rezultati po 41 kategoriji: `runs/paper2-doc-fixed/cuad_categories/` (`src/eval/cuad_categories.py`), B = 2500, Holm po kategorijama.
 - [x] 2. Kategorije sa malo upita: nijedna nema manje od 5 (najmanja Source Code Escrow, 13).
-- [ ] 3. Pravno tumačenje 5–6 kategorija.
+- [~] 3. Pravno tumačenje 6 kategorija: nacrt `docs/a2/tumacenja.md` (izbor `implementacija/scripts/a2_select.py`, `docs/a2/selected_categories.md`, primeri `docs/a2/primeri.md`); čeka pravnika.
 - [x] 4. Puna tabela u prilogu: `runs/journal-tables/appendix_cuad_categories`.
 
 ### O11 · Analiza grešaka
