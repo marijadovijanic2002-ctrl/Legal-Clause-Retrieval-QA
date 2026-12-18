@@ -115,7 +115,7 @@ python -m src.eval.paper1_tables --corpus runs/paper2-corpus --doc runs/paper2-d
 python -m src.eval.readme                                            # this README
 ```
 
-`paper_tables` also reads the output of the smaller analyses (reranking decomposition, per-source results, candidate recall at a budget); [`CLAUDE.md`](CLAUDE.md) lists every command. Each run keeps the first-stage top 100 and the reranker scores for every query, so new measures are computed from the logs without retrieving again. The logs are tens of megabytes per run and are not in the repository.
+`paper_tables` also reads the output of the smaller analyses (reranking decomposition, per-source results, candidate recall at a budget); [`CLAUDE.md`](CLAUDE.md) lists every command. Each run keeps the first-stage top 100 and the reranker scores for every query, so new measures are computed from the logs without retrieving again. The logs take several gigabytes per run and are not in the repository.
 
 No number in the papers or in this README is typed by hand: the scripts write them from the run logs.
 
