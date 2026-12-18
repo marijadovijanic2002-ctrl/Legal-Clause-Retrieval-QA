@@ -21,8 +21,8 @@ Poslednja provera: 18. 12. 2026.
 | O7 | Moderni modeli | Janko i Matija | U toku: podrška za modele i smoke test |
 | O9 | Legal SBERT, 2×2 | Marija | U toku: trening 9 modela na GPU-u |
 | O10 | Pravni reranker | Janko i Matija | Čeka O9 |
-| A3 | Definicije i upućivanja | Janko i Matija | U toku: modul za ekstrakciju i proširenje |
-| A1 | Pravna tipologija spanova | Janko i Matija | U toku: šema i uzorak |
+| A3 | Definicije i upućivanja | Janko i Matija | Kod gotov; pun run u toku |
+| A1 | Pravna tipologija spanova | Janko i Matija | Šema, uzorak i alati gotovi; čeka anotatore |
 | A2 | Analiza po CUAD kategorijama | Janko i Matija | Izračunato; čeka pravno tumačenje |
 | O11 | Analiza grešaka | Janko i Matija | Uzorak spreman; čeka anotaciju uzroka |
 | A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | Nije počelo |
@@ -116,19 +116,19 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [ ] 4. Poređenje tri stanja sa intervalima.
 
 ### A3 · Definisani pojmovi i unakrsna upućivanja
-- [ ] 1. Ekstrakcija definisanih pojmova.
-- [ ] 2. Ekstrakcija upućivanja i povezivanje sa parserom iz O8.
-- [ ] 3. Proširenje pasusa u okviru budžeta.
+- [x] 1. Ekstrakcija definisanih pojmova (`src/chunking/definitions.py`): CUAD 13.292 pojma, medijana 15 po ugovoru (`runs/a3-extraction/cuad_stats_v2.csv`).
+- [x] 2. Upućivanja: 79% razrešeno na unit parsera (Section 83%, Article 87%, Exhibit 60%).
+- [~] 3. Proširenje (`src/eval/expansion.py`): kod gotov, smoke na 200 CUAD upita; pun run u toku (`runs/a3-expansion-*.log`).
 - [ ] 4. Ručna provera na 20 ugovora (uz O8.3).
 - [ ] 5. Promena R_unique ukupno i po tipu spana iz A1.
 
 ### A1 · Pravna tipologija ciljnih spanova
-- [ ] 1. Šema tipova sa definicijama i primerima.
-- [ ] 2. Uzorak 400–600 gold spanova, stratifikovan.
-- [ ] 3. Pilot sa dva anotatora na 50 spanova.
-- [ ] 4. Anotacija ostatka; pravnik označava 100 spanova.
+- [x] 1. Šema tipova sa definicijama i primerima: `annotations/a1/smernice.md` (verzija 0.1).
+- [x] 2. Uzorak 500 spanova (`annotations/a1/sample.csv`, `src/annotation/span_types.py sample`, seed 2027): samostalni CUAD 5 × 41 kategorija, LBR pod-skupovi bar 40, ostatak po korenu broja upita.
+- [~] 3. Pilot: fajlovi `pilot_anotator_1.csv` i `pilot_anotator_2.csv` spremni; kappa: `span_types kappa`. Anotatori nisu određeni.
+- [~] 4. Fajlovi `glavna_anotacija.csv` (450) i `pravnik.csv` (100) spremni; spajanje: `span_types merge`.
 - [ ] 5. Predanotacija samo lokalnim modelom, uz ljudsku proveru (pravilo: samo lokalni modeli).
-- [ ] 6. R_unique i preciznost po tipu spana.
+- [~] 6. Alat gotov (`span_types span-recall`, recall po spanu sa intervalom); čeka oznake.
 - [ ] 7. Test hipoteze o izuzecima i uslovima.
 
 ### A2 · Analiza po CUAD kategorijama

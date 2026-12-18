@@ -1,0 +1,418 @@
+﻿span_id,dataset,source,category,question,context_before,span_text,context_after,obaveza,zabrana_pravilo,izuzetak,uslov,definicija,rok_trajanje,upucivanje,ostalo,komentar
+a1-479,legalbenchrag,legalbenchrag_privacy_qa,,"Consider ""Viber Messenger""'s privacy policy; are there other people who can access my information?","… data protection retention obligations.
+Upon deactivation of your account, we will minimize the personal data we keep about you only to such data which we are required to keep to comply with laws, or other legal reasons.
+We may keep activity data on a non-identifiable basis to improve our services.
+","Your posts on public accounts and communities may remain available if you do not delete them.
+","Your data is kept safe with us, but we do share your personal information with third parties we trust in order to provide you with our services, as follows:
+(a)The Viber Corporate Family:We may share the information we collect about you with the Viber corporate family, including our parent company, …",,,,,,,,,
+a1-172,cuad,cuad,Source Code Escrow,"Highlight the parts (if any) of this contract related to ""Source Code Escrow"" that should be reviewed by a lawyer. Details: Is one party required to deposit its source code into escrow with a third party, which can be released to the counterparty upon the occurrence of certain events (bankruptcy,  insolvency, etc.)?",…------------------------------------------------------- Annual Fee - -------------------------------------------------------------------------------- Update Fee (payable in the event of more than 4 updates per annum) - -------------------------------------------------------------------------------- ,"Storage Fee (payable if the source code exceeds one cubic foot) - -------------------------------------------------------------------------------- Annual liability fee payable (if appropriate) - -------------------------------------------------------------------------------- Release Fee (plus NCC's reasonable expenses)                      X - --------------------------------------------------------------------------------
+
+ii                                                        Version 1: August 1997
+
+(C) NCC Escrow International Limited 1997                           STD001Y2K.UK
+
+[NCC Escrow International logo]
+
+                                                            SINGLE LICENSEE (UK)                                                                      ESCROW 2000 - -------------------------------------------------------------------------------- ESCROW AGREEMENT:                                DATED:
+
+Between:
+
+(1)   [-1] whose registered office is at [-2] (CRN: [-3]) (""the Owner"");
+
+(2)   [-4] whose registered office is at [-5] (CRN: [-6]) (""the Licensee""); and
+
+(3)   NCC ESCROW INTERNATIONAL LIMITED whose registered office is at Oxford       House, Oxford Road, Manchester M1 7ED, England (CRN:3081952) (""NCC"").
+
+Preliminary:
+
+(A)   The Licensee has been granted a licence to use a software package       comprising computer programs.
+
+(B)   Certain technical information and documentation describing the software       package are the confidential property of the Owner and are required for       understanding, maintaining and correcting the software package.
+
+(C)   The Owner acknowledges that in certain circumstances the Licensee may       require possession of the technical information and documentation held       under this Agreement.
+
+(D)   Each of the parties to this Agreement acknowledges that the considerations       for their respective undertakings given under it are the undertakings       given under it by each of the other parties.
+
+It is agreed that:
+
+1     Definitions
+
+      In this Agreement the following terms shall have the following meanings:
+
+      1.1   ""Full Verification Service"" means those bespoke tests agreed between             the Licensee and NCC for the verification of the Material;
+
+      1.2   ""Intellectual Property Rights"" means copyright, trade secret,             patent, and all other rights of a similar nature;
+
+      1.3   ""Licence Agreement"" means the licence granted to the Licensee for             the Package;
+
+      1.4   ""Material"" means the source code of the Package comprising the             latest technical information and documentation described in             Schedules 1 and 2;
+
+      1.5   ""Package"" means the software package licensed to the Licensee under             the Licence Agreement; and
+
+      1.6   ""Standard Verification Service"" means those tests detailed in the             Standard Verification Service published by NCC from time to time.
+
+2     Owner's Duties and Warranties
+
+      2.1   The Owner shall:
+
+            2.1.1 deliver a copy of the Material to NCC within 30 days of the                   date of this Agreement;
+
+
+
+
+
+            2.1.2 at all times ensure that the Material as delivered to NCC is                   capable of being used to generate the latest version of the                   Package issued to the Licensee and shall deliver further                   copies of the Material as and when necessary;
+
+            2.1.3 deliver to NCC a replacement copy of the Material within 12                   months of the last delivery;
+
+            2.1.4 deliver a replacement copy of the Material within 14 days of                   receipt of a notice served upon it by NCC under the provisions                   of Clause 4.1.5; and
+
+            2.1.5 deliver with each deposit of the Material the information                   detailed in Schedule"," 2.
+
+      2.2   The Owner warrants that:
+
+            2.2.1 it owns the Intellectual Property Rights in the Material and                   has authority to enter into this Agreement; and
+
+            2.2.2 the Material lodged under Clause 2.1 shall contain all                   information in human…",,,,,,,,,
+a1-362,legalbenchrag,legalbenchrag_cuad,,"Consider the Endorsement Agreement between ABG-Shaq, LLC and Papa John's International, Inc.; What is the governing law for this contract?","…d enforceable.
+
+B. Entire Agreement. This Agreement shall constitute the entire understanding between ABG, CELEBRITY and PAPA JOHN'S with respect to the subject matter hereof, and cannot be altered or modified except by an agreement or amendment in writing, signed by all parties.
+
+C. Governing Law. ","This Agreement shall be governed by and construed in accordance with the laws of the State of Delaware, without regard to its principles of conflicts of law.","
+
+20
+
+Source: PAPA JOHNS INTERNATIONAL INC, 8-K, 6/17/2019
+
+
+
+
+
+D. Waiver. The failure at any time of any party to demand strict performance of another party of any of the terms, covenants or conditions set forth in this Agreement will not be construed as a continuing waiver or relinquishment thereo…",,,,,,,,,
+a1-098,cuad,cuad,Liquidated Damages,"Highlight the parts (if any) of this contract related to ""Liquidated Damages"" that should be reviewed by a lawyer. Details: Does the contract contain a clause that would award either party liquidated damages for breach or a fee upon the termination of a contract (termination fee)?",…ersary of the EFFECTIVE DATE and each subsequent anniversary of the EFFECTIVE DATE during the term: Three-thousand dollars ($3000) 3.2 Earned Royalties payable for each calendar year are creditable on a non-cumulative basis against MINIMUM ANNUAL ROYALTIES for that year only. 4. LIQUIDITY EVENT 4.1 ,"COMPANY will pay JHU a fee equal one percent (1%) of the Aggregate Consideration received by the COMPANY, or the total amount received by stockholders of COMPANY, upon the occurrence of a Liquidity Event."," Such fee shall be paid after only the first to occur of either a Liquidation Event or an Initial Public Offering. The respective fees, when and if payable, shall be paid upon closing; except that if there are additional contingent amounts (""Trailing Consideration"") payable upon the occurrence of su…",,,,,,,,,
+a1-176,cuad,cuad,Termination For Convenience,"Highlight the parts (if any) of this contract related to ""Termination For Convenience"" that should be reviewed by a lawyer. Details: Can a party terminate this  contract without cause (solely by giving a notice and allowing a waiting  period to expire)?","…/or an Investigational Marker for inclusion in a CDx Assay, upon […***…] prior written notice; provided however that this right shall expire with respect to each Approved Marker for inclusion in a particular CDx Assay at such time as FMI has completed analytical validation for such Approved Marker. ","With regard to the Molecular Information Platform Program, Roche shall have the right to terminate without cause either or both of the Sample Profiling or Molecular Information Database Access activities individually.","
+
+    17.2.4 Termination by Roche for Frustration of Purpose
+
+Roche shall have the right to terminate the ctDNA Platform Development Program upon […***…] prior written notice for frustration of purpose in the event that the Clinical Study for which the ctDNA Assay is being developed is canceled.
+
+  …",,,,,,,,,
+a1-410,legalbenchrag,legalbenchrag_maud,,"Consider the Acquisition Agreement between Parent ""Einstein MidCo, LLC"" and Target ""Echo Global Logistics, Inc.""; What is the Definition of ""Knowledge""","…each or warranty, tort, infringement or violation of applicable Laws), (C)incurred in connection with the Merger or any other transaction or agreement contemplated by this Agreement or (D) that, individually or in the aggregate, are not reasonably likely to have a Company Material Adverse Change.   ","The term “Knowledge” when used in this Agreement with respect to the Company shall mean the actual knowledge of those persons set forth in Section 3.1(g)(ii)of the Company Disclosure Letter without obligation of any further review or inquiry, and does not include information of which they may be deemed to have constructive knowledge only.   
+
+
+","16    
+
+
+  (h)           Employee Benefits.   (i) All material Benefit Plans are listed on Section 3.1(h)(i)of the Company Disclosure Letter. For purposes of this Agreement, “Benefit Plan” means each benefit or compensation plan, program, policy, agreement or arrangement that is sponsored, maintaine…",,,,,,,,,
+a1-217,legalbenchrag,legalbenchrag_contractnli,,Consider Oceaneering's Non-Disclosure Agreement; Does the document restrict the use of Confidential Information to the purposes stated in the Agreement?,"…thout restriction from a source other than Oceaneering with a legal right to disclose the same to Recipient; (ii) is, or without violating the terms of this Agreement becomes, generally available to the public; or (iii) is developed by Recipient independently of the information disclosed hereunder.
+","2. With respect to all Confidential Information disclosed hereunder, Recipient agrees that from and after the date of this Agreement, Recipient shall not:
+a. use the Confidential Information except for purposes of its business relationship with Oceaneering (the “Authorized Purpose”); or","
+b. disclose the Confidential Information to any third party except: (i) for directors, officers, managers, employees, consultants, contractors and professional advisors of Recipient (collectively its “Representatives”) who need to know the Confidential Information for the Authorized Purpose and who…",,,,,,,,,
+a1-272,legalbenchrag,legalbenchrag_contractnli,,Consider Employer's Non-Disclosure Agreement; Does the document allow the Receiving Party to share some Confidential Information with their employees?,"…the Confidential Information only for the purpose of evaluating a research relationship between the Parties and shall protect such Confidential Information from disclosure to others, using the same degree of care used to protect its own confidentiality or proprietary information of like importance. ","If necessary to effectuate the furthering of a potential research relationship, Recipient may disclose Confidential Information received under this Agreement to employees and/or consultants with a need to know, provided that any consultants are bound to protect such Confidential Information from unauthorized use and disclosure under the terms of a written agreement. ","Confidential Information shall not otherwise be disclosed to any third party without the prior written consent of the Disclosing Party. Neither Party shall use the Confidential Information of the other, in whole or in part, except as permitted under this Agreement.
+3. Exclusions.
+a) “Confidential In…",,,,,,,,,
+a1-181,cuad,cuad,Third Party Beneficiary,"Highlight the parts (if any) of this contract related to ""Third Party Beneficiary"" that should be reviewed by a lawyer. Details: Is there a non-contracting party who is a beneficiary to some or all of the clauses in the contract and therefore can enforce its rights against a contracting party?","…from a location or locations in one (1) or more of the fifty (50) states of the United States of America only, all subject to applicable laws and regulations.
+
+40.14 This Agreement shall be binding upon, and inure to the benefit of, the Parties and their respective permitted successors and assigns. ","Except as expressly set forth in this Agreement and with the exception of the Affiliates of Bank of America, the Parties do not intend the benefits of this Agreement to inure to any third party, and nothing contained herein shall be construed as creating any right, claim or cause of action in favor of any such other third party, against either of the Parties hereto.","
+
+40.15 Neither Party shall issue any media releases, public announcements and public disclosures, relating to this Agreement or use the name or logo of the other Party, including, without limitation, in promotional or marketing material or on a list of customers, provided that nothing in this parag…",,,,,,,,,
+a1-075,cuad,cuad,Insurance,"Highlight the parts (if any) of this contract related to ""Insurance"" that should be reviewed by a lawyer. Details: Is there a requirement for insurance that must be maintained by one party for the benefit of the counterparty?","… other similar insurance policies available to Customer or its Affiliates. (c) Manufacturer shall furnish to Customer certificates of insurance (electronic is acceptable), evidencing the required insurance coverage, upon execution of this Agreement and annually, thereafter. 11.2 Amounts and Limits. ","The insurance required under this Section 11 shall be written for not less than any limits of liability specified herein or as required by applicable Law, whichever is greater."," All insurance carriers shall have a minimum of ""A-"" A.M. Best rating. Manufacturer shall have the right to provide the total limits required by any combination of self-insurance, primary and umbrella/excess coverage; said insurance to include the following: (a) Insurance for liability under the wor…",,,,,,,,,
+a1-457,legalbenchrag,legalbenchrag_privacy_qa,,"Consider ""Keep""'s privacy policy; do you use my data to modify the app","…olicy, please send email to:support@gotokeep.com.
+We collect the information to provide you a better service  for example, to:
+Provide our services.
+We need your age, height and weight to calculate your consumption of calorie when you complete each training class.
+Maintain and improve our services.
+","We use your information to ensure our services are working as intended, such as troubleshooting issues reported from you.
+Develop new services.
+We value your every uploaded training information as it is crucial for us to better understand which training class is more helpful to you.
+With adequate data support, we will create and update more popular training classes for you to take.
+","Personalized service.
+We use the information we collect to customize our services for you.
+For example, we may provide you with advanced training classes with your updated weight and body measurement in aims to help you achieve your training goals smoothly.
+However, we dont show you personalized ads…",,,,,,,,,
+a1-347,legalbenchrag,legalbenchrag_cuad,,"Consider the Collaboration Agreement between Biocept, Inc. and Life Technologies Corporation for NSCLC Diagnostic Tests; Is there an anti-assignment clause in this contract?","…ovision or right, in whole or in part, in that instance or in any other instance. Any waiver by a party of a particular provision or right shall be in writing, shall be as to a particular matter and, if applicable, for a particular period of time and shall be signed by such party.
+
+14.5 Assignment. ","Except as expressly provided hereunder, neither this Agreement nor any rights or obligations hereunder may be assigned or otherwise transferred by either party without the prior written consent of the other party (which consent shall not be unreasonably withheld); provided, however, that either party may assign this Agreement and its rights and obligations hereunder without the other party's consent in connection with the transfer or sale of all or substantially all of the business of such party to which this Agreement relates to a Third Party, whether by merger, sale of stock, sale of assets or otherwise (a ""Change of Control Event"")."," The rights and obligations of the parties under this Agreement shall be binding upon and inure to the benefit of the successors and permitted assigns of the parties. Any assignment not in accordance with this Agreement shall be void.
+
+14.6 No Third Party Beneficiaries. This Agreement is neither exp…",,,,,,,,,
+a1-419,legalbenchrag,legalbenchrag_maud,,"Consider the Acquisition Agreement between Parent ""Elanco Animal Health Incorporated"" and Target ""Kindred Biosciences, Inc.""; What happens during a Breach of No-Shop clause","… The Company shall have received a certificate signed on behalf of Parent, dated as of the Closing Date, by the chief executive officer or chief financial officer of the Parent that the conditions in Section 8.3(a) and Section 8.3(b) have been satisfied.   
+
+
+-52-   
+
+
+  ARTICLE IX 
+
+
+TERMINATION   ","Section 9.1.          Termination. This Agreement may be terminated and the Merger and the other Transactions may be abandoned, at any time before the Effective Time, as follows:   ","(a)               by mutual written consent of Parent and the Company;
+
+
+
+
+
+
+
+
+________________
+
+
+ (b)               by the Company, if (i) Parent is not then entitled to terminate this Agreement pursuant to Section 9.1(c) and (ii) (A) Parent or Merger Sub shall have breached its respective covenant…",,,,,,,,,
+a1-378,legalbenchrag,legalbenchrag_maud,,"Consider the Acquisition Agreement between Parent ""SUPERNUS PHARMACEUTICALS, INC."" and Target ""ADAMAS PHARMACEUTICALS, INC.""; Information about the Closing Condition: Accuracy of Target's Representations and Warranties","…s defined in Section 251(h)(6)(c) of the DGCL)), together with the Shares then owned by Purchaser and its “affiliates” (as such term is defined in Section 251(h)(6)(a) of the DGCL), represent at least one (1) Share more than 50% of the then-issued and outstanding Shares (the “Minimum Condition”);   ","(b)            (i) the representations and warranties of the Company set forth in Section 4.4(a) and the first sentence of Section 4.4(c) (Capitalization, Etc.) of the Agreement shall have been accurate in all respects other than de minimis inaccuracies as of the date of this Agreement and at and as of the Offer Acceptance Time as if made on and as of such time (except representations and warranties that by their terms speak specifically as of another date or time, in which case as of such other date or time);   (ii)            the representations and warranties of the Company set forth in Section 4.1 (Due Organization; Subsidiaries, Etc.) , Section 4.3 (Authority; Binding Nature of Agreement) , Section 4.4 (Capitalization, Etc.) (other than Section 4.4(a) and the first sentence of Section 4.4(c)), and Section 4.26 (Brokers and Other Advisors) of the Agreement shall have been accurate (disregarding for this purpose all “Material Adverse Effect” and “materiality” qualifications contained in such representations and warranties) in all material respects as of the date of this Agreement and at and as of the Offer Acceptance Time as if made on and as of such time (except representations and warranties that by their terms speak specifically as of another date or time, in which case as of such other date or time);   (iii)            the representations and warranties of the Company set forth in Section 4.7(a) (Absence of Changes) and Section 4.24 (Merger Approval) shall have been accurate in all respects;   
+
+
+I-1 
+
+
+  
+
+
+  (iv)            all of the other representations and warranties of the Company set forth in the Agreement (other than those referred to in clauses (b)(i), (b)(ii) or (b)(iii) above) shall have been accurate (disregarding for this purpose all “Material Adverse Effect” and “materiality” qualifications contained in such representations and warranties) in all respects as of the date of this Agreement and as of the Offer Acceptance Time as if made on and as of such time (except representations and warranties that by their terms speak specifically as of another date or time, in which case as of such other date or time), except where any failure of any representation or warranty to be so accurate has not had, and would not reasonably be expected to have, a Material Adverse Effect;   ","(c)             the Company shall have complied with or performed in all material respects all of the Company’s covenants and agreements it is required to comply with or perform at or prior to the Offer Acceptance Time;   (d)            since the Agreement Date, there shall not have been any Materia…",,,,,,,,,
+a1-228,legalbenchrag,legalbenchrag_contractnli,,Consider the Mutual Non-Disclosure Agreement between The Knights of Unity; Does the document require that all Confidential Information be expressly identified by the Disclosing Party?,"…disclosure of such information as forth set forth in this Agreement.
+Agreement
+In consideration of the mutual covenants and promises set forth in this Agreement and for other good and valuable consideration, the receipt and sufficiency of which are hereby acknowledged, the parties agree as follows:
+","1. References to ""Confidential Information"" mean all knowledge, information or materials whether of a technical or financial nature or otherwise relating to the business or affairs of the Parties (including without limitation any subsidiary or affiliated entity thereof), including all memoranda, notes, analyses, compilations, studies and other materials prepared by or for the receiving party which contain or reflect such knowledge, information or materials, which is provided or disclosed by the disclosing party to the receiving party in connection with the Opportunity and identified at the time of such disclosure as being confidential; provided that Confidential Information shall not include:","
+(a) information which the receiving party can demonstrate was known to the receiving party prior to disclosure by the disclosing party;
+(b) information which is in the public domain or which enters the public domain other than as a result of a breach of this Agreement; or
+(c) information that the r…",,,,,,,,,
+a1-244,legalbenchrag,legalbenchrag_contractnli,,Consider the Non-Disclosure Agreement between University of Wisconsin Oshkosh; Does the document restrict the use of Confidential Information to the purposes stated in the Agreement?,"…ements, and neither party will be obligated to destroy any Confidential Information that is stored electronically on back-up systems or computer hard drives after a file is deleted, but any such electronic information will continue to be subject to the terms of confidentiality under this Agreement.
+","5. Confidential Information shall not be provided in any form by the Receiving Party to any third party without the prior permission of the Disclosing Party, unless otherwise required by law. ","In the event that the Receiving Party is required by law to produce Confidential Information, the Receiving Party may disclose such Confidential Information without liability hereunder; provided, however, before producing any Confidential Information the Receiving Party shall promptly notify the Dis…",,,,,,,,,
+a1-168,cuad,cuad,Rofr/Rofo/Rofn,"Highlight the parts (if any) of this contract related to ""Rofr/Rofo/Rofn"" that should be reviewed by a lawyer. Details: Is there a clause granting one party a right of first refusal, right of first offer or right of first negotiation to purchase, license, market, or distribute equity interest, technology, assets, products or services?","…erm. The other Party will then have a period of fourteen (14) days from the date of the notice to indicate whether it also desires to extend the Term, on the terms and conditions set forth herein and if no such indication is made, the other Party will be deemed to have declined the offer to extend. ","Notwithstanding the foregoing, Wade agrees that for a period of ninety (90) days prior to the expiration of the Term (unless the Agreement is terminated by Wade as permitted hereunder), Naked shall have the exclusive right to negotiate for continued endorsement by Athlete of the Naked Products."," For a period of six (6) months at the end of the Term (the ""Sell-off Period""); provided that the Agreement was not terminated by Wade as permitted herein, Naked will have the right to continue to sell the Wade Products (defined below) for which orders have already been placed at the end of the Term…",,,,,,,,,
+a1-083,cuad,cuad,Irrevocable Or Perpetual License,"Highlight the parts (if any) of this contract related to ""Irrevocable Or Perpetual License"" that should be reviewed by a lawyer. Details: Does the contract contain a  license grant that is irrevocable or perpetual?","…as Affinities in any digital form during the term of the license.   (iv) Scope of License for Images Included in Affinity. World Book grants HSWI the right to use, copy, store, archive, distribute, transmit, modify, translate (subject to Section 2.3), and Display the Images as part of the Affinity. ","The term of the license for the Images delivered to HSWI as part of the Affinity, shall be perpetual and irrevocable."," [*] ([*]) of the Images shall be Exclusive for the Open Free Web.   [*] Confidential treatment requested; certain information omitted and filed separately with the SEC.
+
+Source: REMARK HOLDINGS, INC., 10-Q, 11/14/2008
+
+
+
+
+
+2.3 Translated Content.   (i) Right to Create Translated Content. Where righ…",,,,,,,,,
+a1-379,legalbenchrag,legalbenchrag_maud,,"Consider the Acquisition Agreement between Parent ""Magic AcquireCo, Inc."" and Target ""The Michaels Companies, Inc.""; Information about the Fiduciary Termination Right Triggers for termination","…y (30) days of the date Parent gives the Company notice of such breach or failure to perform; provided, that the right to terminate this Agreement pursuant to this Section 10.01(c)(ii) shall not be available to Parent if Parent or Merger Subsidiary is then in material breach of this Agreement; or   ","(d)               by the Company, if:   (i)             at any time prior to the Acceptance Time, the Company Board authorizes the Company to enter into a definitive agreement concerning a Superior Proposal pursuant to Section 6.03(h) and the Company contemporaneously enters into such definitive agreement concerning such Superior Proposal; provided, that the Company pays the Company Termination Fee payable pursuant to Section 11.05(a)(ii);   
+
+
+","80 
+
+
+  (ii)            at any time prior to the Acceptance Time, a breach of any representation or warranty or failure to perform any covenant or agreement on the part of Parent or Merger Subsidiary set forth in this Agreement shall have occurred that (A) would (x) cause any of the Offer Conditions…",,,,,,,,,
+a1-313,legalbenchrag,legalbenchrag_cuad,,"Consider the Product Sale and Marketing Agreement between Calm.com, Inc. and XpresSpa Group, Inc.; How is intellectual property ownership assigned in this contract?","…r one or more Products. Any co-branded Product Collateral IP shall be used solely (i) in the Stores in the Territory or (ii) in connection with digital marketing activities by Calm with respect to Calm or one or more Products, in accordance with the terms and conditions set forth in this Agreement. ","If any Product Collateral IP (or any aspect thereof) are not designed and/or created by Calm, such Product Collateral IP (or aspect thereof) shall be deemed ""works made for hire"" for Calm within the meaning of the U.S. Copyright Law and/or other applicable comparable laws or, if they do not so qualify, all ownership rights thereto shall be, and are hereby, assigned to Calm."," XSPA shall not, directly or indirectly, do or suffer to be done any act or thing which may affect adversely any of Calm's rights in the Product Collateral IP, including filing any application in its name to record any claims to Product Collateral IP (or any aspect thereof). XSPA shall execute any d…",,,,,,,,,
+a1-093,cuad,cuad,License Grant,"Highlight the parts (if any) of this contract related to ""License Grant"" that should be reviewed by a lawyer. Details: Does the contract contain a license granted by one party to its counterparty?","…ges on the Snap Web Site. Snap may from time to time, in consultation with Sponsor, update and modify the Co-Branded Pages but may not change Sponsor content or Sponsor Brand Features, or do anything else with them, without Sponsor's prior written consent.
+
+      2.3   LICENSES.
+
+            2.3.1  ","Subject to Section 2.4  [APPROVAL OF TRADEMARK USAGE], Sponsor hereby grants Snap a non-exclusive, revocable nontransferable, royalty-free, worldwide license to: (a) use, reproduce, publish, perform and display the Sponsor Marks and Sponsor Brand Features on the Co-Branded Pages; (b) link to the Sponsor Web Site from the Co-Branded Pages and/or the Snap Web Site that contains the Co-Branded Pages and (c) use, reproduce, publish, perform, and display the","
+
+Source: EMBARK COM INC, S-1/A, 10/8/1999
+
+
+
+
+
+Sponsor Content in and on the Co-Branded Pages. All goodwill arising out of Snap's use of any of the Sponsor Marks shall inure solely to the benefit of Sponsor.
+
+            2.3.2  Subject to Section 2.4  [APPROVAL OF TRADEMARK USAGE], Snap hereby gran…",,,,,,,,,
+a1-166,cuad,cuad,Rofr/Rofo/Rofn,"Highlight the parts (if any) of this contract related to ""Rofr/Rofo/Rofn"" that should be reviewed by a lawyer. Details: Is there a clause granting one party a right of first refusal, right of first offer or right of first negotiation to purchase, license, market, or distribute equity interest, technology, assets, products or services?","…Party agrees to provide reasonable time for the non-   prosecuting party to review and comment prior to any deadline associated with such Patent. Conformis and Stryker shall be   equally responsible for costs and expenses of preparing, filing, prosecuting and maintaining any such Joint IP Rights.   ","Notwithstanding the foregoing, in the event that the applicable Party decides not to file at all or not to file a continuing or other   application to maintain the viability of the U.S part of a family of patents to which an application belongs, or decides to abandon or   discontinue the prosecution or maintenance of any of the Joint IP Rights, such Party shall notify the other Party thereof, and such   other Party may elect to continue the prosecution (including non-provisional application and PCT entry) or maintenance of such   Joint IP Rights at its sole expense and in the name(s) of both Stryker and Conformis",". The provisions of Sections 5.1(c) and 5.1(d)   and this Section 5.8 shall run with the Joint IP, and each party shall ensure that any assignee of its interest in the Joint IP expressly   assumes in writing such provisions. Any Party pursuing Patent applications in accordance with this Section 5.8 …",,,,,,,,,
+a1-321,legalbenchrag,legalbenchrag_cuad,,"Consider the Domain Name and Content License Agreement between Beijing SINA Internet Information Service Co., Ltd. and Beijing Yisheng Leju Information Services Co., Ltd.; Does this contract include an exclusivity agreement?","…7) and non-sublicensable (except as provided in Section 2.1(c)) license to use the Licensed Domain Names in connection with the Business during the Term. Except as provided in Section 2.3, Licensee's use of the Licensed Domain Names under the terms of this Agreement shall be free of any fees.   (b) ","Subject to the terms and conditions of this Agreement, Licensor hereby grants to Licensee, and Licensee hereby accepts from Licensor, an exclusive, non-transferable (except as set forth in Section 10.7) and non-sublicensable (except as provided in Section 2.1(c)) license to use the Licensed Content in connection with websites associated with the Licensed Domain Names until the earlier of (i) termination or expiration of this Agreement, or (ii) termination or expiration of the Agency Agreement, provided, however, that in the event the Agency Agreement is amended or restated, such amendment or restatement shall not be deemed a termination or expiration of the Agency Agreement."," Except as provided in Section 2.3, Licensee's use of the Licensed Content under the terms of this Agreement shall be free of any fees.   (c) Notwithstanding anything in this Agreement to the contrary, Licensee has no right to sublicense any rights granted hereunder to any third party, or otherwise …",,,,,,,,,
+a1-389,legalbenchrag,legalbenchrag_maud,,"Consider the Acquisition Agreement between Parent ""Kimco Realty Corporation"" and Target ""Weingarten Realty Investors""; What is the Definition of ""Knowledge""","…hment thereto and any amendment thereof, any information returns, any documents with respect to or accompanying payments of estimated Taxes, or with respect to or accompanying requests for the extension of time in which to file any such report, return, document, declaration or other information. 
+
+
+","“to the Company’s knowledge” or “to the knowledge of the Company” means the actual knowledge of any of the persons listed in Section 9.1(b) of the Company Disclosure Letter. 
+
+
+","“to Parent’s knowledge” or “to the knowledge of Parent” means the actual knowledge of any of the persons listed in Section 9.1(b) of the Parent Disclosure Letter. 
+
+
+“Unit Exchange Ratio” means the sum of (i) the Exchange Ratio and (ii) the quotient of (x) the Cash Consideration divided by (y) the P…",,,,,,,,,
+a1-025,cuad,cuad,Audit Rights,"Highlight the parts (if any) of this contract related to ""Audit Rights"" that should be reviewed by a lawyer. Details: Does a party have the right to  audit the books, records, or physical locations of the counterparty to ensure compliance with the contract?","… an audit no more than once per calendar year, unless a prior audit has disclosed a balance due; and   (c) conduct or cause to be conducted such audit in a manner designed to minimize disruption of Licensee's normal business operations.   Licensor may take copies and abstracts of materials audited. ","Licensor will pay the cost of such audits unless an audit reveals a discrepancy in payment or reporting of five percent (5%) or more, in which case the Licensee shall reimburse the Licensor for the reasonable cost of the audit."," Licensee shall immediately upon notice from Licensor pay Licensor the amount of any underpayment revealed by the audit, including interest calculated in accordance with Section 5.3(b)(ii), together with any reimbursement pursuant to the preceding sentence.
+
+8
+
+Source: GO-PAGE CORP, 10-K, 2/21/2014
+…",,,,,,,,,
+a1-200,cuad,cuad,Volume Restriction,"Highlight the parts (if any) of this contract related to ""Volume Restriction"" that should be reviewed by a lawyer. Details: Is there a fee increase or consent requirement, etc. if one party’s use of the product/services exceeds certain threshold?","…rations of Distributor are under its sole and exclusive control, including without limitation supervision of, and liability for expenses incurred with respect to, employees. The Distributor will use best reasonable efforts to distribute the Products in the Territory. 5. RESPONSIBILITIES OF COMPANY. ","In addition to any other responsibilities stated in this Agreement, Company will: (a) Provide, at Distributor's reasonable request and without charge, up to 10 hours of training with regard to any characteristics of the Products that Distributor deems reasonably necessary for Distributor and its employees and agents to fulfill the purposes of Distributor's appointment,","
+
+5
+
+Source: GENTECH HOLDINGS, INC., 1-A, 8/8/2019
+
+
+
+
+
+(b) provide to Distributor, without charge, reasonable quantities of promotional literature, brochures and commercial and technical information regarding the Products; (c) provide sales support and technical training to Distributor and its pers…",,,,,,,,,
+a1-333,legalbenchrag,legalbenchrag_cuad,,"Consider the Co-Branding Agreement between MediaLinx Interactive, L.P. and HealthCentral.com Inc.; Are there any exceptions to competitive restrictions in this contract?","…me page of the Sympatico Health section. In the event that MediaLinx obtains a web guide from a third party, MediaLinx and HCI shall discuss how to present both web guides to the user, and make best effort to agree to the kind of experience that the user shall have when utilizing the new web guide. ","If, at any time during the Term of this Agreement, HCI fails to meet the content requirements set out in paragraphs 3(f), (g) and (h), HCI shall no longer be entitled to be the exclusive health content partner in the health section of the Sympatico web site."," HCI shall not either directly or indirectly license or deliver content to or carry on or be engaged with any other Canadian portal web site, being a Web site which aggregates and markets a variety of content directed to multiple communities of interest and which offers products,
+
+Source: HEALTHCENT…",,,,,,,,,
+a1-047,cuad,cuad,Document Name,"Highlight the parts (if any) of this contract related to ""Document Name"" that should be reviewed by a lawyer. Details: The name of the contract",Exhibit 99.4 ,JOINT FILING AGREEMENT," In accordance with Rule 13d-1(k)(1) promulgated under the Securities Exchange Act of 1934, as amended, the undersigned hereby agree to the joint filing with each of the Reporting Persons (as such term is defined in the Schedule 13D referred to below) on behalf of each of them of a statement on Sche…",,,,,,,,,
+a1-241,legalbenchrag,legalbenchrag_contractnli,,"Consider WECC's Non-Disclosure Agreement; Does the document require the Receiving Party to notify the Disclosing Party if they are required by law, regulation, or judicial process to disclose any Confidential Information?","…on as identified in the WECC Information Sharing Policy to any person who is (1) a Market Function Employee as defined by the FERC Standards of Conduct, or (2) actively and personally engaged in day-to-day sales of electric power or other electric power marketing functions.
+4. Compelled Disclosures
+","a. Notwithstanding anything to the contrary herein, Data Recipient may disclose Non-Public Information to a governmental authority as required by law, provided that to the extent permitted by law:
+i. Data Recipient notifies WECC as soon as reasonably possible of the required disclosure;","
+ii. Data Recipient does not disclose the Non-Public Information until WECC has had a reasonable opportunity to respond to the required disclosure; and
+iii. Data Recipient cooperates with WECC as reasonably requested by WECC to protect WECC’s interests in the Non-Public Information.
+b. If Data Recip…",,,,,,,,,
+a1-229,legalbenchrag,legalbenchrag_contractnli,,Consider the Non-Disclosure Agreement between NREL and Another Company; Does the document allow the Receiving Party to share some Confidential Information with their employees?,"…proval of Disclosing Party. Notwithstanding the foregoing, Proprietary Information provided to Alliance hereunder is subject to inspection by DOE or its designee upon reasonable notice. Proprietary Information provided to DOE employees is protected against further disclosure under 18 U.S.C. § 1905.
+","c. Receiving Party will provide access to Proprietary Information and NREL Protected Information that is within the Scope and that is disclosed in compliance with Paragraph 2.a, above, only to Receiving Party's employees, agents, and independent contractors who are required to have access specifically related to the Purpose, and, with respect to Alliance, to DOE or its designee for auditing and inspection purposes only. ","Receiving Party will inform individuals having access to such information of the confidential nature of this information and the restrictions on its publication, disclosure, and use, and will require that such employees, agents, and independent contractors are bound by confidentiality obligations no…",,,,,,,,,
+a1-331,legalbenchrag,legalbenchrag_cuad,,"Consider the License and Development Agreement between Bioeq IP AG and Coherus BioSciences, Inc. for Ranibizumab Biosimilar; Does this contract include any revenue or profit-sharing arrangements?","… or any other Licensed Product in the Field in the Territory. Additionally, for the avoidance of doubt, (X) [***], (Y) in no event will the total milestone payments to be paid to Bioeq hereunder exceed EUR [***] (€ [***]) ([***]), and (Z) [***].
+
+7.3 Royalties on Gross Margins.
+
+7.3.1 Royalty Rate. ","In addition, Licensee shall pay to Bioeq the following royalties on Licensee's and its Affiliates' Gross Margins (calculated in accordance with Section 7.3.3) generated through the sale of Licensed Products in the Field in the Territory:
+
+(a) Prior to [***], Licensee shall pay to Bioeq royalties in the amount of [***] percent ([***]%) on Licensee's and its Affiliates' Gross Margins (calculated in accordance with Section 7.3.3) generated through the sale of Licensed Products in the Field in the Territory, payable on a Licensed Product-by-Licensed Product basis, and subject to Section 7.3.1(c) hereunder.
+
+(b) Starting [***], Licensee shall pay to Bioeq royalties in the amount of [***] percent ([***]%) on the Licensee's and its Affiliates' Gross Margins generated through the sale of Licensed Products in the Field in the Territory, payable on a Licensed Product‑by‑Licensed Product basis, and subject to Section 7.3.1(c) hereunder.","
+
+(c) To the extent that the Gross Margin achieved for a given Licensed Product in a given calendar quarter is a negative amount, Licensee shall owe no royalty to Bioeq on Net Sales of such Licensed Product in such calendar quarter, and Licensee shall instead be entitled to carry forward such negati…",,,,,,,,,
+a1-381,legalbenchrag,legalbenchrag_maud,,"Consider the Acquisition Agreement between Parent ""ANALOG DEVICES, INC."" and Target ""MAXIM INTEGRATED PRODUCTS, INC.""; Where is the Specific Performance clause","…Agreement. 
+
+
+7.11    Obligations of the Surviving Corporation. Following the Effective Time, Parent shall cause the Surviving Corporation to duly perform, satisfy and discharge on a timely basis each of the covenants, obligations and liabilities of the Surviving Corporation under this Agreement 
+
+
+","7.12    Specific Performance. Each of the parties hereto agrees that irreparable damage would occur in the event that any of the provisions of this Agreement were not performed in accordance with their specific terms or were otherwise breached, and that monetary damages, even if available, would not be an adequate remedy therefor. It is accordingly agreed that, in addition to any other remedy that a party hereto may have under law or in equity, in the event of any breach or threatened breach by Parent, Acquisition Sub or the Company of any covenant or obligation of such party contained in this Agreement, the other parties shall be entitled to obtain: (i) a decree or order of specific performance to enforce the observance and performance of such covenant; and (ii) an injunction restraining such breach or threatened breach. ","In the event that any action is brought in equity to enforce the provisions of this Agreement, no party hereto shall allege, and each party hereto hereby waives the defense or counterclaim, that there is an adequate remedy at law. Each party hereto further agrees that no other party hereto or any ot…",,,,,,,,,
+a1-057,cuad,cuad,Exclusivity,"Highlight the parts (if any) of this contract related to ""Exclusivity"" that should be reviewed by a lawyer. Details: Is there an exclusive dealing  commitment with the counterparty? This includes a commitment to procure all “requirements” from one party of certain technology, goods, or services or a prohibition on licensing or selling technology, goods or services to third parties, or a prohibition on  collaborating or working with other parties), whether during the contract or  after the contract ends (or both).","…cipate in any project similar to the Site on the Internet with respect to Deerskin Products or products substantially similar to Deerskin Products (including, without limitation, the products of Wilson's House of Leather, Excelled and companies similar to Wilson's House of Leather and Excelled) and ","HDI shall have the exclusive right to use of the ""Deerskin"" brand for a self-contained web site for the offering of Deerskin Products directly to the consumer on the Internet.","
+
+                  The Company hereby grants to HDI a non-exclusive, limited, non-transferable license to use the Company's ""Deerskin"" trademarks, service
+
+
+
+
+
+marks, and logos (collectively, ""Marks"") solely for the purpose of carrying out its obligations under this Agreement. Except as provided he…",,,,,,,,,
+a1-342,legalbenchrag,legalbenchrag_cuad,,Consider the Outsourcing Agreement for Miaoli Royal Resort Hotel Development between The HUANG JIA Country CLUB and Recreation Inc. and Chang Chen-Bin Architects Office; What is the governing law for this contract?,"… herein agree to resolve any dispute regarding interpretation of the Contract in the following methods: I. Should both Parties be unable to reach an agreement within one month through negotiation, they may apply for an arbitration in Miaoli County and the arbitration result shall be compulsory. II. ","Should either Party herein initiate a legal proceeding for revoking any arbitration result regarding the Contract, both Parties herein agree to take the Miaoli District Court of Taiwan as the competent court of first instance pursuant to the laws of the R.O.C..","   Article XII. The Contract shall be made in duplicate and Party A and Party B shall hold a copy respectively in witness thereof.   Covenanters Party A: The HUANG JIA Country CLUB and Recreation Inc. Address: Floor 4, No. 106, Zhouzi Street, Neihu District, Taipei City Tel: 02-26582502   Party B:Ch…",,,,,,,,,
+a1-292,legalbenchrag,legalbenchrag_cuad,,Consider the Distributor Agreement between VendingData Corporation and Technical Casino Supplies Ltd for Casino Products; What is the duration of any warranties provided in this contract?,"…ement.
+
+-8-
+
+
+
+
+
+10.3. Product Warranty. Vendor warrants to Distributor that the Products shall perform without manufacturing failure and are fit for purpose. Distributor, in cooperation with Vendor will remedy any defect in the Product in accordance with Section 8.
+
+10.4. Spare Products and Parts. ",Vendor will provide an initial supply of spare Products and parts as Distributor may reasonably required in accordance with Sections 8 and 10.3 to permit Distributor to offer a six-month warranty on the Products to customers and to enable Distributor to provide a warranty service to customers,". The initial spare Products and parts to be provided pursuant to this Section 10.4 shall be at no additional charge to the Distributor; provided, however, any additional Products and parts unrelated to this Section 10.4 shall be purchased by Distributor.
+
+10.5. Litigation. Other than as disclosed i…",,,,,,,,,
+a1-493,legalbenchrag,legalbenchrag_privacy_qa,,"Consider ""Viber Messenger""'s privacy policy; are my video calls recorded?","…, education history, interests, current city, and video viewing).
+We may receive certain information about you which is stored on social media sites if users of those sites give us access to their profiles and you are one of their friends or connections, depending upon your settings on those sites.
+","(c) Activity Information:While using the Viber Services, we will collect, and other users can see, your connection status, whether you have received and seen messages sent to you, if you are currently on another call, and information related to the calls and messages you have sent and received such as length of the call, who called who, who messaged who, and at what time; if you do not want people to know that youre online or that youve seen messages, you can change these options in your settings.
+","As for delivered status and call information (length of the call, missed calls etc), we believe they are important for other Viber users and therefore cannot be canceled.
+For Secret Chats, we will notify the other members of any screenshots youve been taking (so please respect the vibe and do not ta…",,,,,,,,,
+a1-383,legalbenchrag,legalbenchrag_maud,,"Consider the Merger Agreement between ""Amryt Pharma plc"" and ""Chiasma, Inc.""; What are the Ordinary course of business covenants","… the foregoing acknowledgment and agreement shall not limit, in any way, the representations or warranties made by Parent and Merger Sub in this Article V or the rights of the Company in the event of actual and intentional fraud. 
+
+
+ARTICLE VI. COVENANTS RELATING TO THE CONDUCT OF THE BUSINESSES 
+
+
+","Section 6.01          Conduct of the Company. 
+
+
+(a)          From the date of this Agreement until the earlier of the Effective Time and the termination of this Agreement, except (i) as prohibited or required by Applicable Law, (ii) as a result of COVID-19 Measures, (iii) as set forth in Section 6.01 of the Company Disclosure Schedule, or (iv) as otherwise required or expressly contemplated by this Agreement, unless Parent shall have given its prior written consent (which consent shall not be unreasonably withheld, conditioned or delayed), the Company shall, and shall cause each of its Subsidiaries to, use commercially reasonable efforts to conduct its business in all material respects in the ordinary course of business consistent with past practice and to preserve intact its business organization, keep available the services of its employees who are integral to the operation of the business as presently conducted and maintain its existing relations and goodwill with material customers, members, suppliers, licensors, licensees and other Third Parties with whom it has material business relations; provided, that no action by the Company or any of its Subsidiaries to the extent expressly permitted by an exception to any of Section 6.01(b)(i) through Section 6.01(b)(xxii) shall be a breach of this sentence. ","69
+
+
+
+
+
+
+
+
+________________
+
+
+(b)          From the date of this Agreement until the earlier of the Effective Time and the termination of this Agreement, except (x) as prohibited or required by Applicable Law, (y) as set forth in Section 6.01 of the Company Disclosure Schedule, or (z) as otherwise r…",,,,,,,,,
+a1-498,legalbenchrag,legalbenchrag_privacy_qa,,"Consider ""Fiverr""'s privacy policy; who can see my information?","…lect automatically or obtain from other companies and use it to improve and personalize our services, content and advertising.
+If you do not wish to receive marketing communications from us, you can opt-out through the link attached to each communication or by sending an email to optout@fiverr.com.
+","  We may provide your personal details to third parties, only in order to operate the Site, provide our services to you, fulfil obligations imposed on us by applicable laws and regulations, and prevent fraud and illegal activities, as detailed below:
+","   to service providers for the purpose of opening and operating your account as well as providing ancillary services (example - payment vendors, CRM systems, forum hosting, community management services, mailing systems or technical consultants).
+Our contracts with these service providers do not pe…",,,,,,,,,
+a1-117,cuad,cuad,No-Solicit Of Employees,"Highlight the parts (if any) of this contract related to ""No-Solicit Of Employees"" that should be reviewed by a lawyer. Details: Is there a restriction on a party’s soliciting or hiring employees and/or contractors from the  counterparty, whether during the contract or after the contract ends (or both)?","… Confidential Information which have been disclosed by Vendor to Distributor, and all copies thereof which are in the possession of Distributor, shall be and remain the property of Vendor and shall be promptly returned to Vendor upon Vendor's written request.
+
+14.5. Non-Solicitation by Distributor. ","Distributor agrees that, without the prior written consent of the Vendor, for a period beginning from the date of this Agreement and ending three (3) years after the termination of this Agreement, neither Distributor nor any of its affiliates or representatives will: (1) employ or solicit to employ any of the employees of Vendor; or (2) encourage of the employees of the Vendor or its subsidiaries to leave the employment of Vendor; provided, however, this Section shall not apply to any such employee who has been terminated by or left the employment of Vendor prior to the Effective Date or, if employed by Vendor as of the Effective Date, any employee who has not been employed by Vendor for at least one (1) year after the end of such employment.","
+
+14.6. Non-Solicitation by Vendor. Vendor agrees that, without the prior written consent of the Distributor, for a period beginning from the date of this Agreement and ending three (3) years after the termination of this Agreement, neither Vendor nor any of its affiliates or representatives will: (…",,,,,,,,,
+a1-329,legalbenchrag,legalbenchrag_cuad,,"Consider the Distributor Agreement between Johnson Matthey Catalog Company, Inc. (Alfa Aesar) and Nanophase Technologies Corporation; What are the audit rights under this contract?","…NFIDENTIAL TREATMENT REQUESTED—This confidential portion has been omitted from this document and filed separately with the Commission.   4
+
+
+
+
+
+6.3 NTC shall maintain adequate records of its invoices and accounting records reflecting all such sales in accordance with standard accounting principles. ","Within twelve (12) months after the date this Agreement has been terminated by the parties, ALFA AESAR may engage an independent certified public accounting firm reasonably acceptable to NTC to audit the NTC invoices and accounting records pertaining to those customers identified as referrals under Section 6.1 at NTC's offices during normal business hours by providing thirty (30) days advance notice of such audit for the purpose of determining the accuracy of the commissions paid or payable to ALFA AESAR hereunder."," NTC shall promptly pay ALFA AESAR for any deficiencies between the commission earned and the commission paid to ALFA AESAR.   7. Trademarks.    7.1 Each party hereby covenants and agrees that the Trademarks, copyrights and other proprietary rights of the other party are and shall remain the sole an…",,,,,,,,,
+a1-350,legalbenchrag,legalbenchrag_cuad,,Consider the Services Agreement between Federated Investment Management Company and Federated Advisory Services Company; Is there an anti-assignment clause in this contract?,"…to the remaining provisions of this Section, the term of this Agreement shall begin on the effective date first above written and shall continue until terminated by mutual agreement of the parties hereto or by either party on not less than 60 days' written notice to the other party hereto.
+
+
+
+
+
+(b) ","Notwithstanding the foregoing, to the extent that the Services to be provided with respect to any Account which is registered as an investment company under the 1940 Act (herein referred to as a ""registered investment company"") are services referred to in the definition of ""investment advisor"" under Section 202(a)(11) of the Investment Company Act of 1940 (herein referred to as ""investment advisory services""), then with respect to such Account, this Agreement:
+
+(i) shall not commence until the effective date of its approval by the board of directors or trustees (""Board"") of such Account;
+
+(ii) shall continue from year to year thereafter, subject to the provisions for termination and all other terms and conditions hereof, only if such continuation shall be specifically approved at least annually by a majority of the Board, including a majority of the members of the Board who are not parties to this Agreement or interested persons of any such party (other than as members of the Board) cast in person at a meeting called for that purpose;
+
+(iii) may be terminated at any time without the payment of any penalty by the Board or by a vote of a majority of the outstanding voting securities (as defined in Section 2(a)(42) of the 1940 Act) of the Account on 60 days' written notice to the Adviser;
+
+(iv) shall automatically terminate in the event of (A) its assignment (as defined in the 1940 Act) or (B) termination of the Advisory Agreement for any reason whatsoever.","
+
+6. Amendment. This Agreement may be amended at any time by mutual written agreement of the parties hereto; provided, however, that no Amendment to this Agreement shall be effective with respect to any investment advisory services to be provided to any Account which is registered investment company…",,,,,,,,,
+a1-003,cuad,cuad,Affiliate License-Licensee,"Highlight the parts (if any) of this contract related to ""Affiliate License-Licensee"" that should be reviewed by a lawyer. Details: Does the contract contain a license grant to a licensee (incl. sublicensor) and the affiliates of such licensee/sublicensor?","… PcoMed's sole and exclusive remedy for Integra's failure to satisfy the Minimum Payment for any Minimum Payment Period. Integra shall have no liability at any time to PcoMed for Integra's failure to pay the Minimum Payment. 3. GRANT OF EXCLUSIVITY COMMERCIALIZATION
+
+3.1. Grant of Exclusive Rights. ","Subject to the terms and conditions of this Agreement, PcoMed hereby grants to Integra and its Affiliates a sole and exclusive worldwide right to sell and commercialize Integra Products treated by PcoMed, with the PcoMed Surface Modification Technology (the ""Right"") for use in the Field in the Territory, including the right to conduct research and development in support of any of the foregoing.", Nothing herein grants any rights to Integra (i) to manufacture any products using the PcoMed Surface Modification Technology or (ii) to sell or commercialize any products utilizing the PcoMed Surface Modification Technology other than the Integra Products for use in the Field in the Territory. Neit…,,,,,,,,,
+a1-044,cuad,cuad,Covenant Not To Sue,"Highlight the parts (if any) of this contract related to ""Covenant Not To Sue"" that should be reviewed by a lawyer. Details: Is a party restricted from contesting the validity of the counterparty’s ownership of intellectual property or otherwise bringing a claim against the counterparty for matters unrelated to the contract?","…lation; (iv) About will take commercially reasonable       precautions to insure that the About Network and the About Network are and       will continue to be free of any software disabling devices , including,       but not limited to, time bombs, viruses or devices of a similar nature;       and ","(v) About shall not (a) hold itself out as having any proprietary       rights with respect to the ebix Marks or (b) make any claim to ownership       rights in the ebix Marks or challenge the ebix Marks or the registration       thereof, or (c) attempt to register or cause to be registered the ebix       Marks or create or use or attempt to register or cause to be registered       any marks or trade names that are confusingly similar to the ebix Marks,       or (d) use the ebix Marks hereunder without ebix's approval of such use.","
+
+11.   INDEMNIFICATION
+
+11.1  eBix will defend, indemnify and hold About, its officers, directors,       agents, employees and consultants (collectively the ""About Indemnified       Parties"") harmless from and against any third party claims against About       for all liabilities, claims, actions, …",,,,,,,,,
+a1-460,legalbenchrag,legalbenchrag_privacy_qa,,"Consider ""Groupon""'s privacy policy; what kind of permissions do i have to grant it?","… the social networking website or application.
+You also have the option to link social networks, such as Facebook, to your Groupon account.
+Once you register with Groupon and connect with the social network, you will be able to automatically post recent Groupon activity back to your social network.
+","By proceeding through any of the above steps, you grant Groupon permission to access all of the elements of your social network profile information that you have made available to be shared and to use it in accordance with the social networks terms of use and this Privacy Statement.
+","This Privacy Statement only addresses the use and disclosure of information by Groupon through your interaction with the Site.
+Other websites that may be accessible through links from the Site andOther Programsmay have their own privacy statements and personal information collection, use, and disclo…",,,,,,,,,
+a1-417,legalbenchrag,legalbenchrag_maud,,"Consider the Merger Agreement between ""Merck Sharp & Dohme Corp."" and ""Acceleron Pharma Inc.""; What is the Type of Consideration","… Merger to become effective as soon as practicable following the consummation of the Offer, without a vote of the holders of the Shares in accordance with Section 251(h) of the DGCL.  
+
+
+
+
+
+
+
+
+________________
+
+
+ARTICLE III EFFECT OF THE MERGER ON THE CAPITAL STOCK OF THE CONSTITUENT CORPORATIONS   ","Section 3.1.          Conversion of Securities. At the Effective Time, by virtue of the Merger and without any further action on the part of Parent, Purchaser, the Company or the holders of any of the following securities, the following will occur:   (a)            each Share issued and outstanding immediately prior to the Effective Time (other than any Shares described in Section 3.1(b) and any Dissenting Shares) will be converted into the right to receive an amount in cash equal to the Offer Price, without interest (the “Merger Consideration”). As of the Effective Time, all such Shares shall no longer be outstanding and shall automatically be cancelled and shall cease to exist, and each holder of thereof shall cease to have any rights with respect thereto, except the right to receive the Merger Consideration payable with respect to such Shares in accordance with Section 3.4;   ","(b)            each Share held in the treasury of the Company or owned by the Company or any direct or indirect wholly owned Subsidiary of the Company and each Share owned by Parent, Purchaser or any direct or indirect wholly owned Subsidiary of Parent or Purchaser immediately prior to the Effective…",,,,,,,,,
+a1-144,cuad,cuad,Parties,"Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract","…""AGREEMENT"") entered into as of the 19 day of March, 2004 (the ""EFFECTIVE DATE"") provides the terms and conditions under which MediaNet Group Technologies, Inc., a Nevada corporation having an address at 5100 W. Copans Road Suite 710 Margate, FL 33063 USA (""MEDIANET GROUP TECHNOLOGIES""), authorizes ","International Direct Response, Inc.",", a Pennsylvania Corporation, having an address at 1125 Lancaster Avenue, Berwyn, PA 19312(""RESELLER"") to be its true and lawful representative and agent for the purpose of reselling licenses of the MediaNet Group Technologies Portals (""PORTALS"") and other MediaNet Group Technologies products and se…",,,,,,,,,
+a1-206,legalbenchrag,legalbenchrag_contractnli,,Consider New York City Bar Association's Non-Disclosure Agreement; Does the document mention that some obligations of the Agreement may survive the termination of the Agreement?,"…l to the extent required to defend or maintain any litigation relating to this Agreement or the Evaluation Material, or to comply with its established document retention policies and (ii) such copies of the Evaluation Material to the extent required to comply with requirements of Applicable Law.]18 ",All such Evaluation Material retained in accordance with the foregoing proviso shall continue to be subject to Section 2 [for so long as any Evaluation Material is so retained].,"19
+6. Communications Regarding the Transaction. Buyer agrees that all communications by it or any of its Representatives with the other Party concerning the Transaction and its due diligence investigation (including requests for additional Evaluation Material, meetings with management and site visit…",,,,,,,,,
+a1-015,cuad,cuad,Agreement Date,"Highlight the parts (if any) of this contract related to ""Agreement Date"" that should be reviewed by a lawyer. Details: The date of the contract","REDACTED COPY
+
+CONFIDENTIAL TREATMENT REQUESTED
+
+CONFIDENTIAL PORTIONS OF THIS
+
+DOCUMENT HAVE BEEN REDACTED
+
+AND HAVE BEEN SEPARATELY
+
+FILED WITH THE COMMISSION
+
+  1
+
+
+
+
+
+ENDORSEMENT AGREEMENT
+
+This Agreement is entered into on ","January 13, 2005"," between professional golfer, TOM WATSON, (hereinafter referred to as ""CONSULTANT"") and ADAMS GOLF, LTD. (hereinafter referred to as ""ADAMS GOLF"").
+
+WITNESSETH
+
+WHEREAS, ADAMS GOLF desires to obtain the right to use the name, likeness and ENDORSEMENT of CONSULTANT in connection with the advertisemen…",,,,,,,,,
+a1-021,cuad,cuad,Audit Rights,"Highlight the parts (if any) of this contract related to ""Audit Rights"" that should be reviewed by a lawyer. Details: Does a party have the right to  audit the books, records, or physical locations of the counterparty to ensure compliance with the contract?","…p, agency or joint venture.
+
+  e) Audit Rights. A party obligated to make payments and/or provide User         Data hereunder shall keep for 3 years proper records and books of         account relating to the computation of such payments and/or the         compilation and content of such User Data. ","Once every 12 months, the         party receiving payment and/or User Data records or its designee may         inspect such records to verify for accuracy."," Any such inspection will be         conducted in a
+
+                                    24
+
+25 *****Confidential Treatment has been requested for portions of this agreement. The copy file herewith omits information subject to the confidentiality request. Omissions are designated as [*****]. A compl…",,,,,,,,,
+a1-132,cuad,cuad,Non-Transferable License,"Highlight the parts (if any) of this contract related to ""Non-Transferable License"" that should be reviewed by a lawyer. Details: Does the contract limit the ability of a party to transfer the license being granted to a third party?",… modifications. Licensor is not liable for delays or failures of delivery beyond its reasonable control. Licensor's sole responsibility for any such delay or failure is to deliver or re-deliver the relevant Licensed Content as soon as reasonably possible.   3. License Grants.   3.1 Content License. ,"Subject to Licensee's on­going compliance with Section 3.2 and all other terms and conditions of this Agreement, Licensor grants to Licensee an exclusive (save for rights reserved to Licensor hereunder), non-transferable (except as provided in Section 11.7) and non- sublicensable license, during the License Term, to reproduce, perform, display, transmit and distribute the Licensed Content on the Licensee Siteand Related Media intended solely for use by End Usersin the Territory within the scope set forth in Schedule 1 (License Scope), which is attached hereto and incorporated herein by this reference."," The foregoing includes the right to permit End Users to access the Licensed Content solely for their own end use and not for redistribution and otherwise subject to Terms of Use that comply with Section 4.3. Licensee is not granted any right to, and shall not, permit any other use of the Licensed C…",,,,,,,,,

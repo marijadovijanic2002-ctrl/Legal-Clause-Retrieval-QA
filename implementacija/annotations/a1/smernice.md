@@ -1,0 +1,157 @@
+# A1: Smernice za označavanje tipova ciljnih spanova
+
+Verzija 0.1 (18. 12. 2026), nacrt pre pilota. Posle pilota se dopunjava; izmene se upisuju u odeljak „Izmene“ na kraju.
+
+## Šta se označava
+
+Span je deo teksta ugovora ili politike privatnosti koji je u skupu podataka (CUAD ili LegalBench-RAG) označen kao odgovor na pitanje. Za svaki span treba odrediti kakvu pravnu sadržinu ima: da li nameće obavezu, zabranjuje nešto, uvodi izuzetak, uslov, definiciju, rok ili upućuje na drugi deo dokumenta.
+
+Ove oznake služe da se izmeri da li pretraga češće gubi kvalifikacije (izuzetke i uslove) nego opšta pravila. Zato je važno označiti svaki izuzetak i uslov koji se nalazi u spanu, i kada nije glavna stvar u njemu.
+
+## Fajlovi i postupak
+
+Fajlovi su u `annotations/a1/` (CSV, UTF-8; otvaraju se u Excelu, LibreOffice-u ili Google Sheets-u):
+
+| Fajl | Ko | Spanova |
+| --- | --- | ---: |
+| `pilot_anotator_1.csv`, `pilot_anotator_2.csv` | dva anotatora iz tima, nezavisno | 50 |
+| `glavna_anotacija.csv` | tim, posle dorade smernica | 450 |
+| `pravnik.csv` | pravnik iz A4, nezavisno od tima | 100 (podskup glavnih) |
+
+Kolone:
+
+- `span_id`: oznaka spana. Ne menjati.
+- `dataset`, `source`, `category`: skup, pod-skup i CUAD kategorija (samo za samostalni CUAD).
+- `question`: pitanje na koje span odgovara. Služi samo za razumevanje; ne određuje tip.
+- `context_before`, `span_text`, `context_after`: do 300 znakova pre spana, sam span i do 300 znakova posle. „…“ znači da je kontekst skraćen.
+- `obaveza`, `zabrana_pravilo`, `izuzetak`, `uslov`, `definicija`, `rok_trajanje`, `upucivanje`, `ostalo`: upisati `1` za svaki tip koji span ima; ostala polja ostaviti prazna (ili `0`).
+- `komentar`: nesigurnost, problem sa spanom, predlog za smernice.
+
+Pravila postupka:
+
+1. Označava se tekst u koloni `span_text`. Kontekst služi samo da se span razume; tip koji postoji samo u kontekstu se ne označava.
+2. Svaki red mora imati bar jedan tip. Red bez ijednog tipa smatra se neoznačenim.
+3. Kolone sa tekstom se mogu menjati (npr. širina, prelom), ali se pri čuvanju čita samo `span_id`, kolone tipova i `komentar`.
+4. Fajl se čuva kao CSV (zarez ili tačka-zarez, UTF-8). Ne prebacivati redove između fajlova.
+5. Pilot: anotatori rade nezavisno i ne razgovaraju o spanovima dok oba ne završe. Zatim se računa slaganje, razgovara o svakom neslaganju i dopunjuju smernice.
+6. Ako se za predanotaciju koristi model, sme da bude samo lokalni model. Svaku oznaku proverava čovek, a u `komentar` se upisuje da je oznaka predložena modelom. Pilot i fajl za pravnika se rade bez predanotacije.
+
+## Tipovi
+
+Span može imati više tipova; označiti sve koji važe. Izuzetak je `ostalo`, koje ide samo kada nijedan drugi tip ne važi.
+
+### 1. Obaveza (`obaveza`)
+
+**Definicija:** span nalaže nekoj strani da nešto uradi ili obezbedi: da plati, isporuči, održava, obavesti, preduzme napore. Tipični izrazi: *shall*, *must*, *agrees to*, *will* (kada nalaže radnju), *is responsible for*, *undertakes to*. Garancije (*warrants that*, *represents and warrants*) se označavaju kao obaveza, jer strana za njih odgovara.
+
+**Primer** (CUAD, Insurance, `SPIENERGYCO,LTD_03_09_2011-EX-99.5-OPERATIONS AND MAINTENANCE AGREEMENT`):
+
+> Service Provider shall provide and maintain excess liability insurance covering employer's liability, commercial general liability, and business automobile liability, in the amount of Five Million Dollars ($5,000,000) combined single limit policy limit per occurrence and in the aggregate for bodily injury and property damage.
+
+Oznake: `obaveza`.
+
+### 2. Zabrana ili pravilo (`zabrana_pravilo`)
+
+**Definicija:** (a) zabrana: span nekome zabranjuje radnju ili ograničava odgovornost ili pravo (*shall not*, *may not*, *in no event*, *no party shall*, *liability shall not exceed*); (b) pravilo: normativna odredba koja ne nalaže radnju određenoj strani, već uređuje odnos: merodavno pravo, ovlašćenje ili pravo (*may*, *is entitled to*, *hereby grants … a license*), posledica (*any assignment … shall be void*, *this Agreement shall terminate*), pravilo o tumačenju. U politikama privatnosti ovde idu izjave o tome šta kompanija radi ili sme da radi sa podacima (*we may share*, *we collect*, *you can opt out*).
+
+**Primer, zabrana** (CUAD, Anti-Assignment, `MARTINMIDSTREAMPARTNERSLP_01_23_2004-EX-10.3-TRANSPORTATION SERVICES AGREEMENT`):
+
+> Charterer shall not be permitted to sublet the use of any vessels to any third party.
+
+Oznake: `zabrana_pravilo`.
+
+**Primer, pravilo** (CUAD, Governing Law, `OFGBANCORP_03_28_2007-EX-10.23-OUTSOURCING AGREEMENT`):
+
+> The validity, construction and interpretation of this Agreement and the rights and duties of the parties hereto shall be governed by the internal laws of the State of New York, excluding its principles of conflict of laws.
+
+Oznake: `zabrana_pravilo` i `izuzetak` (*excluding its principles of conflict of laws* isključuje deo prava iz opšteg pravila).
+
+### 3. Izuzetak (`izuzetak`)
+
+**Definicija:** span isključuje slučajeve iz nekog pravila ili ograničava njegov domašaj. Tipični izrazi: *except*, *unless*, *other than*, *excluding*, *notwithstanding*, *shall not apply to*, *provided, however, that* (kada sužava pravilo), *save as*. Označava se i kada je pravilo na koje se izuzetak odnosi van spana.
+
+**Primer** (CUAD, Competitive Restriction Exception, `DovaPharmaceuticalsInc_20181108_10-Q_EX-10.2_11414857_EX-10.2_Promotion Agreement`):
+
+> Notwithstanding the foregoing, this Section 2.3.1(a) shall not apply to any products marketed, promoted, detailed, offered for sale, or sold by any business (or any portion thereof), other Person, or group of Persons, [***].
+
+Oznake: `izuzetak` i `upucivanje` (Section 2.3.1(a), *the foregoing*).
+
+### 4. Uslov (`uslov`)
+
+**Definicija:** span čini da pravna posledica nastupa samo ako se nešto dogodi ili je ispunjeno. Tipični izrazi: *if*, *in the event that*, *upon* (događaj), *provided that* (kada je preduslov), *subject to* (kada je preduslov), *to the extent that*, *only if*, *conditioned upon*.
+
+**Primer** (LegalBench-RAG, CUAD deo, `cuad/MusclepharmCorp_20170208_10-KA_EX-10.38_9893581_EX-10.38_Co-Branding Agreement.txt`):
+
+> In the event a shortfall in the amount of five percent (5%) or more is discovered, MusclePharm shall reimburse the AS Parties for the cost of the audit including any reasonable attorney's fees incurred in connection therewith.
+
+Oznake: `uslov` i `obaveza`.
+
+### 5. Definicija (`definicija`)
+
+**Definicija:** span određuje značenje pojma: *"X" means …*, *"X" shall mean …*, *"X" includes …* kada definiše pojam, ili uvodi definisani pojam u zagradi (*… (the "Effective Date")*), ili kaže šta se smatra nečim (*… is "Confidential Information"*).
+
+**Primer** (LegalBench-RAG, CUAD deo, `cuad/UpjohnInc_20200121_10-12G_EX-2.6_11948692_EX-2.6_Manufacturing Agreement_ Supply Agreement.txt`):
+
+> "Customer Property" means all Intellectual Property, together with all materials, data, writings and other property in any form whatsoever, which is (a) owned or controlled by Customer or its Affiliates as of and following the Effective Date and (b) provided to Manufacturer by or on behalf of Customer or its Personnel under this Agreement.
+
+Oznake: `definicija`.
+
+### 6. Rok ili trajanje (`rok_trajanje`)
+
+**Definicija:** span određuje vreme: rok za radnju (*within thirty (30) days*), trajanje ugovora ili prava (*for a period of five years*), otkazni rok, period obnove, vreme do kog nešto važi (*survive for two years*), datum od kog ili do kog ugovor važi (datum stupanja na snagu, datum isteka). Datum potpisivanja ugovora sam po sebi nije rok (vidi `ostalo`).
+
+**Primer** (CUAD, Expiration Date, `IdeanomicsInc_20151124_8-K_EX-10.2_9354744_EX-10.2_Content License Agreement`):
+
+> The Term of this Agreement (the "Term") shall commence on the Effective Date listed above and continue for twenty (20) years, unless sooner terminated as provided in Section 7(b).
+
+Oznake: `rok_trajanje`, `definicija` (*the "Term"*), `izuzetak` (*unless sooner terminated*) i `upucivanje` (Section 7(b)).
+
+### 7. Upućivanje (`upucivanje`)
+
+**Definicija:** span upućuje na tekst van sebe čiji je sadržaj potreban da bi se span razumeo: član, odeljak, prilog ili raspored istog dokumenta (*Section 4.2*, *Article III*, *Exhibit A*, *Schedule 1*, *Company Disclosure Letter*), drugi dokument (*the Primary Agreement*, *Western Union's privacy policy*), ili određeni deo teksta opisno (*the foregoing*, *as described below*, *set forth above*). Ne označava se za opšte izraze *this Agreement*, *herein*, *hereunder*, ni kada span upućuje na odeljak u kome se sam nalazi, a ceo taj sadržaj je u spanu.
+
+**Primer** (LegalBench-RAG, MAUD, `maud/MSG Networks Inc._Madison Square Garden Entertainment Corp..txt`):
+
+> "Knowledge" means (a) with respect to Parent, the actual knowledge, assuming due inquiry, of any of the Persons set forth in Section 9.4 of the Parent Disclosure Schedule and (b) with respect to the Company, the actual knowledge, assuming due inquiry, of any of the Persons set forth in Section 9.4 of the Company Disclosure Schedule.
+
+Oznake: `definicija` i `upucivanje`.
+
+### 8. Ostalo (`ostalo`)
+
+**Definicija:** span nema nijedan od gornjih tipova: naziv ugovora, imena strana, datum potpisivanja, naslov, adresa, uvodne napomene (*WHEREAS …*) bez normativne sadržine, opis činjenica. `ostalo` se ne kombinuje sa drugim tipovima.
+
+**Primer** (CUAD, Parties, `HUBEIMINKANGPHARMACEUTICALLTD_09_19_2006-EX-10.1-OUTSOURCING AGREEMENT`):
+
+> Dolphin Industries Limited
+
+Oznake: `ostalo`.
+
+## Pravila odlučivanja
+
+1. **Više tipova.** Označiti svaki tip koji se javlja bilo gde u spanu. Span od tri rečenice sa obavezom, rokom i izuzetkom dobija sva tri.
+2. **Obaveza ili zabrana.** Odlučuje šta se nalaže: radnja (`obaveza`) ili uzdržavanje (`zabrana_pravilo`). *Shall not fail to* je obaveza. *Shall use commercially reasonable efforts* je obaveza.
+3. **Ograničenje odgovornosti** (*liability shall not exceed*, *in no event shall … be liable*) je `zabrana_pravilo`. Ako sadrži *except for*, dodaje se `izuzetak`.
+4. **Izuzetak ili uslov.** Izuzetak isključuje slučajeve iz pravila („važi, osim kada…“); uslov određuje kada pravilo uopšte važi („važi samo ako…“). *Unless* je izuzetak. *Provided that* je izuzetak kada sužava pravilo, a uslov kada postavlja preduslov; ako je oboje, označiti oba.
+5. **Subject to.** *Subject to Section X* se označava kao `upucivanje` i `izuzetak` (druga odredba ima prednost i sužava pravilo). *Subject to the payment of fees* (preduslov) je `uslov`.
+6. **Upon / following.** *Upon termination* i slično, kada vezuju posledicu za događaj, su `uslov`. Ako je navedeno i vreme (*within 30 days after termination*), dodaje se `rok_trajanje`.
+7. **Opšte fraze.** *Unless sooner terminated as provided herein* se označava kao `izuzetak`; `upucivanje` samo ako je naveden određen odeljak.
+8. **Datumi.** Datum potpisivanja (CUAD kategorija Agreement Date) je `ostalo`. Datum stupanja na snagu i datum isteka su `rok_trajanje`.
+9. **Licenca i prava.** Dodeljivanje licence ili prava (*hereby grants*, *shall have the right to*) je `zabrana_pravilo` (pravilo). Ograničenje licence (*non-transferable*, *non-sublicensable*) je takođe `zabrana_pravilo`.
+10. **Odredba prekinuta usred rečenice.** Ako span počinje ili se završava usred rečenice, označava se samo ono što je u njemu. U `komentar` upisati „prekinut span“.
+11. **Zatamnjen tekst** (`[***]`) se tumači po strukturi rečenice.
+12. **Politike privatnosti.** Izjave o prikupljanju, korišćenju i deljenju podataka su `zabrana_pravilo` (*we will not share* je zabrana, *we may share* i *we collect* su pravilo). Obećanje da će kompanija nešto uraditi (*we will notify you*) je `obaveza`.
+13. **Nesigurnost.** Upisati najbolju procenu i u `komentar` napisati „nesigurno:“ i razlog. Ne ostavljati red prazan.
+
+## Ocena slaganja
+
+Posle pilota (iz foldera `implementacija/`):
+
+```bash
+python -m src.annotation.span_types kappa annotations/a1/pilot_anotator_1.csv annotations/a1/pilot_anotator_2.csv --out annotations/a1/kappa_pilot.csv
+```
+
+Komanda ispisuje Cohenovu kappu po tipu, udeo spanova sa istim skupom tipova i spisak spanova oko kojih se anotatori ne slažu; log ide u `runs/a1-kappa.log`. Za slaganje pravnika i tima ista komanda se pokreće nad `pravnik.csv` i konačnim oznakama tima.
+
+## Izmene
+
+- 0.1 (18. 12. 2026): nacrt pre pilota.
