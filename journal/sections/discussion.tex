@@ -1,0 +1,25 @@
+% Section 8: Discussion (plan: ~3 pages; A6, A7). Structured skeleton; only
+% results reported in this article may be used (A6).
+
+\section{Discussion: Legal Consequences and a Guide for Practice}\label{sec:discussion}
+
+\subsection{What a missed span means legally}\label{sec:disc-legal}
+
+\todo{A7: Table of 5--8 typical misses (span type, short example with its position in the contract, configuration that misses it, legal consequence of the miss, e.g.\ an exception for affiliates in an anti-assignment clause, a condition precedent, a carve-out from a liability cap, a definition that narrows a term, a cross-referenced notice period), confirmed by the legal expert (A4).}
+
+\todo{Link to Section~\ref{sec:res-types}: whether qualifications are lost more often than general rules, and for which configurations; whether expert ratings (Section~\ref{sec:expert}) follow $\Runique$.}
+
+\subsection{When the reranker helps, and why the question matters}\label{sec:disc-rerank}
+
+\todo{Discuss: the reranking effect depends on the first stage and on the collection (O3, O7, O10); its losses on CUAD come largely from the fixed question template (Section~\ref{sec:res-template}); a small sample reversed the CUAD conclusion (Section~\ref{sec:res-overall}); what the legal reranker changes. Implication: test a reranker against its own first stage on the full collection and with the questions users actually ask.}
+
+\subsection{Structure, budget and context}\label{sec:disc-structure}
+
+\todo{Discuss: clause passages at an equal budget versus provisions and parent--child passages; why expansion with generic definitions spends the budget (Section~\ref{sec:res-types}); what a better expansion would need (term-specific definitions, stop-list, budget share).}
+
+\subsection{A guide for practice}\label{sec:disc-guide}
+
+\todo{A6, only from results in this article:
+Table: passage budget ($B \in \{500, 2500, 5000\}$) $\times$ document type (NDA, commercial contract, merger agreement, privacy policy) $\rightarrow$ recommended splitter, first stage and reranker, with $\Runique$ and interval.
+Rules for when not to add a reranker (O3, O10, Section~\ref{sec:res-template}).
+Order of evaluation for a new deployment: sentence encoder, fusion at the same depth, reranker, structure-aware chunking, definitions.}

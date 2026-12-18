@@ -1,0 +1,120 @@
+% Sections 4 and 5: Methods (plan: ~4 pages; O7, O8, O9, O10, A3) and
+% Evaluation protocol (plan: ~2 pages; O1, O2, O3, O4, O6).
+% Both sections are in this file so that main.tex keeps the section order of
+% the plan; the labels sec:methods and sec:protocol are unchanged.
+% Rules: no result typed by hand; design constants (k, budgets, depths, number
+% of permutations, hyperparameters) are written directly, everything measured
+% goes through \res{key} (sections/KEYS_NEEDED.md).
+
+\section{Methods}\label{sec:methods}
+
+Every configuration in this article is a pipeline of three steps: a splitter cuts each document into passages, a first-stage retriever ranks the passages for a query, and an optional reranker reorders the top of that ranking. All passages keep the identifier of their document and their character offsets, so that every retrieved passage can be compared with the gold spans character by character. All models are open models that run locally on a single GPU; no document or query is sent to an external service.
+
+\subsection{Splitters}\label{sec:splitters}
+
+\paragraph{Baselines.} Fixed windows contain up to 500 characters and start every 450 characters, so adjacent windows overlap by 50 characters. The recursive character text splitter (RCTS) uses the same maximum length and target overlap and splits at paragraph breaks, then line breaks, then spaces and finally single characters, so its passages vary in length and overlap. Both are the splitters of \citet{icist1}; neither knows where a clause begins or ends.
+
+\paragraph{Structure parser.} The structure-aware splitters of \citet{icist2} rest on a rule-based parser of contracts and privacy policies that returns a tree of units with character offsets. In contracts it recognises articles, exhibits and schedules, capitalised headings, numbered sections (\emph{Section 5.2}, \emph{5.2}, \emph{1.1)}), lettered and roman enumerations (\emph{(a)}, \emph{(iv)}), recitals and quoted definitions. A unit starts at a block that follows a blank line and begins with a marker. Documents without any blank line, such as the ContractNLI agreements, which store one paragraph per line, start a block at every line. In contracts whose line breaks were lost in extraction, a numbered marker after the end of a sentence also starts a unit, and parenthesised numbers are accepted as enumerations only up to 20, because larger ones, as in ``(30) days'', are remnants of line breaks. Page numbers, running headers and continuations across page breaks are not boundaries. In privacy policies the parser marks headings (short lines in capitals or title case without a final period), paragraphs and bullets. In the terms of the parser, a \emph{provision} is a numbered section, such as Section 4.1, with its enumerations and definitions, and a \emph{clause} is one unit of the tree.
+
+\paragraph{Variant A: clauses.} Each clause becomes one passage of at most 500 characters, the length of the baselines. A longer clause is split at paragraphs, then sentences, then semicolons and colons, then spaces; a passage shorter than 100 characters is joined to a neighbour in the same section. Variant A has no overlap.
+
+\paragraph{Variant B: provisions.} Each provision becomes one passage at its natural length, with its enumerations and definitions. B passages are longer than 500 characters on average, so B is compared with the other splitters only at equal character budgets (Section~\ref{sec:measures}).
+
+\paragraph{Variant C: parent--child.} The index and the reranker work on the clauses of A, and every retrieved clause returns the B provision that overlaps it most. Provisions are ordered by their first retrieved clause, a provision is returned once, and the list is cut to the character budget from the start of each provision, as specified before the experiments. C has no index of its own; its rankings are derived from those of A. As a secondary analysis we keep, from the same logs, a window of the provision centred on the retrieved clause instead of its start.
+
+\paragraph{Boundary check.} \todo{O8.3: the parser's boundaries were checked by hand on 20 documents per source of LegalBench-RAG (all 7 PrivacyQA policies), \res{o83-n-docs} documents in all; describe who checked, the instructions and the definition of a correct boundary; precision \res{o83-precision-all} and recall \res{o83-recall-all} of boundaries overall and per source in Appendix~\ref{app:boundaries}.} The rules of the parser were refined while inspecting documents of the evaluation collections, for example the one-paragraph-per-line layout of ContractNLI (Section~\ref{sec:limitations}).
+
+\subsection{First-stage retrievers}\label{sec:retrievers}
+
+\paragraph{Retrievers of the conference studies.} BM25 \todo{cite BM25 (Robertson and Zaragoza) once verified and added to refs.bib} ranks passages by lowercased alphanumeric tokens with the parameters of the \texttt{rank\_bm25} implementation; our implementation computes the same scores from inverted lists and was checked to return identical top-100 lists and scores. Two dense retrievers rank by cosine similarity: \texttt{all-mpnet-base-v2}, a sentence encoder trained for similarity \citep{sbert} (MPNet), and mean-pooled \texttt{legal-bert-base-uncased} \citep{legalbert} (LEGAL-BERT), a legal language model never trained for similarity. Two hybrids fuse BM25 with one dense ranking each by reciprocal rank fusion \citep{rrf} with constant 60:
+\begin{equation}
+s(c) = \sum_{L \in \mathcal{L}(c)} \frac{1}{60 + \mathrm{rank}_L(c)},
+\end{equation}
+where $\mathcal{L}(c)$ are the component rankings that contain passage $c$. The dense encoders embed each passage after a one-line header with the file name of its document; BM25 and the rerankers see the passage text only. \todo{Confirm that the header is described as intended; neither conference paper mentions it. In corpus scope it lets a dense encoder match the agreement named in a LegalBench-RAG question.}
+
+\paragraph{Newer embedders (O7).} We add three open embedders of base size from the BGE, E5 and GTE families, each alone and fused with BM25 in the same way: \texttt{BAAI/bge-base-en-v1.5} (CLS pooling, an instruction before every query and none before passages), \texttt{intfloat/e5-base-v2} (mean pooling, the prefixes ``query:'' and ``passage:'') and \texttt{thenlper/gte-base} (mean pooling, no prefixes), with prefixes as their model cards prescribe \todo{cite BGE, E5 and GTE once verified and added to refs.bib}. All three produce 768-dimensional vectors, read at most 512 tokens and are released under the MIT licence. Table~\ref{tab:models} lists every model with its size, vector dimension, maximum input length, licence and time per query. The first-stage rankings of the conference studies' five retrievers are reused as logged, so old and new models are compared on identical lists.
+
+\begin{table}[t]
+\caption{Models: parameters, vector dimension, maximum input length, licence and mean time per query on one GPU (first stage over the collection; reranking of the top 50).}
+\label{tab:models}
+\centering
+\todo{Generated table (O7 step 4): MPNet, LEGAL-BERT, BGE, E5, GTE, the trained encoders of Section~\ref{sec:legal-sbert}, MiniLM, bge-reranker-v2-m3 and the legal reranker; times \res{o7-ms-per-query-*}; hardware.}
+\end{table}
+
+\subsection{Rerankers}\label{sec:rerankers}
+
+Every query keeps its first-stage top 100, and a cross-encoder \citep{monobert} rescores the top 50, which it reads together with the query. The reranker of the conference studies is \texttt{cross-encoder/ms-marco-MiniLM-L-6-v2}, trained on MS MARCO web search \todo{cite MS MARCO and MiniLM once verified and added to refs.bib}. We add \texttt{BAAI/bge-reranker-v2-m3}, a newer and larger multilingual cross-encoder, with inputs truncated to 512 tokens and run in half precision; we use its raw logits, since its sigmoid output maps high logits to equal scores in half precision. Passages whose scores still tie keep their first-stage order (\res{o7-bgererank-tie-share} of the scores). Reranked lists below rank 50 keep the first-stage order, and every cutoff, budget and ranking setting is a view of the same logged list, so a comparison between rerankers or with the first stage is paired by query and candidate list.
+
+\subsection{Legal sentence encoder: a 2$\times$2 design}\label{sec:legal-sbert}
+
+The conference studies compared a general encoder trained for similarity (MPNet) with a legal language model used without any similarity training (LEGAL-BERT), so they could not tell whether LEGAL-BERT's weaker results come from its pretraining or from the missing training. We separate the two factors with four models built from two base models:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ & no similarity training & similarity training \\
+\midrule
+\texttt{bert-base-uncased} & (a) & (b) \\
+\texttt{legal-bert-base-uncased} & (c) = LEGAL-BERT & (d) Legal SBERT \\
+\bottomrule
+\end{tabular}
+\end{center}
+All four use mean pooling. Model (e) applies the same training to MPNet and shows how much legal pairs add to an encoder that is already trained for similarity.
+
+\paragraph{Training pairs.} Pairs come from the training documents of the split in Section~\ref{sec:split}, cut with variant A, the best splitter of \citet{icist2}. For each query, a positive is a passage of its document that covers at least half of one gold span; this rule yields a positive for \res{o9-share-queries-with-positive} of the training queries, while the alternative rule (at least half of the passage is gold) loses short spans. Each positive gets two hard negatives: passages from the BM25 top 10 of the same document that share no character with any gold span of the query. A passage is given to the encoder as at retrieval, with its document header. The training set has \res{o9-train-pairs} triplets with \res{o9-train-distinct-questions} distinct questions from \res{o9-train-docs} documents, and the development set \res{o9-dev-pairs} triplets from \res{o9-dev-docs} documents.
+
+\paragraph{Training.} Models (b), (d) and (e) are trained with the same settings: sentence-transformers with the multiple negatives ranking loss (in-batch and hard negatives), batches of 32 that never contain the same question twice, learning rate $2\cdot 10^{-5}$ with 10\% warm-up and weight decay 0.01, three epochs, and a maximum length of 256 tokens. The checkpoint is chosen by the mean $\Runique$ at $k=5$ over the development queries, evaluated four times per epoch; development queries from LegalBench-RAG rank the whole development corpus and those from CUAD and ContractNLI their own document, mirroring the scopes of the evaluation. Each model is trained with three seeds (42, 43 and 44).
+
+\paragraph{Evaluation.} All models are evaluated on the held-out documents, as dense retrievers and fused with BM25, with and without the MiniLM reranker, in the scope in which each collection is reported. For a trained model the per-query score is the mean over its seeds, and the range of the per-seed means is reported. The effect of pretraining is (c)$-$(a) and (d)$-$(b), the effect of training (b)$-$(a) and (d)$-$(c), and the interaction (d)$-$(b)$-$(c)$+$(a); we also report MPNet$-$(c), (d)$-$MPNet and (e)$-$MPNet, to say which factor explains the gap between MPNet and LEGAL-BERT.
+
+\subsection{Legally adapted reranker}\label{sec:legal-reranker}
+
+To test whether the losses of the MS MARCO reranker come from the lack of legal adaptation, we fine-tune the same model, \texttt{ms-marco-MiniLM-L-6-v2}, as a binary cross-encoder on the training triplets of Section~\ref{sec:legal-sbert}: every positive and every hard negative becomes a query--passage pair with label 1 or 0 (\res{o10-train-pairs} pairs after removing repeats), trained with binary cross-entropy, learning rate $2\cdot 10^{-5}$, batches of 32 and three epochs. The checkpoint is chosen by the mean $\Runique$ at $k=5$ on the development queries after reranking the BM25 top 50. The legal reranker is trained on variant A passages only but evaluated on every splitter. It rescores exactly the logged top-50 lists that the MS MARCO reranker scored, for every first stage, on the held-out documents, so each first stage is compared in three states: no reranking, the MS MARCO reranker and the legal reranker. Training is repeated with three seeds. \todo{State how the seeds are combined (mean of per-seed results and range, as for the encoders).}
+
+\subsection{Definitions and cross-references}\label{sec:expansion}
+
+A passage can contain the right provision and still be insufficient, because its meaning depends on a defined term or on another provision it refers to. We extract both from the text of each contract and add them to retrieved passages within the same character budget.
+
+\paragraph{Extraction.} Definitions are recognised by patterns such as \emph{``X'' means}, \emph{``X'' shall mean}, \emph{``X'' has the meaning}, and by parentheticals that introduce a term, such as \emph{(the ``X'')}, \emph{(hereinafter ``X'')} or \emph{(each a ``Party'')}. A quoted string counts as a term only if it starts with a capital letter, and the first definition of a term in the document is kept. The definition runs to the end of its parser unit if the match starts a unit, and otherwise to the end of the sentence. Cross-references are recognised as \emph{Section 5.2}, \emph{\S~5.2(a)}, \emph{Article IV}, \emph{Exhibit A}, \emph{Schedule 1} and similar forms, and are resolved to a unit of the parser tree with the same number, label or kind; a marker that starts a unit is that unit's heading, not a reference. On standalone CUAD the extraction finds \res{a3-n-terms-cuad} defined terms (median \res{a3-median-terms-per-contract} per contract) and resolves \res{a3-ref-resolved-share} of the references to a unit. \todo{A3 step 4: precision and recall of both pattern sets on 20 contracts, checked by hand together with the parser boundaries (Appendix~\ref{app:boundaries}).}
+
+\paragraph{Expansion.} Nothing is retrieved again. Each logged ranking is expanded in rank order: after every passage come the definitions of the defined terms it uses and the targets of its references, each addition cut to 1000 characters, and an addition whose text is already fully covered is skipped. The expanded list is then cut to the budget by the same rule as every other list (Section~\ref{sec:measures}), so additions displace the passages of lowest rank. We evaluate definitions only, references only and both. The cap of 1000 characters is not in the original design; without it a single referenced article or exhibit fills the whole budget. \todo{A3: final rule for frequent generic terms (``Agreement'', ``Party'', ``Effective Date''): stop-list or not, decided before the final run; see Section~\ref{sec:results} for why it matters.}
+
+\subsection{Use of language models}\label{sec:llm-use}
+
+No large language model is part of any evaluated pipeline: the retrievers, rerankers and the expansion are encoders, cross-encoders and rules. \todo{Journal requirement (``Use of an LLM should be properly documented in the Methods section''): state here whether a language model was used to pre-annotate span types (A1) or for any other step that affects the data or results, with the model name, version and that it ran locally, and that every label was checked by a person. If none was used, keep only the first sentence and add: ``No language model was used to annotate data or to produce results.'' AI-assisted copy editing need not be declared; generative writing assistance must be checked against the journal policy.}
+
+%% ---------------------------------------------------------------------------
+\section{Evaluation Protocol}\label{sec:protocol}
+
+\subsection{Measures}\label{sec:measures}
+
+Let $C_k$ be the first $k$ retrieved passages for a query and $G$ its gold spans, each a half-open interval of characters in an identified document, and let $|c \cap g|$ be the length of their overlap, zero for different documents. The character precision and recall used by LegalBench-RAG and by \citet{icist1} are
+\begin{equation}
+P_k = \frac{\sum_{c \in C_k}\sum_{g \in G} |c \cap g|}{\sum_{c \in C_k} |c|}, \qquad
+R_k = \frac{\sum_{c \in C_k}\sum_{g \in G} |c \cap g|}{\sum_{g \in G}|g|}.
+\end{equation}
+They credit a gold character once for every passage that contains it, so text shared by two overlapping windows counts twice, and $R_k$ can exceed one: a 30-character span inside the overlap of two windows gives $R_k = 2$. Distinct coverage \citep{icist2} merges the retrieved passages and the gold spans per document before intersecting them, so that every character counts once:
+\begin{equation}
+\Runique_k = \frac{\bigl|\bigl(\bigcup_{c \in C_k} c\bigr) \cap \bigl(\bigcup_{g \in G} g\bigr)\bigr|}{\bigl|\bigcup_{g \in G} g\bigr|}, \qquad
+P^{\mathrm{unique}}_k = \frac{\bigl|\bigl(\bigcup_{c \in C_k} c\bigr) \cap \bigl(\bigcup_{g \in G} g\bigr)\bigr|}{\bigl|\bigcup_{c \in C_k} c\bigr|}.
+\end{equation}
+In the example above $\Runique_k = 1$. A zero denominator gives zero. We report $\Runique$ and $P^{\mathrm{unique}}$ throughout and $R_k$ and $P_k$ where a conclusion depends on the difference.
+
+\paragraph{Character budget.} A comparison at fixed $k$ gives splitters with long passages more text. At budget $B$ we take passages in rank order until their summed length reaches $B$; the last passage is cut and keeps its first characters. Overlapping text spends budget, as it would in the context of a language model. We use $k \in \{1, 5, 10\}$ and $B \in \{500, 2500, 5000\}$ characters, and treat $B = 2500$, about five passages of the baselines, as the main setting. Variant B is compared only at budgets.
+
+\paragraph{Candidate recall and the effect of reranking.} Candidate recall is $\Runique$ of the first-stage top $n \in \{20, 50, 100\}$, before reranking. Because longer passages hold more text, we also cut the first-stage top 100 to a candidate budget of 5000, 10{,}000 and 25{,}000 characters; 25{,}000 characters are the 50 fixed windows that the reranker rescores. Since the reranker only reorders the first-stage top 50, the change of $\Runique$ at a cutoff splits into gold text that it lifted above the cut (\emph{gained}) minus gold text that it pushed below the cut (\emph{lost}), and the gold text still missing after reranking splits into text that never reached the reranker (\emph{missed candidates}) and text that it had but left below the cut (\emph{missed order}). A drop after reranking is therefore always a matter of order; what the first stage can bound is the missing text. We also measure the share of reranked recall that comes only from passages whose first-stage rank was 11 to 50, that is evidence the reranker brought up from beyond the usual first-stage depth.
+
+\paragraph{Standard IR measures.} For readers used to ranked retrieval we report nDCG@10 and MRR@10 with two definitions of passage relevance, binary (the passage overlaps a gold span) and graded (the share of the passage covered by gold characters), and recall of the right document at 1, 5 and 10 (Appendix~\ref{app:ir}). The ideal DCG is computed from all passages of the gold document, and for variant C from the passages of B. Neither nDCG nor MRR corrects for overlap, and both favour long passages at fixed depth, so they are not used for conclusions about splitters; they enter the text only where they change a conclusion.
+
+\paragraph{Coverage per span type and per clause category.} For the annotated sample of Section~\ref{sec:typology} we compute $\Runique$ and $P^{\mathrm{unique}}$ per gold span and average them per span type, weighting spans to the collection. On standalone CUAD we break all measures down by the 41 clause categories, for the main configurations and for the effects of reranking and of the splitter; categories with fewer than five queries would be flagged and not interpreted, and none has fewer \todo{confirm on the final runs; the smallest category has \res{a2-min-category-queries} queries}.
+
+\subsection{Sensitivity to the wording of the query}\label{sec:protocol-sensitivity}
+
+Every CUAD question ends its first sentence with ``that should be reviewed by a lawyer'' and continues with ``Details:'' and a description of the category (Section~\ref{sec:collections}). A general-purpose reranker may take the first sentence as a request for passages about lawyers, disputes and fees. To measure this we rerank the same logged top-50 lists with the same MiniLM reranker, but with only the text after ``Details:'' as the query, and compare the two reranked lists by query. Only the input of the reranker changes; the first stage, the gold spans and the queries used everywhere else are those of the collection. This is an analysis of sensitivity, not a change of the benchmark: the main results keep the original questions.
+
+\subsection{Statistics}\label{sec:statistics}
+
+Every comparison changes one factor, the splitter, the retriever, the reranker or the expansion, and keeps the collection, scope and depth fixed, so it is paired by query. Queries about the same document are not independent, so all inference resamples documents with all their queries. Intervals are 95\% percentile bootstrap intervals over documents with 10{,}000 draws. $p$-values come from a two-sided sign-flip permutation test on the per-document sums of the differences, with 100{,}000 random sign assignments, so that a family of several hundred comparisons can reach significance after correction; with at most 12 documents the test enumerates all assignments and is exact. We correct with Holm's procedure \citep{holm} within families fixed in advance: the kind of comparison (reranking, splitter, retriever and, new in this article, encoder training, legal reranker and expansion), crossed with the metric and the kind of depth ($k$, budget or candidates). Comparisons are made per setting and pooled per retriever over settings with equal weights; pooled contrasts that span both collections resample them independently. Per sub-collection and per CUAD category, intervals and tests use only the documents of that subset, and Holm runs over all subsets of a kind of comparison. With each mean difference we report the number of queries that improve and that worsen.
+
+Our resampling accounts for the dependence of queries on the same document, but not for the dependence of queries that share a question text across documents (Section~\ref{sec:collections}). \todo{Sensitivity analysis: intervals that resample question texts (CUAD categories, ContractNLI hypotheses) for the main comparisons, and whether any conclusion changes.}
+
+\paragraph{Reproducibility.} Every run logs, per query, the first-stage top 100 with scores and the reranker scores of the top 50, together with the versions of libraries, the revisions of models, the commit of the code and fingerprints of the corpus and of the gold spans. All tables and every number in the text are generated from these logs by scripts; no result is typed by hand. \todo{O13: repository, one command that rebuilds the main tables, anonymised copy for review.}

@@ -1,0 +1,57 @@
+% Section 3: Data and a legal typology of target spans (plan: ~3 pages; O5, A1).
+% Counts per collection come from runs/paper2-corpus/dataset_counts.csv
+% (src.eval.dataset_counts) through \res keys; see sections/KEYS_NEEDED.md.
+% Definitional constants (41 CUAD categories, 17 ContractNLI hypotheses, sample
+% design of A1) are written directly.
+
+\section{Data and a Legal Typology of Target Spans}\label{sec:data}
+
+\subsection{Collections}\label{sec:collections}
+
+We use two public collections in which the evidence for a question is marked as one or more character spans in a source document, and we evaluate every query of both, not a sample.
+
+\paragraph{LegalBench-RAG.} LegalBench-RAG \citep{legalbenchrag} contains \res{n-queries-lbr} queries over \res{n-docs-lbr} documents from four sources: non-disclosure agreements from ContractNLI \citep{contractnli}, commercial contracts from CUAD \citep{cuad}, merger agreements from MAUD and privacy policies of mobile applications from PrivacyQA \todo{cite MAUD and PrivacyQA once they are in refs.bib}. Each question names the document it concerns, for example by the parties or the title of the agreement, and the gold spans are given as character offsets into that document. Table~\ref{tab:collections} gives the number of queries, documents and distractors per source. The sources differ in size and in the kind of evidence they ask for: ContractNLI asks whether an agreement supports a hypothesis, CUAD asks for clauses of a category, MAUD asks about specific deal terms of long merger agreements, and PrivacyQA about data practices in short policies. PrivacyQA contributes only \res{n-docs-privacyqa} documents, which limits what any comparison on it can show.
+
+\paragraph{Standalone CUAD.} The second collection is CUAD itself: \res{n-queries-cuad} queries over \res{n-docs-cuad} contracts, one query for each contract and clause category that has at least one annotated span. CUAD defines 41 clause categories, and all queries of a category share one question text, built from a fixed template:
+\begin{quote}\small
+Highlight the parts (if any) of this contract related to ``\emph{category}'' that should be reviewed by a lawyer. Details: \emph{description of the category}
+\end{quote}
+The question therefore names neither the contract nor anything specific to it. We keep the questions exactly as distributed and analyse the effect of the fixed template sentence on rerankers as a separate experiment (Section~\ref{sec:protocol-sensitivity}).
+
+\begin{table}[t]
+\caption{Collections: queries, documents with gold spans, and distractor documents per query in corpus and in document scope, per source of LegalBench-RAG and for standalone CUAD.}
+\label{tab:collections}
+\centering
+\todo{Generated table from runs/paper2-corpus/dataset\_counts.csv (src.eval.dataset\_counts); keys n-queries-*, n-docs-*, n-distractors-* in KEYS\_NEEDED.md. Add mean document length and mean gold span length per source.}
+\end{table}
+
+\paragraph{Shared contracts and repeated questions.} The CUAD part of LegalBench-RAG is built from the same source contracts as standalone CUAD: each of its \res{n-docs-lbrcuad} contracts also occurs in standalone CUAD under a different identifier, and CUAD holds a few near-identical versions of the same agreement. Results on the two collections are therefore not independent evidence. We report them side by side and never pool them, and copies of a contract are always kept on the same side of every training split (Section~\ref{sec:split}). Questions also repeat across documents: standalone CUAD has one question text per category, and the ContractNLI part asks the same 17 hypotheses of every agreement. The number of distinct questions is thus much smaller than the number of queries, a point we return to in the statistics (Section~\ref{sec:protocol}) and in the limitations (Section~\ref{sec:limitations}).
+
+\paragraph{Corpus and document scope.} A query can be searched over the whole collection (\emph{corpus scope}) or only over the passages of its own document (\emph{document scope}). In corpus scope a retriever can fail twice, by choosing the wrong document or the wrong place in the right one; document scope isolates the second failure and corresponds to a reviewer who asks about a contract that is already identified. LegalBench-RAG questions name their document, so corpus scope is a meaningful task, and we report it in corpus scope, as its authors do \citep{legalbenchrag}. Standalone CUAD questions do not: in corpus scope every query of a category receives the same ranking, and the right contract is found only by chance \citep{icist2}. We therefore report standalone CUAD in document scope. The other scope of each collection is reported as a secondary analysis. Both scopes use the same indexes, including the same corpus-wide BM25 statistics, so they differ only in which passages may be returned. The scores of the two collections measure different tasks and are never averaged.
+
+\paragraph{Licences.} \todo{O13: licences of CUAD, ContractNLI, MAUD, PrivacyQA and LegalBench-RAG, and what may be redistributed with the run files.}
+
+\subsection{Document-level split for training}\label{sec:split}
+
+The legally trained encoder and reranker (Sections~\ref{sec:legal-sbert} and~\ref{sec:legal-reranker}) need training pairs from the same genres of document, but no evaluation document may be seen in training or in the choice of hyperparameters. Since the CUAD part of LegalBench-RAG is a subset of standalone CUAD, excluding every contract of both collections from training would leave no CUAD contract for training at all. We therefore split by groups of documents. Two documents belong to the same group if they share at least half of the sampled word 8-grams of the shorter one, or if their words are identical; groups are the connected components of this relation, so every copy of a contract falls into one group. A random 30\% of the groups of LegalBench-RAG and standalone CUAD, drawn within each combination of sources, forms the held-out test set (\res{o9-heldout-docs} documents). It was fixed before the first training run and is never changed. The remaining groups, together with the documents of the full ContractNLI dataset (grouped in the same way, so that copies of held-out agreements stay held out), are divided into training and development documents (90\% and 10\% of the groups within each source).
+
+The models of Sections~\ref{sec:legal-sbert} and~\ref{sec:legal-reranker} are evaluated only on the held-out documents. Their results are therefore compared with each other and with the other models on the same documents, not with the full-collection results of the other sections. The split prevents the leakage of document text, but not of question texts: the CUAD questions and the ContractNLI hypotheses that occur in training also occur in the test documents. A model can learn what a question asks for, but not where the answer lies in an unseen contract.
+
+\subsection{Typology of target spans}\label{sec:typology}
+
+To ask whether retrieval keeps the qualifications of a provision, we annotate the legal function of a sample of gold spans. The typology has eight types, and a span may carry several:
+\begin{description}
+\item[Obligation:] a party must do or ensure something (\emph{shall}, \emph{agrees to}, \emph{undertakes to}); representations and warranties are counted here, because a party is liable for them.
+\item[Prohibition or rule:] a party may not do something, or the provision regulates a relation without ordering an act, for example a grant of rights, the governing law or the consequence of an act (\emph{shall not}, \emph{in no event}, \emph{may}, \emph{shall be void}); in privacy policies, statements of what the company does or may do with data.
+\item[Exception:] the span removes cases from a rule (\emph{except}, \emph{other than}, \emph{provided that \ldots{} shall not}, \emph{notwithstanding}).
+\item[Condition:] the rule applies only if something holds or happens (\emph{if}, \emph{unless}, \emph{subject to}, \emph{upon}, \emph{in the event that}).
+\item[Definition:] the span defines a term used elsewhere.
+\item[Term or duration:] a date, period, deadline or notice period.
+\item[Cross-reference:] the span refers to another provision, exhibit or document on which its meaning depends.
+\item[Other:] none of the above, for example the title of the document or the names of the parties.
+\end{description}
+For the test of Section~\ref{sec:results} the types are grouped into general rules (obligation, prohibition or rule) and qualifications (exception, condition) \todo{Fix the grouping, the treatment of representations and warranties and of ``Subject to Section~X'' (cross-reference and condition) before the analysis; open questions of guidelines v0.1}. The guidelines, with a definition and an example from the collections for each type, are in Appendix~\ref{app:typology}.
+
+\paragraph{Sample.} We drew 500 gold spans with a fixed seed: five per CUAD category from standalone CUAD (205 spans) and 295 from LegalBench-RAG, at least 40 from each source and the rest in proportion to the square root of its number of queries, so that small sources are represented and large ones dominate less than in the collection. One span is drawn per query, and a span whose text was already drawn is skipped, since CUAD and LegalBench-RAG share contracts. Each span carries a weight for estimates over the whole collection. A pilot of 50 spans was annotated independently by two annotators, after which disagreements were discussed and the guidelines revised \todo{A1: pilot agreement, Cohen's $\kappa$ \res{a1-kappa-pilot}, and the changes to the guidelines}. The remaining spans were annotated by \todo{annotators}. A legal expert annotated a disjoint subset of 100 spans independently of the team \todo{A4: agreement with the team, Cohen's $\kappa$ \res{a1-kappa-expert}, per type where the counts allow}.
+
+\paragraph{Use of language models in annotation.} \todo{A1 step 5: if a language model pre-annotated spans, name the model and its version, state that it ran locally, and that every label was checked by a person; the pilot and the expert's subset were annotated without pre-annotation. If none was used, state so in one sentence. See also Section~\ref{sec:llm-use}.}

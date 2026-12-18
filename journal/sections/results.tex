@@ -1,0 +1,64 @@
+% Section 6: Results (plan: ~5 pages; O4, O5, O6, O7, O9, O10, A1, A2, A3, O11).
+% Structured skeleton. Draft sentences below only frame findings already
+% recorded in CLAUDE.md ("Odluke"); every number is a \res{key} for the
+% generated numbers.tex (sections/KEYS_NEEDED.md). Rewrite once the runs are
+% final (M). Planned tables and figures are listed per subsection.
+
+\section{Results}\label{sec:results}
+
+LegalBench-RAG is reported in corpus scope and standalone CUAD in document scope (Section~\ref{sec:collections}); the other scope of each collection is in \todo{appendix or Online Resource}. Unless stated otherwise, scores are $\Runique$ at $B = 2500$, differences are paired, intervals are 95\% document-level bootstrap intervals, and ``significant'' means Holm-adjusted $p < 0.05$ (Section~\ref{sec:statistics}).
+
+%% ---------------------------------------------------------------------------
+\subsection{Overall results and sub-collections}\label{sec:res-overall}
+
+\todo{Planned:
+Table: best configuration per collection at every $k$ and budget, with $\Runique$, $P^{\mathrm{unique}}$ and interval (O2, O7; replaces, does not reproduce, the tables of the conference papers).
+Figure: $\Runique$ against the character budget per splitter, for MPNet and the best O7 embedder.
+Table: per source of LegalBench-RAG, splitter and reranking effects with macro average and query weighting (O5 step 3).
+Text: does MPNet remain the best first stage among BGE, E5 and GTE (O7); does structure-aware chunking (A) keep its lead at equal budgets with the newer embedders; does the reranker still lower recall for a strong first stage; does bge-reranker-v2-m3 behave like MiniLM (reranker comparison, O7).}
+
+\paragraph{Reranking on CUAD: sample and full collection (draft).} On the 75-query sample reported by \citet{icist1}, whose CUAD queries all came from one contract, reranking lowered CUAD recall for \res{p1sample-rerank-cuad-nneg} of the five retrievers. On all \res{n-docs-cuad} contracts in document scope it raises $\Runique$ at fixed $k$ for all five, from \res{rerank-cuad-ru-k-min} to \res{rerank-cuad-ru-k-max}, and the best configuration is a reranked one at \res{rerank-cuad-best-nreranked} of \res{rerank-cuad-best-n} depths ($k$ and budgets). On LegalBench-RAG the direction of the effect is the same as in the sample for all five retrievers: reranking lowers recall for MPNet and its fusion with BM25 and raises it for BM25, LEGAL-BERT and their fusion, and no reranked configuration is best at any depth. The gains for BM25 and the LEGAL-BERT systems on LegalBench-RAG are significant only on its CUAD part (\res{sub-lbrcuad-bm25-rerank-diff} for BM25), and close to zero on ContractNLI and MAUD. \todo{Rewrite with the O7 models; keep the comparison with the sample in one or two sentences, since \citet{icist1} already report it.}
+
+%% ---------------------------------------------------------------------------
+\subsection{Sensitivity of rerankers to the wording of CUAD questions}\label{sec:res-template}
+
+\todo{Planned: Table: reranking effect per setting with the original question and with the ``Details'' part only (fixed windows and A $\times$ five retrievers), with intervals; Figure: per-category effect of reranking with and without the template sentence (41 points, diagonal), categories that change sign labelled.}
+
+\paragraph{Draft.} Removing the template sentence ``that should be reviewed by a lawyer'' from the reranker's query, with the first stage, the candidates and the reranker unchanged, raises $\Runique$ after reranking by \res{a2tmpl-diff-min} to \res{a2tmpl-diff-max}, significantly in \res{a2tmpl-nsig} of \res{a2tmpl-n} settings (all \res{n-queries-cuad} queries). The gain of reranking over the first stage rises from \res{a2tmpl-gain-with-min}--\res{a2tmpl-gain-with-max} with the original questions to \res{a2tmpl-gain-without-min}--\res{a2tmpl-gain-without-max} without the sentence. With the original questions, reranking lowers recall in \res{a2tmpl-nharm-with} of the 41 categories; without the sentence in \res{a2tmpl-nharm-without}. Among the substantive commercial categories, Minimum Commitment (\res{a2tmpl-mincommit-with} to \res{a2tmpl-mincommit-without}), Rofr/Rofo/Rofn and Covenant Not To Sue change from a loss to a gain, while Price Restrictions, Most Favored Nation, Change of Control, Revenue/Profit Sharing and Volume Restriction remain negative. With the template, the share of passages about attorneys, counsel, legal fees, arbitration or injunctions in the top five rises after reranking from \res{a2-lawyerword-first-range} to \res{a2-lawyerword-rerank-range}.
+
+The MS MARCO reranker thus reads the fixed request ``to be reviewed by a lawyer'' as a topic, and promotes passages about lawyers and disputes over the commercial clause that the category asks for. The conclusion that reranking helps on CUAD holds and is stronger without the sentence; the losses on substantive categories are largely an artefact of the question template. For practice this means that the wording of a request, not only its content, steers a general-purpose reranker. \todo{Check with the legal expert whether any promoted passage is in fact relevant; repeat with bge-reranker-v2-m3 and the legal reranker if time allows.}
+
+%% ---------------------------------------------------------------------------
+\subsection{Legal pretraining versus similarity training}\label{sec:res-2x2}
+
+\todo{Planned: Table: 2$\times$2 cells (a)--(d), MPNet and (e), dense and hybrid, with and without reranking, on the held-out documents; contrasts (pretraining, training, interaction, MPNet$-$(c), (d)$-$MPNet, (e)$-$MPNet) with intervals, Holm and seed ranges (O9 step 8). One sentence that says which factor explains the gap between MPNet and LEGAL-BERT. Keys \res{o9-*}.}
+
+%% ---------------------------------------------------------------------------
+\subsection{What the reranker receives}\label{sec:res-reranker}
+
+\todo{Planned:
+Figure: candidate recall of the first-stage top 20/50/100 per splitter and retriever, and at candidate budgets of 5000, 10{,}000 and 25{,}000 characters (O4).
+Figure: decomposition of the reranking effect at $B = 2500$ into kept, gained, lost, missed order and missed candidates, for MPNet and LEGAL-BERT (O4).
+Text: share of reranked recall that comes only from first-stage ranks 11--50: \res{lift-legalbert-share-range} for LEGAL-BERT and \res{lift-mpnet-share-range} for MPNet (O4 step 3).
+Table: no reranking vs MS MARCO reranker vs legal reranker vs bge-reranker-v2-m3 per first stage, on the held-out documents, with intervals (O10 step 4). Does the legal reranker remove the loss of precision and recall for MPNet?}
+
+%% ---------------------------------------------------------------------------
+\subsection{Coverage by span type and clause category}\label{sec:res-types}
+
+\todo{Planned:
+Figure: ``recall by span type'' -- $\Runique$ and $P^{\mathrm{unique}}$ per span type for the main configurations, with intervals (A1 step 6).
+Test: do rerankers and fixed windows lose exceptions and conditions more often than general rules (A1 step 7), on the grouping fixed in Section~\ref{sec:typology}.
+Table: the selected CUAD categories with the reranking and splitter effects; full table in Appendix~\ref{app:cuad}. Legal interpretation of at least five categories with an example clause (A2 step 3; draft in docs/a2/tumacenja.md, to be confirmed by the legal expert). State that no category has fewer than five queries.
+Text: the splitter effect per category -- A is never significantly worse than fixed windows in any category (\res{a2-split-nsigneg} of \res{a2-split-n} comparisons).}
+
+\paragraph{Clause categories (draft).} Averaged over CUAD, reranking helps, but not in every category. With the original questions it lowers recall significantly for substantive commercial clauses, such as Minimum Commitment, Rofr/Rofo/Rofn and Post-Termination Services, and raises it strongly for formulaic ones, such as the agreement and effective dates and the governing law \todo{numbers from the category table, keys \res{a2-cat-*}}. Section~\ref{sec:res-template} shows how much of this pattern is due to the question template; the interpretation per category should therefore be read with both versions of the question.
+
+\paragraph{Definitions and cross-references (draft, preliminary).} \todo{Final numbers after the team's decision on generic terms (Section~\ref{sec:expansion}); the current run is kept as a record.} On standalone CUAD, adding the definitions of the terms a passage uses raises $\Runique$ significantly in \res{a3-cuad-defs-nsigpos} of \res{a3-cuad-defs-n} settings, by \res{a3-cuad-defs-min} to \res{a3-cuad-defs-max}, while adding referenced provisions lowers it significantly in \res{a3-cuad-refs-nsigneg} of \res{a3-cuad-refs-n}. The gain from definitions, however, comes entirely from four categories whose gold span lies in the preamble of the contract, Agreement Date, Document Name, Parties and Effective Date (\res{a3-preamble-min} to \res{a3-preamble-max}): the definitions of ``Agreement'' and ``Party'' are made in the preamble, so expanding almost any passage with them retrieves it. Without these four categories the mean change is \res{a3-cuad-defs-nonpreamble-mean}; no other category improves significantly, and \res{a3-cuad-defs-ncat-worse} are significantly worse in at least one setting, among them Anti-Assignment, Cap on Liability and Audit Rights. On LegalBench-RAG definitions never help and lower $\Runique$ significantly in \res{a3-lbr-defs-nsigneg} of \res{a3-lbr-defs-n} settings. In the form tested, the expansion spends the budget on generic definitions and does not support the hypothesis that adding definitions and references improves the coverage of qualifications. \todo{Add the per-span-type result for definition and cross-reference spans (A3 step 5) once A1 is annotated.}
+
+%% ---------------------------------------------------------------------------
+\subsection{Error analysis}\label{sec:res-errors}
+
+\todo{Planned (O11):
+Sample: 40 passages that the reranker pushed out of the top 5 and 40 gold spans without a single character in the top 10 of any configuration, half per collection (out of \res{o11-n-demoted-lbr} and \res{o11-n-demoted-cuad} demotions and \res{o11-n-missed-lbr} and \res{o11-n-missed-cuad} missed spans).
+Table: causes with shares -- a general answer instead of the specific clause; the passage boundary cuts the clause; a definition or reference outside the passage is needed; lexical mismatch between question and text; question template (new, Section~\ref{sec:res-template}); other -- linked to the span types of A1.
+Two or three short examples with their position in the contract.}
