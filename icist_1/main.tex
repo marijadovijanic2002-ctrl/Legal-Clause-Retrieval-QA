@@ -2,6 +2,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{newtxtext}
 \usepackage[varvw]{newtxmath}
+\input{tables/numbers.tex}
 \begin{document}
 \title{When Does Reranking Help?\\A Study of Chunking and Retrieval for Legal Evidence}
 \titlerunning{Chunking and Reranking for Legal Evidence Retrieval}
@@ -11,7 +12,7 @@ Marija Dovijani\'{c} \and Dra\v{z}en Dra\v{s}kovi\'{c}}
 \institute{University of Belgrade, School of Electrical Engineering, Belgrade, Serbia\\\email{janko@etf.bg.ac.rs, mdodovic@etf.rs}\\\email{marijadovijanic2002@gmail.com, drazen.draskovic@etf.bg.ac.rs}}
 \maketitle
 \begin{abstract}\emergencystretch=2em
-A contract search system can return the right agreement and still miss the few words that qualify an obligation. We study how passage boundaries, first-stage retrieval and cross-encoder reranking affect the recovery of annotated character spans. We use LegalBench-RAG and CUAD queries to compare two chunking strategies, five retrievers, two ranking settings and three retrieval depths. Across 120 evaluation settings, a general-purpose MPNet sentence encoder achieved the highest mean character precision (0.050) and recall (0.223). At five passages per query, combining MPNet with BM25 yielded the highest recall on standalone CUAD, whose 15 queries come from a single contract. At ten passages, MPNet alone led on both collections. The effect of reranking depended on the first-stage model. Reranking reduced precision in all 12 matched comparisons for MPNet and increased it in 11 of 12 for mean-pooled LEGAL-BERT. Recursive splitting improved mean recall for the fusion of BM25 and MPNet but reduced it for dense LEGAL-BERT. These results motivate evaluating each additional retrieval stage against its own first-stage baseline at the intended passage budget.
+A contract search system can return the right agreement and still miss the few words that qualify an obligation. We study how passage boundaries, first-stage retrieval and cross-encoder reranking affect the recovery of annotated character spans. On all \res{q-lbr} LegalBench-RAG and \res{q-cuad} CUAD queries we compare two chunking strategies, five retrievers, two ranking settings and three retrieval depths, and test each change with paired resampling of documents. A general-purpose MPNet sentence encoder achieved the highest mean character precision (\res{all-mpnet-p}) and recall (\res{all-mpnet-r}), although its fusion with BM25 led on CUAD, where each question is searched within its own contract. The effect of reranking depended on the first stage and on the collection. The cross-encoder raised recall for BM25, mean-pooled LEGAL-BERT and their fusion on both collections, but lowered it for both MPNet systems on LegalBench-RAG while raising it on CUAD. Recursive splitting raised precision for every retriever and lowered recall for dense LEGAL-BERT. A 75-query sample identified the same leading retriever but reversed the direction of reranking on CUAD. These results motivate evaluating each additional retrieval stage against its own first-stage baseline, on enough documents, at the intended passage budget.
 \keywords{Legal information retrieval \and Contract review \and Text segmentation \and Passage reranking}
 \end{abstract}
 
@@ -23,11 +24,11 @@ This distinction also matters when a retrieval system supplies context to a lang
 Our study asks three questions. Which retrieval method recovers the most annotated evidence on average? Does a shared cross-encoder improve different first-stage rankings consistently? How does the choice of passage boundaries affect the answer at a fixed retrieval depth? 
 
 \paragraph{Contributions.}
-We compare five retrievers under a common character-level scoring procedure and quantify how the results change when each query receives equal weight. We then pair configurations that differ in a single processing step to measure how often reranking or recursive splitting improves retrieval. Finally, we identify where the preferred system changes as the number of passages available to the reviewer increases.
+We compare five retrievers on every query of two collections under a common character-level scoring procedure and quantify how the results depend on the weight given to each collection. We then pair configurations that differ in a single processing step, test each difference with resampling by document, and measure how often reranking or recursive splitting improves retrieval. Finally, we identify where the preferred system changes with the collection and the number of passages, and how far a small sample departs from the full results.
 
 \section{Related Work}
 \paragraph{Evidence in legal documents.}
-CUAD provides expert annotations for 41 categories of contract clauses~\cite{cuad}. In ContractNLI, the system must decide whether a contract supports or contradicts a hypothesis or leaves it unresolved, and identify evidence for its decision~\cite{nli}. A clause category and a hypothesis thus give different clues about what to retrieve. LegalBench-RAG~\cite{lbr} brings both sources into a common evaluation of evidence retrieval. Our standalone CUAD sample and the CUAD component of LegalBench-RAG share source material, which limits how independently we can interpret their results.
+CUAD provides expert annotations for 41 categories of contract clauses~\cite{cuad}. In ContractNLI, the system must decide whether a contract supports or contradicts a hypothesis or leaves it unresolved, and identify evidence for its decision~\cite{nli}. A clause category and a hypothesis thus give different clues about what to retrieve. LegalBench-RAG~\cite{lbr} brings both sources into a common evaluation of evidence retrieval. Standalone CUAD and the CUAD component of LegalBench-RAG share source material, which limits how independently we can interpret their results.
 
 \paragraph{Passage boundaries.}
 In the COLIEE case retrieval task, Althammer et al.~\cite{coliee} found that searching paragraphs improved on searching entire cases. This leaves open how to divide a document when paragraphs themselves can exceed the passage budget. Qu et al.~\cite{qu} compared semantic segmentation with fixed windows across three tasks, including evidence retrieval, and found inconsistent gains from semantic segmentation. We examine a simpler boundary rule. Recursive splitting uses typographic separators without computing semantic similarity. Holding the maximum length constant lets us examine how the choice of boundaries affects each retriever.
@@ -41,9 +42,9 @@ The training objective matters when interpreting a dense retrieval result. Karpu
 Nogueira and Cho~\cite{bertRank} apply BERT to jointly score a query and each candidate passage. Across the heterogeneous BEIR benchmark, Thakur et al.~\cite{beir} found that rerankers and late-interaction models were among the strongest methods on average, with substantial computational costs. In legal case retrieval, Althammer et al.~\cite{coliee} adapted a reranker using case summaries. Here we apply the same MS MARCO cross-encoder to five first-stage systems without legal fine-tuning. This design lets us ask whether the direction of the change persists when the first stage supplies a different candidate list.
 \section{Experimental Design}
 \subsection{Queries and Candidate Documents}
-The main CPU-based experiment uses 75 queries. For LegalBench-RAG, we sample 15 queries from each of CUAD, ContractNLI, MAUD and PrivacyQA. We retain the target documents of the selected queries, allowing up to 60 distinct targets. Consequently, the nominal limit of 15 documents does not cap this pool when more targets are required. For standalone CUAD, we select 15 contracts first and take 15 queries from that subset. Because the queries follow the order of the annotations, all 15 come from the first of these contracts and cover its first 15 clause categories. CUAD questions name a clause category but not a contract, so the other 14 contracts serve only as distractors. Each query is evaluated against the corresponding collection of passages, so retrieval can fail by choosing the wrong document or the wrong location within the right document.
+We use all \res{q-lbr} LegalBench-RAG queries over its \res{docs-lbr} documents from ContractNLI, CUAD, MAUD and PrivacyQA, and all \res{q-cuad} standalone CUAD queries over \res{docs-cuad} contracts. LegalBench-RAG questions name the agreement they concern, so each query searches the whole LegalBench-RAG corpus, and retrieval can fail by choosing the wrong document or the wrong location within the right one. Standalone CUAD questions name only a clause category, and all queries of a category share one question text. Searched over every contract, all queries of a category would receive the same ranking, and the right contract would be found by chance. Each CUAD query therefore searches only the passages of its own contract, while the indexes and BM25 statistics still cover the whole collection. The two collections thus pose different tasks: finding a document and a passage, and finding a passage within a known document.
 
-The two sampling procedures create different sets of distractors. The LegalBench-RAG pool depends directly on which questions were selected. In CUAD, questions inherit a fixed pool of contracts. We report results separately where these differences affect interpretation and use equal benchmark weights for the overall comparison.
+For comparison we also report a 75-query sample: 15 queries from each LegalBench-RAG source together with their target documents, and 15 standalone CUAD queries searched over 15 contracts. Because the CUAD queries follow the order of the annotations, all 15 came from one contract.
 
 \subsection{Passage Construction and Ranking}
 Fixed windows start every 450 characters and contain up to 500 characters, giving adjacent full windows a 50-character overlap. The recursive character text splitter (RCTS) uses the same maximum length and targets the same overlap. It tries paragraph breaks, line breaks, spaces and finally individual characters in that order. Actual lengths and overlaps can vary. This procedure has no explicit model of clause boundaries. Both splitters preserve source document identifiers and character offsets.
@@ -73,161 +74,110 @@ To measure distinct coverage, one could instead compute
  \frac{|(\bigcup_{c\in C_k} c)\cap(\bigcup_{g\in G} g)|}
  {|\bigcup_{g\in G} g|}.
 \end{equation}
-Here each character position includes its document identifier. For the example above, merging the two windows gives a score of one. This distinction matters when comparing splitters because they can repeat different amounts of text. We retain the original scores throughout. Computing distinct coverage would require the retrieved intervals for each query, which the aggregate results do not contain.
+Here each character position includes its document identifier. For the example above, merging the two windows gives a score of one. We report $R_k$ and $P_k$ throughout, so that the results remain comparable with evaluations that use these definitions, and leave distinct coverage to follow-up work.
 
-We first average query scores within each configuration. Each retriever's overall score then averages 24 configurations with equal weights. Thus standalone CUAD contributes half of the mean despite supplying one fifth of the queries. To isolate reranking, we subtract the original score from the reranked score for each fixed combination of collection, splitter and cutoff. For segmentation we subtract fixed-window scores from RCTS scores while holding ranking mode, collection and cutoff constant. Each contrast gives 12 differences per retriever. We calculate these differences from configuration scores recorded to four decimal places. Shared queries and nested cutoffs make the comparisons dependent.
+We first average query scores within each configuration. Each retriever's overall score then averages 24 configurations with equal weights, so each collection contributes half of the mean. To isolate reranking, we subtract the original score from the reranked score for each fixed combination of collection, splitter and cutoff. For segmentation we subtract fixed-window scores from RCTS scores while holding ranking mode, collection and cutoff constant. Each contrast gives 12 differences per retriever.
+
+\paragraph{Statistics.} Queries about the same document are not independent, so we resample documents rather than queries. For each paired difference we draw 10,000 bootstrap samples of documents for a 95\% interval and test the mean against zero with 100,000 random sign flips of the per-document sums. A contrast over the 12 settings of a retriever averages the setting differences with equal weights and resamples the two collections independently. Holm's correction is applied within each family of tests (reranking or splitting, per metric), which holds 5 contrasts or 60 single-setting comparisons.
 
 \section{Results}
 \subsection{Average Performance and Sample Sensitivity}
-Table~\ref{runs} compares the main run with a smaller development sample and a second sample of the same size as the main run. MPNet ranks first and its fusion with BM25 second on both metrics in all three runs. In the main run the difference between the two methods is considerably larger for recall than for precision. The lower-ranked methods change order across samples.
+Table~\ref{runs} compares the full collections with the 75-query sample. \res{top-r} ranks first and \res{second-r} second on both metrics in both. The scores on the full collections are higher, largely because each CUAD query there searches only its own contract.
 
 \begin{table}[t]
-\caption{Mean character precision and recall by sample. Query counts give LegalBench-RAG followed by standalone CUAD. Bold indicates the highest score in each column.}
+\caption{Mean character precision and recall per retriever, averaged over 24 configurations with equal collection weights. Query counts give LegalBench-RAG followed by standalone CUAD. Bold indicates the highest score in each column.}
 \label{runs}\centering\small\setlength{\tabcolsep}{5pt}
-\begin{tabular}{lrrrrrr}
-\hline
-&\multicolumn{2}{c}{Development (20/5)}&\multicolumn{2}{c}{Main (60/15)}&\multicolumn{2}{c}{Second (60/15)}\\
-Retriever & $P$ & $R$ & $P$ & $R$ & $P$ & $R$\\\hline
-BM25 & .007&.045&.020&.102&.038&.168\\
-MPNet &\textbf{.032}&\textbf{.190}&\textbf{.050}&\textbf{.223}&\textbf{.067}&\textbf{.284}\\
-LEGAL-BERT &.008&.072&.014&.097&.018&.122\\
-BM25 + MPNet &.017&.095&.047&.178&.062&.246\\
-BM25 + LEGAL-BERT &.010&.063&.019&.117&.032&.171\\\hline
-\end{tabular}
+\input{tables/table_runs.tex}
 \end{table}
 
-MPNet recall varies from .190 to .284. Even the two equally sized samples differ by .061, more than the main-run recall gap of .045 between MPNet and its hybrid. The ranking is therefore more stable across these samples than the magnitude of the advantage. The samples may share queries and documents, so their agreement provides a sensitivity check only.
-
-Figure~\ref{fig:recall} separates the two collections. The largest difference between them occurs for MPNet. Its mean recall is .271 on LegalBench-RAG and .175 on standalone CUAD. The corresponding gap for BM25 is .035. These differences motivate checking how much the overall results depend on the weight assigned to each collection.
+Figure~\ref{fig:recall} separates the two collections. On LegalBench-RAG, MPNet recovers far more evidence than any other system: its mean recall is \res{m-lbr-mpnet-r}, against \res{m-lbr-hybmpnet-r} for its fusion with BM25 and \res{m-lbr-bm25-r} for BM25. On CUAD the five systems are much closer, and the fusion leads with \res{m-cuad-hybmpnet-r}, ahead of MPNet (\res{m-cuad-mpnet-r}) and BM25 (\res{m-cuad-bm25-r}). Once the contract is known, lexical matching of the clause category is nearly as useful as the sentence encoder.
 
 \begin{figure}[tb]
 \centering\footnotesize\setlength{\unitlength}{1pt}
-\input{recall.tex}
-\Description{MPNet has the highest mean recall on both collections, followed by BM25 with MPNet. The two leading systems are closer on CUAD.}
+\input{tables/recall.tex}
+\Description{MPNet has the highest mean recall on LegalBench-RAG by a wide margin. On CUAD the systems are close and BM25 with MPNet leads.}
 \caption{Mean character recall by collection. Each bar averages both splitters, both ranking modes and all three cutoffs. The panels use the same scale.}
 \label{fig:recall}
 \end{figure}
 
 \subsection{How Much Does Benchmark Weighting Matter?}
-Equal weighting answers a question about the two evaluation collections. A different question arises if a system must process a stream with the same mix of queries as the main run. In that case, a query from standalone CUAD should carry the same weight as a query from LegalBench-RAG. Under the original averaging scheme, each standalone CUAD query has four times the weight of an individual LegalBench-RAG query.
-
-Let $S_L$ and $S_C$ denote the mean score for a retriever on LegalBench-RAG and standalone CUAD, respectively, averaging over the two splitters, both ranking modes and all three cutoffs. For either precision or recall, the query-weighted score and its difference from the benchmark mean are
+Equal weighting answers a question about the two evaluation collections. A system that must process a stream with the same mix of queries would instead weight each query equally. Let $S_L$ and $S_C$ denote the mean score for a retriever on LegalBench-RAG and standalone CUAD, respectively, averaging over the two splitters, both ranking modes and all three cutoffs, and let $w$ be the share of LegalBench-RAG queries (\res{weight-lbr}). For either precision or recall, the query-weighted score and its difference from the benchmark mean are
 \begin{equation}
- S_q=\frac{60S_L+15S_C}{75}, \qquad
- S_q-\frac{S_L+S_C}{2}=0.3(S_L-S_C).
+ S_q=w S_L+(1-w) S_C, \qquad
+ S_q-\frac{S_L+S_C}{2}=(w-1/2)(S_L-S_C).
 \end{equation}
-The difference depends only on the gap between the collection scores. This calculation reuses the same runs and changes no rankings within a query.
+Since the two collections are nearly equal in size, $w-1/2$ is only \res{weightgap}, and Table~\ref{weights} shows that the two weightings agree closely.
 
 \begin{table}[tb]
-\caption{Collection means and query-weighted scores in the main run. Each collection mean covers 12 settings per retriever. The last two columns weight the collections by their query counts.}
-\label{weights}\centering\small
-\begin{tabular}{lrrrrrr}
-\hline
-&\multicolumn{2}{c}{LegalBench-RAG}&\multicolumn{2}{c}{CUAD}&\multicolumn{2}{c}{Query-weighted}\\
-Retriever & $P$ & $R$ & $P$ & $R$ & $P$ & $R$\\\hline
-BM25 &.0205&.1198&.0187&.0845&.0201&.1127\\
-MPNet &.0494&.2711&.0516&.1746&.0498&.2518\\
-LEGAL-BERT &.0190&.1234&.0099&.0715&.0172&.1131\\
-BM25 + MPNet &.0419&.2043&.0527&.1527&.0441&.1940\\
-BM25 + LEGAL-BERT &.0205&.1310&.0174&.1039&.0198&.1256\\\hline
-\end{tabular}
+\caption{Collection means and query-weighted scores. Each collection mean covers 12 settings per retriever. The last two columns weight the collections by their query counts.}
+\label{weights}\centering\small\setlength{\tabcolsep}{5pt}
+\input{tables/table_weights.tex}
 \end{table}
 
-Table~\ref{weights} shows that MPNet leads in recall on each collection. Consequently, changing the relative weight of the collections cannot reverse its recall advantage over the hybrid. The size of the advantage does change. It is .0219 on standalone CUAD and .0668 on LegalBench-RAG. Weighting by query count gives a gap of .0578.
+The weighting matters for a different mix of questions. MPNet leads on LegalBench-RAG and its fusion with BM25 leads on CUAD, in precision as well as recall. The fusion would lead overall in recall only if CUAD received more than \res{flipw-r} of the weight, and in precision more than \res{flipw-p}. A deployment dominated by questions about a known contract could therefore prefer the fused system, while one that must also find the contract would not.
 
-Precision tells a different story. On standalone CUAD, fusion with BM25 gives MPNet a small advantage of .0011 over dense retrieval alone. On LegalBench-RAG, dense retrieval leads by .0075. Giving more weight to LegalBench-RAG therefore widens the aggregate precision gap in favor of the dense model. The .0011 difference alone provides little basis for choosing between these systems.
-
-The ordering of the two weakest systems by recall also depends on weighting. BM25 exceeds dense LEGAL-BERT under equal benchmark weights, while LEGAL-BERT narrowly exceeds BM25 under equal query weights. Their query-weighted scores differ by only .0004. This example illustrates why we report the averaging rule alongside the ranking.
 \subsection{Reranking Depends on the First Stage}
-Table~\ref{changes} shows that the cross-encoder reduced precision in every comparison involving MPNet, including its hybrid. Recall decreased on average for both. For dense LEGAL-BERT, the same cross-encoder increased both metrics on average. Its recall gain of .0765 contrasts with a loss of .1032 for MPNet.
+Table~\ref{changes} reports the mean change over the 12 settings of each retriever. The cross-encoder raised both metrics for BM25, dense LEGAL-BERT and their fusion. For LEGAL-BERT, recall rose by \res{rr-legalbert-r-diff} (95\% CI \res{rr-legalbert-r-ci}) and improved significantly in \res{rr-legalbert-r-nsigpos} of 12 settings. For MPNet, recall fell by \res{rr-mpnet-r-diff} (\res{rr-mpnet-r-ci}) and precision by \res{rr-mpnet-p-diff}; for its fusion with BM25 the losses were smaller (\res{rr-hybmpnet-r-diff} in recall).
 
 \begin{table}[t]
-\caption{Mean changes in the main run. Each count gives the number of strictly positive differences out of 12 for the adjacent metric. Reranking compares on with off. Splitting compares recursive with fixed windows.}
+\caption{Mean changes over the 12 settings of each retriever. Reranking compares on with off; splitting compares recursive with fixed windows. Each count gives the number of positive differences out of 12 for the adjacent metric. * marks a mean change whose document-level test is significant after Holm correction ($p<.05$).}
 \label{changes}\centering\small\setlength{\tabcolsep}{3.8pt}
-\begin{tabular}{lrrrrrrrr}
-\hline
-&\multicolumn{4}{c}{Reranking}&\multicolumn{4}{c}{Splitting}\\
-Retriever & $\Delta P$ & $n_P$ & $\Delta R$ & $n_R$ & $\Delta P$ & $n_P$ & $\Delta R$ & $n_R$\\\hline
-BM25 & $-.0057$&6&$+.0184$&7&$-.0019$&6&$+.0030$&3\\
-MPNet & $-.0354$&0&$-.1032$&1&$+.0002$&6&$+.0148$&8\\
-LEGAL-BERT & $+.0147$&11&$+.0765$&11&$-.0055$&1&$-.0384$&2\\
-BM25 + MPNet & $-.0411$&0&$-.0579$&1&$+.0062$&9&$+.0315$&8\\
-BM25 + LEGAL-BERT & $-.0043$&4&$-.0284$&4&$-.0027$&2&$-.0065$&3\\\hline
-\end{tabular}
+\input{tables/table_changes.tex}
 \end{table}
 
-Figure~\ref{fig:rerank} shows that the direction of the mean recall change depends on the collection for two systems. Reranking helps BM25 and its fusion with LEGAL-BERT on LegalBench-RAG, while both lose recall on standalone CUAD. Since all standalone CUAD queries come from one contract, this reversal may reflect that agreement rather than the collection. In contrast, dense LEGAL-BERT gains on both collections, and both MPNet systems lose recall on each.
+These averages hide a reversal between the collections (Fig.~\ref{fig:rerank}). Both MPNet systems lose recall on LegalBench-RAG (\res{rrds-lbr-mpnet-r} for MPNet and \res{rrds-lbr-hybmpnet-r} for the fusion, significant in \res{rrds-lbr-mpnet-r-nsigneg} and \res{rrds-lbr-hybmpnet-r-nsigneg} of their 6 settings) and gain on CUAD (\res{rrds-cuad-mpnet-r} and \res{rrds-cuad-hybmpnet-r}). The other three systems gain on both collections. On CUAD, where the cross-encoder only reorders passages of the right contract, every retriever improves. On LegalBench-RAG it reorders candidates from many documents and, for the strongest first stages, demotes more evidence than it promotes.
 
 \begin{figure}[tb]
 \centering\footnotesize\setlength{\unitlength}{1pt}
-\input{reranking.tex}
-\Description{Reranking reduces recall for both MPNet systems and increases it for dense LEGAL-BERT in both collections. BM25 and its fusion with LEGAL-BERT gain on LegalBench-RAG and lose on CUAD.}
+\input{tables/reranking.tex}
+\Description{Reranking reduces recall for both MPNet systems on LegalBench-RAG and increases it for every system on CUAD. BM25, LEGAL-BERT and their fusion gain on both collections.}
 \caption{Change in mean character recall after reranking. Bars to the left of zero indicate losses. Each value averages six paired differences across splitters and cutoffs.}
 \label{fig:rerank}
 \end{figure}
 
-A comparison at the same cutoff illustrates how this reversal affects system selection. On LegalBench-RAG with recursive splitting at $k=5$, MPNet recall falls from .4096 to .1688 after reranking. LEGAL-BERT recall rises from .0396 to .1518. The initial gap of .3700 shrinks to .0170. Comparing just the reranked systems would obscure most of the difference in the original rankings.
+The 75-query sample gave a different picture on CUAD: there, reranking lowered recall for \res{samplerr-cuad-nneg} of the five systems, including BM25 (\res{samplerr-cuad-bm25}) and its fusion with LEGAL-BERT (\res{samplerr-cuad-hyblegalbert}). Its 15 CUAD queries came from one contract and were searched over 15 contracts, so the sample could not support a conclusion about the collection.
+
+A comparison at the same cutoff shows how the first stage shapes the effect. On LegalBench-RAG with recursive splitting at $k=5$, MPNet recall falls from \res{v-lbr-rcts-mpnet-first-k5-r} to \res{v-lbr-rcts-mpnet-rr-k5-r} after reranking, while LEGAL-BERT recall rises from \res{v-lbr-rcts-legalbert-first-k5-r} to \res{v-lbr-rcts-legalbert-rr-k5-r}. Comparing just the reranked systems would obscure most of the difference in the original rankings.
 
 The improvement for LEGAL-BERT implies that some useful passages were available deeper in its candidate lists. We cannot determine how frequently relevant text was missing from the top 50 because the evaluation stops at ten. Measuring candidate recall before rescoring would separate failures of candidate generation from failures of ordering.
 
 \subsection{Passage Boundaries and Retrieval Depth}
-Recursive splitting produced its largest mean recall gain for BM25 with MPNet. The effect differed even between systems sharing the same dense index. For standalone CUAD at five passages without reranking, changing from fixed windows to RCTS raised hybrid recall from .1068 to .2903. For MPNet alone the increase was smaller, from .1817 to .2333. Thus the preferred method at this cutoff changes with the splitter.
+Recursive splitting changed recall much less than reranking (Table~\ref{changes}). It raised precision for every retriever, which is consistent with RCTS passages that end at a separator before the 500-character limit. Its effect on recall depended on the retriever: it lowered recall for dense LEGAL-BERT (\res{sp-legalbert-r-diff}, 95\% CI \res{sp-legalbert-r-ci}), raised it for BM25 (\res{sp-bm25-r-diff}) and for BM25 with MPNet (\res{sp-hybmpnet-r-diff}), and left MPNet unchanged (\res{sp-mpnet-r-diff}, \res{sp-mpnet-r-ci}).
 
 \begin{table}[t]
 \caption{Character precision and recall at three passage budgets with recursive splitting and no reranking. Hybrid combines BM25 and MPNet.}
 \label{depth}\centering\small
-\begin{tabular}{llrrrrrr}
-\hline
-&&\multicolumn{2}{c}{$k=1$}&\multicolumn{2}{c}{$k=5$}&\multicolumn{2}{c}{$k=10$}\\
-Collection & Method & $P$ & $R$ & $P$ & $R$ & $P$ & $R$\\\hline
-LegalBench-RAG & MPNet &.0792&.1056&.0807&.4096&.0597&.5524\\
-& Hybrid &.0821&.1002&.0480&.2405&.0369&.3572\\
-CUAD & MPNet &.0667&.0174&.0605&.2333&.0658&.3930\\
-& Hybrid &.1093&.0386&.1012&.2903&.0560&.3166\\\hline
-\end{tabular}
+\input{tables/table_depth.tex}
 \end{table}
 
-Table~\ref{depth} shows a second reversal when the passage budget changes. On CUAD the hybrid leads on both metrics at five passages. Returning five additional passages increases its recall by .0263, compared with .1597 for MPNet. At ten passages MPNet leads on both metrics. On LegalBench-RAG, MPNet has higher recall at all three cutoffs. An average across cutoffs would hide the CUAD crossover.
+Table~\ref{depth} follows the two leading systems across cutoffs. On LegalBench-RAG, MPNet leads its fusion with BM25 at every cutoff and by a wide margin, \res{v-lbr-rcts-mpnet-first-k10-r} against \res{v-lbr-rcts-hybmpnet-first-k10-r} in recall at ten passages. BM25 alone recovers little evidence when the whole corpus is searched (Table~\ref{weights}), and fusion passes some of its passages on. On CUAD the fusion leads at every cutoff on both metrics. The sample had shown a crossover on CUAD, with the fusion ahead at five passages and MPNet at ten; the full collection does not.
 
 \subsection{Selecting a Configuration for a Fixed Passage Budget}
-A reviewer who can inspect a single passage faces a different choice from a system that can pass ten candidates to a reader. To examine this distinction, we compare all 20 combinations of splitter, retriever and ranking mode separately for each collection and cutoff. Table~\ref{best} lists the configurations attaining the largest observed precision or recall. Selecting and evaluating on the same sample makes these maxima optimistic estimates of future performance.
+A reviewer who can inspect a single passage faces a different choice from a system that can pass ten candidates to a reader. To examine this distinction, we compare all 20 combinations of splitter, retriever and ranking mode separately for each collection and cutoff. Table~\ref{best} lists the configurations attaining the largest observed precision or recall. Selecting and evaluating on the same queries makes these maxima optimistic estimates of future performance.
 
 \begin{table}[tb]
-\caption{Best observed configurations at each cutoff. All retained their first-stage ranking. The final column identifies the metric maximized by each row.}
+\caption{Best observed configurations at each cutoff. The final column identifies the metric maximized by each row.}
 \label{best}\centering\small
-\begin{tabular}{lrllrrl}
-\hline
-Collection & $k$ & Splitter & Retriever & $P$ & $R$ & Best for\\\hline
-LegalBench-RAG &1&Fixed&BM25 + MPNet&.0960&.1347&Both\\
-&5&RCTS&MPNet&.0807&.4096&Both\\
-&10&RCTS&MPNet&.0597&.5524&Both\\\hline
-CUAD &1&Fixed&BM25 + MPNet&.1229&.0625&$P$\\
-&1&Fixed&BM25 + LEGAL-BERT&.0120&.0667&$R$\\
-&5&RCTS&BM25 + MPNet&.1012&.2903&Both\\
-&10&RCTS&MPNet&.0658&.3930&Both\\\hline
-\end{tabular}
+\input{tables/table_best.tex}
 \end{table}
 
-At one passage, both collections favor fixed windows with BM25 and MPNet for precision. On standalone CUAD the highest recall comes from combining BM25 with LEGAL-BERT instead. The gain in recall is .0042, accompanied by a drop in precision from .1229 to .0120. This disparity is possible because a short annotation can account for a large fraction of the relevant text for one query while occupying very little of a retrieved passage. The aggregate scores alone cannot establish whether short annotations explain this particular difference.
+On LegalBench-RAG, recursive splitting with MPNet alone attains the highest precision and recall at every cutoff. On CUAD the highest precision always comes from the original ranking of recursive splitting with BM25 and MPNet, while the highest recall comes from a reranked configuration at every cutoff. Thus \res{best-nrerank} of the \res{best-nrows} rows of Table~\ref{best} are reranked, all of them for CUAD recall. The cross-encoder can improve on the strongest first stage when it orders passages within a known document, but not when it must also choose among documents. Improving a given first stage and outperforming the strongest alternative remain separate criteria, and which one reranking meets depends on the task.
 
-At ten passages, both collections favor recursive splitting with MPNet alone on both metrics. For LegalBench-RAG, increasing the budget from five to ten with this configuration adds .1428 recall at a cost of .0210 precision. On CUAD, the same change increases both scores. Precision need not decrease with depth because later passages can contain a larger fraction of relevant characters than earlier ones.
-
-Across the six collection and cutoff pairs, no reranked configuration achieves the highest value of either metric. This result is compatible with the gains for dense LEGAL-BERT in Table~\ref{changes}. Improving a given first stage and outperforming the strongest alternative are separate criteria. A team maintaining a fixed legal encoder might benefit from rescoring even when a team free to replace the encoder would choose a different first stage.
 \section{Discussion and Limitations}
-Thakur et al.~\cite{beir} found that rerankers performed well on average across diverse retrieval tasks. Our paired comparisons ask a narrower question. How much does the same cross-encoder change the quality of each initial ranking? For MPNet, mean recall falls on both collections even though the first stage already leads on average. For LEGAL-BERT, the gains suggest that the cross-encoder can recover useful candidates from lower ranks. Althammer et al.~\cite{coliee} fine-tuned their reranker on legal case summaries. Evaluating a legally adapted reranker on the same candidate lists would help test whether the losses observed here persist after adaptation.
+Thakur et al.~\cite{beir} found that rerankers performed well on average across diverse retrieval tasks. Our paired comparisons ask a narrower question. How much does the same cross-encoder change the quality of each initial ranking? For MPNet, mean recall falls on LegalBench-RAG, where the first stage already leads, and rises on CUAD. For LEGAL-BERT, the gains on both collections suggest that the cross-encoder can recover useful candidates from lower ranks. Althammer et al.~\cite{coliee} fine-tuned their reranker on legal case summaries. Evaluating a legally adapted reranker on the same candidate lists would help test whether the losses observed here persist after adaptation.
 
-Qu et al.~\cite{qu} found that semantic segmentation offered inconsistent benefits across tasks. Our results show a related dependency even with a simple separator rule. Recursive splitting increased recall in eight of twelve comparisons for BM25 with MPNet and only two of twelve for dense LEGAL-BERT. Since our splitter uses no semantic model, these findings concern the interaction between passage boundaries and ranking. They leave open whether a model that recognizes clause boundaries would improve either system.
+Qu et al.~\cite{qu} found that semantic segmentation offered inconsistent benefits across tasks. Our results show a related dependency even with a simple separator rule: recursive splitting raised recall for BM25 and lowered it for dense LEGAL-BERT. Since our splitter uses no semantic model, these findings concern the interaction between passage boundaries and ranking. They leave open whether a model that recognizes clause boundaries would improve either system.
 
-The results suggest a practical evaluation sequence for a contract retrieval system. Start with a sentence encoder and measure the amount of evidence available at the intended review depth. Compare fusion at that same depth, then test whether rescoring improves the chosen first stage. In the CUAD example, selecting the hybrid at five passages and automatically adding the cross-encoder would lower recall from .2903 to .1157. This loss exceeds the gain obtained by switching from dense retrieval to fusion.
+The results suggest a practical evaluation sequence for a contract retrieval system. Start with a sentence encoder and measure the amount of evidence available at the intended review depth. Compare fusion at that same depth, then test whether rescoring improves the chosen first stage. On LegalBench-RAG, adding the cross-encoder to MPNet with recursive splitting at five passages lowers recall from \res{v-lbr-rcts-mpnet-first-k5-r} to \res{v-lbr-rcts-mpnet-rr-k5-r}; on CUAD, adding it to the fusion with fixed windows raises recall from \res{v-cuad-fixed-hybmpnet-first-k5-r} to \res{v-cuad-fixed-hybmpnet-rr-k5-r}. The same component can be harmful in one setting and the best choice in another.
 
-Several explanations remain open. A cross-encoder trained on general passage relevance may reward a passage that answers a question in broad terms even when the annotation targets a particular contractual qualification. Alternatively, two candidates may express similar content but differ in how closely their boundaries match an annotation. Distinguishing these possibilities requires inspecting displaced passages alongside the annotated text. Aggregate overlap scores cannot identify the reason for a demotion.
+Several explanations remain open. A cross-encoder trained on general passage relevance may reward a passage that answers a question in broad terms even when the annotation targets a particular contractual qualification. Alternatively, two candidates may express similar content but differ in how closely their boundaries match an annotation. Distinguishing these possibilities requires inspecting displaced passages alongside the annotated text. Overlap scores cannot identify the reason for a demotion.
 
 Recursive splitting changes the length of passages, their lexical content and the number of candidates. A shorter passage containing the same evidence improves precision mechanically. For example, capturing 50 relevant characters in a 250-character passage gives twice the precision of capturing them in a 500-character window. A useful follow-up would hold the total character budget constant and merge overlapping intervals before scoring. Reporting both the original and deduplicated measures would quantify how much repeated evidence affects the comparison.
 
-The document selection procedure retains the target documents. Additional documents with similar wording could change the rankings. The standalone CUAD results are especially sensitive: all 15 questions come from one contract, and each contributes one fifteenth of a configuration mean. Because CUAD questions do not name a contract, their difficulty also depends on how many contracts are searched. The CUAD findings, in particular the direction of the reranking effect, should therefore be read as a case study of a single agreement. Query-level observations would permit paired uncertainty estimates with resampling by document. The available configuration means do not support such estimates. We also make no inference about the accuracy of generated answers or the completeness of a legal review.
+We search LegalBench-RAG over its whole corpus but each CUAD question only within its own contract, so the two collections differ in task as well as in text. Standalone CUAD and the CUAD component of LegalBench-RAG share contracts and are not independent evidence. The 75-query sample shows how much a small sample can mislead: with all its CUAD queries drawn from one contract, it reversed the direction of reranking for most systems on that collection. We also make no inference about the accuracy of generated answers or the completeness of a legal review.
 
 \section{Conclusion}
-Across three experimental runs, MPNet obtained the highest average character precision and recall. The cross-encoder reduced precision in every matched MPNet comparison while improving it in eleven of twelve comparisons for mean-pooled LEGAL-BERT. Passage boundaries and retrieval depth also changed which method performed best on standalone CUAD, although those queries all come from one contract. These findings support testing the complete ranking sequence at the intended passage budget before adopting a more complex system.
+On all LegalBench-RAG and CUAD queries, MPNet obtained the highest average character precision and recall, although its fusion with BM25 led when each question was searched within its own contract. The same cross-encoder improved BM25 and LEGAL-BERT on both collections, but MPNet only on CUAD, and a reranked configuration gave the best recall at every cutoff on CUAD and at none on LegalBench-RAG. A small sample reversed several of these findings. These results support testing the complete ranking sequence on enough documents at the intended passage budget before adopting a more complex system.
 
 \begin{thebibliography}{12}
 \bibitem{cuad} Hendrycks, D., Burns, C., Chen, A., Ball, S.: CUAD: An expert-annotated NLP dataset for legal contract review. In: NeurIPS Datasets and Benchmarks (2021)

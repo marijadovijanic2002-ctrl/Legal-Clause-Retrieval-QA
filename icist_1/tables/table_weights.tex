@@ -1,0 +1,12 @@
+\begin{tabular}{lrrrrrr}
+\hline
+&\multicolumn{2}{c}{LegalBench-RAG}&\multicolumn{2}{c}{CUAD}&\multicolumn{2}{c}{Query-weighted}\\
+Retriever & $P$ & $R$ & $P$ & $R$ & $P$ & $R$\\
+\hline
+BM25 & .0092 & .0469 & .0942 & .3569 & .0511 & .1998\\
+MPNet & .0511 & .1936 & .0946 & .3578 & .0726 & .2746\\
+LEGAL-BERT & .0059 & .0225 & .0601 & .2551 & .0326 & .1372\\
+BM25 + MPNet & .0218 & .1031 & .1007 & .3784 & .0607 & .2389\\
+BM25 + LEGAL-BERT & .0097 & .0451 & .0841 & .3308 & .0464 & .1860\\
+\hline
+\end{tabular}
