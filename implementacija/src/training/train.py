@@ -27,6 +27,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
+import torch
 import yaml
 from sentence_transformers import (
     SentenceTransformer,
@@ -155,6 +156,9 @@ def train(
 
     steps = max_steps if max_steps > 0 else (len(rows) // batch_size) * t["epochs"]
     eval_steps = max(1, steps // (t["evals_per_epoch"] * t["epochs"]))
+    # Mixed precision on a GPU (bf16 where supported), full precision on CPU.
+    bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+    fp16 = torch.cuda.is_available() and not bf16
     args = SentenceTransformerTrainingArguments(
         output_dir=str(out / "checkpoints"),
         max_steps=steps,
@@ -164,6 +168,8 @@ def train(
         weight_decay=t["weight_decay"],
         seed=seed,
         data_seed=seed,
+        bf16=bf16,
+        fp16=fp16,
         batch_sampler=BatchSamplers.NO_DUPLICATES,
         # Full batches only: otherwise repeated questions leave many small
         # batches, more than the sampler reports, and an epoch is cut short.
@@ -198,6 +204,7 @@ def train(
         "train_pairs": len(rows),
         "steps": steps,
         "batch_size": batch_size,
+        "precision": "bf16" if bf16 else "fp16" if fp16 else "fp32",
         "dev_queries": len(dev_queries),
         "dev_metric": evaluator.primary_metric,
         "dev_before": before,
