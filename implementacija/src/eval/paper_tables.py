@@ -337,27 +337,33 @@ def figure1_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> st
     best = chars.groupby("retriever")["recall_unique"].mean().idxmax()
     data = chars[chars["retriever"] == best]
 
-    plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False})
-    fig, axes = plt.subplots(1, len(DATASETS), figsize=(3.4 * len(DATASETS), 2.8))
+    # Drawn at the LNCS text width (12.2 cm) so that LaTeX does not scale it and the 8 pt text stays 8 pt.
+    plt.rcParams.update({
+        "font.size": 8, "axes.spines.top": False, "axes.spines.right": False,
+        "pdf.fonttype": 42, "svg.fonttype": "none",
+    })
+    fig, axes = plt.subplots(1, len(DATASETS), figsize=(4.8, 2.4))
     for ax, dataset in zip(axes, DATASETS):
         for chunking in CHUNKINGS:
             rows = data[(data["dataset"] == dataset) & (data["chunking"] == chunking)].sort_values("depth")
             if rows.empty:
                 continue
             color, marker = SERIES[chunking]
-            ax.plot(rows["depth"], rows["recall_unique"], color=color, marker=marker, markersize=5, linewidth=2,
+            ax.plot(rows["depth"], rows["recall_unique"], color=color, marker=marker, markersize=4, linewidth=1.5,
                     label=CHUNKING_NAMES[chunking])
-        ax.set_title(f"{DATASET_NAMES[dataset]} ({scope_of[dataset]} scope)", fontsize=9)
+        ax.set_title(f"{DATASET_NAMES[dataset]} ({scope_of[dataset]} scope)", fontsize=8)
         ax.set_xlabel("Character budget B")
         ax.set_xticks(sorted(data["depth"].unique()))
         ax.set_ylim(bottom=0)
         ax.grid(axis="y", color="#e5e5e5", linewidth=0.6)
         ax.tick_params(colors="#555555")
     axes[0].set_ylabel(r"$R_{unique}$ at budget B")
-    axes[-1].legend(title=f"{RETRIEVER_NAMES[best]}, no rerank", frameon=False, fontsize=8, title_fontsize=8)
-    fig.tight_layout()
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels),  # retriever named in the caption
+               frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0))
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     for ext in ("png", "svg", "pdf"):
-        fig.savefig(out / f"figure1_budget.{ext}", dpi=300)
+        fig.savefig(out / f"figure1_budget.{ext}", dpi=600)
     plt.close(fig)
     return best
 
