@@ -2,7 +2,7 @@
 
 Studija pronalaženja pravnih dokaza na nivou karaktera (chunking, retrieveri, reranking) na LegalBench-RAG i CUAD. Autori: Janko Tufegdžić, Matija Dodović, Marija Dovijanić, Dražen Drašković (ETF Beograd).
 
-- **Plan istraživanja:** [docs/plan_istrazivanja.pdf](docs/plan_istrazivanja.pdf). Za svaki korak navodi cilj, korake, izlaz i uslov „Gotovo kada“; korake za rad 2 (O1–O4, O8) opisuju strane 13–15, a korake za časopis strane 16–24. Pročitaj opis koraka pre nego što ga počneš.
+- **Plan istraživanja:** [docs/updated_plan.pdf](docs/updated_plan.pdf) je važeća verzija: original [docs/plan_istrazivanja.pdf](docs/plan_istrazivanja.pdf) sa istim stranama, bez rokova u tekstu i sa kasnijim odlukama (O8.3 u časopisu). Za svaki korak navodi cilj, korake, izlaz i uslov „Gotovo kada“; korake za rad 2 (O1–O4, O8) opisuju strane 13–15, a korake za časopis strane 16–24. Pročitaj opis koraka pre nego što ga počneš.
 - **Rad 1** („When Does Reranking Help?“, gotov, ide na ICIST 2027): `rad.pdf` na grani `icist2027`. Jednačina 2 (P_k, R_k), jednačina 3 (R_unique) i tabele 1–5 su referenca za ovaj kod.
 - **Rok za rad 2:** 1. 2. 2027, strog. Springer LNCS šablon (`icist_2/`), 8–16 strana.
 
@@ -66,7 +66,7 @@ Okruženje: pravi runovi idu na Linux mašini sa RTX 5090, koju pokreće tim po 
 | O2 | R_unique i budžet karaktera | Janko i Matija | O1 | Gotovo: tabele za oba runa, u radu tabela 2 i slika 1 |
 | O3 | Statistika | Janko i Matija | O1, O2 | Gotovo: 100.000 permutacija za oba runa; provera zaključaka rada 1 u Odlukama (O3.6) |
 | O4 | Candidate recall pre reranka | Janko i Matija | O1 | Gotovo: tabele 4a i 4b rada 2 |
-| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi; parser ispravljen za ContractNLI i proveren na LegalBench-RAG-u; zip za O8.3 spreman, recenzenti nisu određeni; runovi gotovi, rezultati u tabeli 3 rada 2 |
+| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi; parser ispravljen za ContractNLI i proveren na LegalBench-RAG-u; O8.3 (ručna provera granica) prebačen u časopis, uz A3; runovi gotovi, rezultati u tabeli 3 rada 2 |
 | O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | Gotovo za rad 2: ceo skup, runovi `paper2-corpus` i `paper2-doc-fixed`; rezultati po pod-skupu u tabeli 6 rada (`src/eval/subsets.py`) |
 | O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
 
@@ -148,8 +148,14 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - `python -m src.eval.paper1_tables --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed --sample runs/paper1-repro --n-perm 100000 --out runs/paper1-tables --latex-out ../icist_1/tables` piše `icist_1/tables/` (numbers.tex, četiri tabele, pet slika u stilu rada 2; `--reuse-stats` preskače statistiku); log `runs/paper1_tables.log`. Tekst rada 1 ide kroz `\res`; `plots.py`, `results.csv` i stari `recall.tex`/`reranking.tex` su uklonjeni. `icist_1/rad.pdf` je stara verzija.
   - Statistika po dokumentu (bootstrap, 100.000 zamena znaka, Holm) računa se samo nad ovom mrežom.
   - Šta se promenilo u odnosu na uzorak: MPNet i dalje vodi ukupno, ali na CUAD-u vodi BM25+MPNet; rerank pomaže BM25, LEGAL-BERT i BM25+LEGAL-BERT na obe kolekcije, a oba MPNet sistema gube na LBR-u i dobijaju na CUAD-u; za CUAD recall najbolja konfiguracija je rerankovana na sve tri dubine; nema obrta između k = 5 i k = 10 na CUAD-u. RCTS i dalje smanjuje recall LEGAL-BERT-a (značajno) i podiže preciznost svim retrieverima.
-  - `reference/paper1_reported.csv` i O1 i dalje važe za originalni uzorak. Rad 2 je usklađen: više ne kaže da rad 1 radi na uzorku. Dražen treba da pregleda.
+  - `reference/paper1_reported.csv` i O1 i dalje važe za originalni uzorak. Rad 2 je usklađen: više ne kaže da rad 1 radi na uzorku. Dražen je saglasan (odluka ispod).
 - **Radovi se međusobno ne citiraju (18. 12. 2026, po želji Matije).** Rad 2 više ne citira rad 1 (`paper1` je izbačen iz `refs.bib`, „earlier study“ je preformulisano), a rad 1 ne pominje rad 2. Oba rada stoje samostalno.
+- **Dražen je saglasan sa oba rada (18. 12. 2026, preneo Matija).** U rad 1 i rad 2 se ništa više ne dodaje; novi rezultati i provere idu u časopis.
+- **O8.3 prebačen u časopis (18. 12. 2026, odlučio Matija).** Ručna provera granica na 20 dokumenata po pod-skupu ne radi se za rad 2, nego uz A3, koji radi na istom parseru i već ima ručnu proveru na 20 ugovora.
+  - Razlog: rezultati rada 2 mere se prema gold spanovima, pa greške parsera samo smanjuju rezultat strukturnih varijanti; stopa fragmentacije već meri granice automatski na svim spanovima; uslov „Gotovo kada“ za O8 ne traži ručnu proveru.
+  - Rad 2 u Limitations kaže da granice nisu ručno proverene i da je to ostavljeno za dalji rad. `icist_2/paper2.pdf` treba ponovo prevesti u Overleaf-u.
+  - U planu su izmenjeni struktura rada 2, tabela rizika rada 2, korak 3 u O8 i korak 4 u A3.
+- **`docs/updated_plan.pdf` se pravi izmenom originalnog PDF-a (18. 12. 2026),** da izgled ostane isti: tekst se menja u samim stranama, fontovima iz dokumenta. Skripte i slika grafa su u `implementacija/runs/updated_plan_tools/` (van gita; traže PyMuPDF), log je `runs/updated_plan.log`. Original `docs/plan_istrazivanja.pdf` se ne menja.
 - **O8, parser na LegalBench-RAG-u (17. 12. 2026):**
   - Svih 95 ContractNLI ugovora pišu odredbu po redu, bez praznih redova. Granica posle praznog reda tu ne postoji, pa 66 od 95 dokumenata nije imalo nijednu granicu i `struct_b` je vraćao ceo NDA.
   - Ispravka: dokument bez ijednog praznog reda počinje blok na svakom redu; višeslojni brojevi smeju da se završe zagradom („1.1)“). Menja se samo 92 ContractNLI dokumenta; CUAD i MAUD su identični, pa brojevi za CUAD iznad važe.
@@ -164,5 +170,5 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Kod MAUD-a A pomaže malo, jer su njegovi spanovi dugi; kod PrivacyQA ni B ne pomaže, jer spanovi prelaze više pasusa.
 - **O8.3, ručna provera granica:**
   - Zip je u `implementacija/annotations/o8_3_provera_granica.zip`: 87 dokumenata (20 po pod-skupu, PrivacyQA svih 7), uputstvo na srpskom, `pregled.csv` za raspodelu i podešavanja za VS Code. Izvoz je napravljen sa `--seed 0` iz commita `0416f6d`.
-  - Obim je oko 3.270 strana, od čega MAUD oko 2.290, a parser je postavio 12.146 oznaka. Ko radi proveru još nije određeno.
+  - Obim je oko 3.270 strana, od čega MAUD oko 2.290, a parser je postavio 12.146 oznaka. Ko radi proveru još nije određeno; radi se za časopis, ne za rad 2 (odluka iznad).
   - Vraćeni folder se ocenjuje sa `python -m src.chunking.boundary_review score --out <folder>/boundaries`, kada su svi fajlovi u `pregled.csv` označeni kao gotovi.

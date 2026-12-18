@@ -199,7 +199,7 @@ Reranking lowers MPNet recall in every source, most on ContractNLI (\res{sub-con
 
 \paragraph{Why clauses and not provisions.} Whole provisions keep the evidence together but spend the budget on text around it, and with a mean length of \res{len-lbr-b} characters on LegalBench-RAG and \res{len-cuad-b} on CUAD only a few of them fit into a budget of 2,500. Clauses of at most 500 characters split fewer gold spans than fixed windows of the same size and leave the budget for more places in the document. Parent--child retrieval keeps A's ranking but returns B's provisions, and in our setting it inherits B's cost. Cutting the provision around the retrieved clause, rather than from its start, may change this.
 
-\paragraph{Limitations.} Neither the encoders nor the reranker are adapted to legal text. Parser boundaries are checked by hand only on a sample, and that check is not yet complete. Standalone CUAD and the CUAD part of LegalBench-RAG share contracts, so the two collections are not independent evidence. We measure retrieval only, not the answers a language model would generate from the retrieved text.
+\paragraph{Limitations.} Neither the encoders nor the reranker are adapted to legal text. Parser boundaries are not verified by hand; a manual check of their precision and recall is left for future work. Standalone CUAD and the CUAD part of LegalBench-RAG share contracts, so the two collections are not independent evidence. We measure retrieval only, not the answers a language model would generate from the retrieved text.
 
 \section{Conclusion}
 
