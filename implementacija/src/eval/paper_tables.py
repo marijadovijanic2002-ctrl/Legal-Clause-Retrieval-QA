@@ -1,7 +1,7 @@
 """Tables and the figure for paper 2, read only from the runs' tables/.
 
     python -m src.eval.paper_tables --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed \\
-        --out runs/paper-tables/main --latex-out ../paper/generated   # main results; the paper's files copied to paper/
+        --out runs/paper-tables/main --latex-out ../paper/tables   # main results; the paper's files copied to paper/
     python -m src.eval.paper_tables ... --other-scope --out runs/paper-tables/other   # each dataset's other scope
 
 Each dataset is read from the run of its main retrieval scope (decided
@@ -86,7 +86,7 @@ def reader(run_of: dict[str, Path]) -> Reader:
 # --- output ---------------------------------------------------------------
 
 
-# The files rad2.tex includes; only these are copied into the paper folder.
+# The files main.tex includes; only these are copied into the paper folder.
 PAPER_FILES = [
     "numbers.tex", "table1_fragmentation.tex", "table2_compact.tex", "table3_chunking.tex",
     "table4a_candidates.tex", "table4b_compact.tex", "table5_compact.tex", "table6_subsets.tex", "figure1_budget.pdf",

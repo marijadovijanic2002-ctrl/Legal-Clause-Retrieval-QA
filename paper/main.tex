@@ -1,6 +1,6 @@
 % Paper 2 for ICIST 2027, Springer LNCS template (llncs.cls).
-% Tables and numbers come from implementacija/src/eval/paper_tables.py --latex-out ../paper/generated
-% (written to generated/); never type a result in by hand.
+% Tables, numbers and the figure in tables/ come from implementacija/src/eval/paper_tables.py
+% (--latex-out ../paper/tables); never type a result in by hand.
 \documentclass[runningheads]{llncs}
 \usepackage[T1]{fontenc}
 \usepackage{newtxtext}
@@ -16,7 +16,7 @@
 % TODO markers for parts that wait for results; remove before submission.
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \newcommand{\Runique}{R^{\mathrm{unique}}}
-\input{generated/numbers.tex}
+\input{tables/numbers.tex}
 
 \begin{document}
 
@@ -115,7 +115,7 @@ Table~\ref{tab:fragmentation} shows how often a gold span fits inside a single p
 \caption{Share of gold spans that lie inside one passage, per splitter and sub-collection (LBR: LegalBench-RAG; CNLI: ContractNLI; PQA: PrivacyQA), and mean passage length in characters. C returns B's provisions.}
 \label{tab:fragmentation}
 \centering\scriptsize\setlength{\tabcolsep}{4pt}
-\input{generated/table1_fragmentation.tex}
+\input{tables/table1_fragmentation.tex}
 \end{table}
 
 \subsection{Double Credit and Equal Budgets (RQ1)}
@@ -126,14 +126,14 @@ Table~\ref{tab:double-credit} repeats the two comparisons of the earlier study, 
 \caption{Mean paired difference in recall at $k \in \{1,5,10\}$ for reranking (on minus off, over fixed windows and RCTS) and for RCTS minus fixed windows, under $R_k$ and $\Runique$; \emph{flips} counts settings at depth $k$ whose sign differs between the two measures. LegalBench-RAG in corpus scope, CUAD in document scope.}
 \label{tab:double-credit}
 \centering\scriptsize\setlength{\tabcolsep}{4pt}
-\input{generated/table2_compact.tex}
+\input{tables/table2_compact.tex}
 \end{table}
 
 The number of passages matters more than double counting. At $k=10$ the best configuration on LegalBench-RAG is \res{best-lbr-k-10} ($\Runique = \res{bestval-lbr-k-10}$), and MPNet with B reaches \res{ru-lbr-mpnet-b-first-k10} against \res{ru-lbr-mpnet-a-first-k10} with A. Both long-passage variants simply return more text. At an equal budget the order reverses (Fig.~\ref{fig:budget}): the best configuration at every budget is \res{best-lbr-chars-2500}, and at $B=2500$ MPNet reaches \res{ru-lbr-mpnet-a-first-chars2500} with A, \res{ru-lbr-mpnet-b-first-chars2500} with B and \res{ru-lbr-mpnet-c-first-chars2500} with C. On CUAD the pattern is the same: C leads at depth $k$ (\res{best-cuad-k-10}) and A at every budget (\res{best-cuad-chars-2500}). A comparison at fixed $k$ therefore favours whichever splitter has the longest passages.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\textwidth]{generated/figure1_budget.pdf}
+\includegraphics[width=\textwidth]{tables/figure1_budget.pdf}
 \caption{Distinct recall $\Runique$ against the character budget for each splitter, MPNet without reranking.}
 \label{fig:budget}
 \end{figure}
@@ -143,10 +143,10 @@ The number of passages matters more than double counting. At $k=10$ the best con
 Table~\ref{tab:chunking} compares each splitter with fixed windows at $B=2500$. On LegalBench-RAG, A improves the two retrievers that contain MPNet: by \res{t3-lbr-mpnet-a-diff} (95\% CI \res{t3-lbr-mpnet-a-ci}) for MPNet and \res{t3-lbr-hybmpnet-a-diff} for its hybrid, more than RCTS does (\res{t3-lbr-mpnet-rcts-diff} and \res{t3-lbr-hybmpnet-rcts-diff}). For BM25, LEGAL-BERT and their hybrid no splitter differs significantly from fixed windows; \res{t3sig-lbr} of \res{t3all-lbr} comparisons are significant after Holm correction. On CUAD, \res{t3sig-cuad} of \res{t3all-cuad} are. A and RCTS improve every retriever except LEGAL-BERT with RCTS, and A gives the largest gain for MPNet (\res{t3-cuad-mpnet-a-diff}), its hybrid (\res{t3-cuad-hybmpnet-a-diff}) and BM25+LEGAL-BERT (\res{t3-cuad-hyblegalbert-a-diff}). B, which keeps whole provisions, is worse than fixed windows for BM25 (\res{t3-cuad-bm25-b-diff}) and BM25+MPNet (\res{t3-cuad-hybmpnet-b-diff}) and never significantly better. C stays below A for every retriever.
 
 \begin{table}[t]
-\caption{Each splitter minus fixed windows in $\Runique$ at budget $B=2500$, without reranking. * marks Holm-adjusted $p<0.05$ (document-level sign-flip test, 100,000 permutations). Intervals are in the generated long table.}
+\caption{Each splitter minus fixed windows in $\Runique$ at budget $B=2500$, without reranking. * marks Holm-adjusted $p<0.05$ (document-level sign-flip test, 100,000 permutations).}
 \label{tab:chunking}
 \centering\footnotesize
-\input{generated/table3_chunking.tex}
+\input{tables/table3_chunking.tex}
 \end{table}
 
 \subsection{What the Reranker Receives (RQ3)}
@@ -157,7 +157,7 @@ Table~\ref{tab:candidates} gives candidate recall before reranking. Since candid
 \caption{Candidate recall: $\Runique$ of the first-stage top $n \in \{20, 50, 100\}$ before reranking.}
 \label{tab:candidates}
 \centering\scriptsize\setlength{\tabcolsep}{4pt}
-\input{generated/table4a_candidates.tex}
+\input{tables/table4a_candidates.tex}
 \end{table}
 
 Table~\ref{tab:rerank} decomposes the effect of reranking at $B=2500$. On LegalBench-RAG the cross-encoder lowers MPNet's recall with A from \res{rr-lbr-mpnet-a-recallfirst} to \res{rr-lbr-mpnet-a-recallrerank}: it lifts \res{rr-lbr-mpnet-a-gained} of the gold text into the budget and pushes out \res{rr-lbr-mpnet-a-lost}. Of the text still missing, \res{rr-lbr-mpnet-a-missedcandidates} never reached the reranker and \res{rr-lbr-mpnet-a-missedorder} did but stayed below the cut. For LEGAL-BERT the reranker gains more than it loses, but \res{rr-lbr-legalbert-a-missedcandidates} of the gold text is not among its candidates. On CUAD in document scope the reranker improves every retriever, most of all LEGAL-BERT (\res{rr-cuad-legalbert-a-recallfirst} to \res{rr-cuad-legalbert-a-recallrerank} with A). With whole provisions the missing text shifts from candidates to order: for MPNet on LegalBench-RAG missed order rises to \res{rr-lbr-mpnet-b-missedorder} with B.
@@ -166,18 +166,18 @@ Table~\ref{tab:rerank} decomposes the effect of reranking at $B=2500$. On LegalB
 \caption{Reranking decomposed at $B=2500$ for fixed windows and A: recall before (\emph{first}) and after reranking, gold text the reranker lifted into (\emph{gained}) or pushed out of (\emph{lost}) the budget, and missing text that was not among the top 50 candidates or was below the cut.}
 \label{tab:rerank}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
-\input{generated/table4b_compact.tex}
+\input{tables/table4b_compact.tex}
 \end{table}
 
 \subsection{Corpus and Document Scope}\label{sec:scope}
 
-Table~\ref{tab:scope} shows both scopes. Restricting the search to the query's document raises every configuration. On LegalBench-RAG the gain is smallest for MPNet (\res{scope-lbr-mpnet-fixed-corpus} to \res{scope-lbr-mpnet-fixed-document} with fixed windows) and largest for LEGAL-BERT (\res{scope-lbr-legalbert-fixed-corpus} to \res{scope-lbr-legalbert-fixed-document}). On CUAD corpus scope is close to zero for every retriever (\res{scope-cuad-mpnet-fixed-corpus} for MPNet): the 6,702 CUAD queries use 41 question texts, one per clause category, and none names its contract, so every contract with the category is an equally good answer. We therefore report CUAD in document scope and LegalBench-RAG, whose questions name the contract, in corpus scope. The conclusions on splitters hold in the other scope of LegalBench-RAG as well, where A improves all retrievers except BM25+LEGAL-BERT significantly (generated tables).
+Table~\ref{tab:scope} shows both scopes. Restricting the search to the query's document raises every configuration. On LegalBench-RAG the gain is smallest for MPNet (\res{scope-lbr-mpnet-fixed-corpus} to \res{scope-lbr-mpnet-fixed-document} with fixed windows) and largest for LEGAL-BERT (\res{scope-lbr-legalbert-fixed-corpus} to \res{scope-lbr-legalbert-fixed-document}). On CUAD corpus scope is close to zero for every retriever (\res{scope-cuad-mpnet-fixed-corpus} for MPNet): the 6,702 CUAD queries use 41 question texts, one per clause category, and none names its contract, so every contract with the category is an equally good answer. We therefore report CUAD in document scope and LegalBench-RAG, whose questions name the contract, in corpus scope. The conclusions on splitters hold in the other scope of LegalBench-RAG as well, where A improves all retrievers except BM25+LEGAL-BERT significantly.
 
 \begin{table}[t]
 \caption{$\Runique$ at $B=2500$ without reranking in corpus (\emph{cor}) and document (\emph{doc}) scope, for fixed windows and A.}
 \label{tab:scope}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
-\input{generated/table5_compact.tex}
+\input{tables/table5_compact.tex}
 \end{table}
 
 \subsection{Results per Sub-collection}
@@ -190,7 +190,7 @@ Reranking lowers MPNet recall in every source, most on ContractNLI (\res{sub-con
 \caption{LegalBench-RAG per source in corpus scope, $\Runique$ at $B=2500$: A minus fixed windows (A $-$ F) without reranking, and reranking on minus off with A. Queries/documents: ContractNLI \res{subq-contractnli}/\res{subdocs-contractnli}, CUAD part \res{subq-lbrcuad}/\res{subdocs-lbrcuad}, MAUD \res{subq-maud}/\res{subdocs-maud}, PrivacyQA \res{subq-privacyqa}/\res{subdocs-privacyqa}. * marks Holm-adjusted $p<0.05$ within each kind of comparison (document-level sign-flip test, 100,000 permutations; exact for PrivacyQA).}
 \label{tab:subsets}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
-\input{generated/table6_subsets.tex}
+\input{tables/table6_subsets.tex}
 \end{table}
 
 \section{Discussion and Limitations}
