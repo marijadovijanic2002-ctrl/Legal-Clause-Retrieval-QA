@@ -1,0 +1,158 @@
+# Legal Clause Retrieval: rad 2 za ICIST 2027 i časopis AI and Law
+
+Studija pronalaženja pravnih dokaza na nivou karaktera (chunking, retrieveri, reranking) na LegalBench-RAG i CUAD. Autori: Janko Tufegdžić, Matija Dodović, Marija Dovijanić, Dražen Drašković (ETF Beograd).
+
+- **Plan istraživanja:** [docs/plan_istrazivanja.pdf](docs/plan_istrazivanja.pdf). Za svaki korak navodi cilj, korake, izlaz i uslov „Gotovo kada“; korake za rad 2 (O1–O4, O8) opisuju strane 13–15, a korake za časopis strane 16–24. Pročitaj opis koraka pre nego što ga počneš.
+- **Rad 1** („When Does Reranking Help?“, gotov, ide na ICIST 2027): `rad.pdf` na grani `icist2027`. Jednačina 2 (P_k, R_k), jednačina 3 (R_unique) i tabele 1–5 su referenca za ovaj kod.
+- **Rok za rad 2:** 1. 2. 2027, strog. Springer LNCS šablon (`paper/`), 8–16 strana.
+
+## Pravila rada
+
+- Odgovaraj na srpskom; kod, komentari i commit poruke na engleskom.
+- Do 1. 2. 2027 prioritet su koraci za rad 2 (O1–O4, O8). Korake za časopis ne počinji pre toga, osim ako se izričito traži.
+- Pre početka koraka proveri da su njegove zavisnosti gotove (tabela ispod).
+- Ne menjaj gold spanove, evaluacioni uzorak ni definicije metrika bez izričitog odobrenja.
+- Dokumenti iz evaluacionih kolekcija nikad ne ulaze u trening ni u izbor hiperparametara. Samostalni CUAD i CUAD deo LegalBench-RAG-a dele izvorne ugovore, pa se iz treninga isključuju oba.
+- Postojeće runove u `runs/` ne briši i ne prepisuj (runner to i odbija bez `--resume`).
+- Brojevi u tabelama i tekstu rada dolaze iz skripti nad `runs/`; nikad ih ne unosi ručno.
+- Samo lokalni modeli. Ne pokreći ništa što zove OpenAI ili drugi API sa modelima u oblaku (`src/generation`, `src/extraction`, `run_generation_eval`, QA u demo aplikaciji), niti koristi `OPENAI_API_KEY`. Retrieval i reranking već rade lokalno.
+- Sve što se pokreće (runovi, provere, skripte, preuzimanja) piše log u fajl dok radi, ne samo na kraju: napredak (koliko je urađeno od ukupno), međurezultati i greške, sa `flush` posle svakog reda. Log ide u `runs/<ime>.log` i ne briše se. Dug posao se pokreće u tmux-u, a log se prati sa `tail -f`.
+- Pre svakog novog eksperimenta pokreni testove.
+- Pre dugog treninga ili velikog pokretanja napiši kratak plan (šta, koliko konfiguracija, koji hardver) i sačekaj potvrdu.
+- Ako rezultat protivreči zaključku iz rada 1, prijavi ga. Ne prilagođavaj analizu da bi se zaključak održao.
+- Odluku ili odstupanje od plana upiši u odeljak „Odluke“ ispod, sa razlogom.
+
+## Kod
+
+Sav kod je u `implementacija/`; komande se pokreću iz tog foldera. Detalji su u [implementacija/README.md](implementacija/README.md).
+
+```bash
+python -m src.eval.run_experiments --config configs/paper1.yaml --max-docs 15 --max-queries-per-source 15 --run-id <id>   # mreža i uzorak rada 1 (O1)
+python -m src.eval.run_experiments --config configs/experiments.yaml --run-id <id>   # mreža rada 2: + struct_a, struct_b, struct_c
+python -m src.eval.recompute runs/<id> --compare reference/paper1_reported.csv --partial      # O1: poređenje sa radom 1
+python -m src.eval.tables runs/<id>      # O2: tabele R_k / R_unique, po k i po budžetu
+python -m src.eval.stats runs/<id>       # O3: intervali, p-vrednosti, Holm
+python -m src.eval.rerank_effect runs/<id>   # O4: dobijeno/izgubljeno, promašaj kandidata/redosleda
+python -m src.eval.fragmentation --datasets cuad --chunking naive struct_a struct_b   # O8.7, radi i bez runa
+python -m src.chunking.boundary_review export|score --out annotations/boundaries     # O8.3 ručna provera granica
+python -m pytest                         # testovi; ne traže modele ni podatke
+```
+
+| Modul | Uloga |
+| --- | --- |
+| `src/eval/runlog.py` | Format runa: `runs/<id>/{run_config.json, gold.jsonl, candidates/*.jsonl, results.csv}`; top-100 prvog stepena po upitu i skor rerankera za top-50 |
+| `src/eval/provenance.py` | Verzije, revizije modela, git commit, otisci korpusa i gold fajla |
+| `src/eval/metrics.py` | P_k i R_k (jednačina 2, nepromenjeno), R_unique, preciznost bez duplikata, sečenje na budžet |
+| `src/eval/tables.py` | `runs/<id>/tables/`: per_query, summary, comparisons, contrasts, best; dubine `k`, `chars` (budžet) i `candidates` (top-n prvog stepena, O4) |
+| `src/eval/stats.py` | Upareni bootstrap i permutacioni test po dokumentu, Holm |
+| `src/eval/rerank_effect.py` | Razlaganje efekta reranka po upitu (O4) |
+| `src/chunking/structure.py` | Parser strukture: ugovori (članovi, odeljci, nabrajanja, definicije) i politike privatnosti (O8) |
+| `src/chunking/structural.py` | Chunkeri `struct_a` (do 500 znakova) i `struct_b` (cela odredba) |
+| `src/chunking/parent_child.py` | `struct_c`: logovi izvedeni iz `struct_a` logova, vraća roditeljsku odredbu (`struct_b`) |
+| `src/eval/fragmentation.py` | Udeo gold spanova koji ceo staje u jedan pasus, po splitteru i pod-skupu |
+| `src/chunking/boundary_review.py` | Izvoz uzorka za ručnu proveru granica i računanje preciznosti i odziva |
+| `reference/paper1_reported.csv` | 21 konfiguracija iz rada 1 (tabele 4–5, odeljci 4.3–5), na 4 decimale |
+
+Nazivi iz rada u kodu: fiksni prozori = `naive`, RCTS = `rcts`; MPNet = `dense_generic`, LEGAL-BERT = `dense_legalbert`, BM25 + MPNet = `hybrid_generic`, BM25 + LEGAL-BERT = `hybrid_legalbert`; kolekcije `legalbenchrag` i `cuad`.
+
+Okruženje: pravi runovi idu na Linux mašini sa RTX 5090, koju pokreće tim po skripti `implementacija/scripts/run_linux.sh` (`setup`, `data`, `test`, `o1`, `paper2`). Od 17. 12. 2026 Claude radi i direktno na toj mašini; venv je u `~/.venvs/legal-clause-rag`. Za svaki run se pravi `runs/archives/<run_id>-tables.tgz` (van gita). Ovaj Windows računar (RTX 3060) nema Ubuntu u WSL-u. Lokalni Windows Python nema sentence-transformers, faiss, rank_bm25 ni langchain; svi testovi ipak prolaze. Oba skupa su skinuta: CUAD u `data/raw/cuad/` (md5 kao na Zenodu), LegalBench-RAG u `data/raw/legalbenchrag/{corpus,benchmarks}` komandom `python -m src.data.fetch_legalbenchrag` (17. 12. 2026). Lokalni pytest traži `--basetemp` van `%TEMP%\pytest-of-*`, jer mu sandbox ne dozvoljava taj folder.
+
+## Koraci i stanje
+
+| Korak | Šta | Radi | Zavisi od | Stanje |
+| --- | --- | --- | --- | --- |
+| O1 | Logovanje po upitu, ponovno pokretanje | Janko i Matija | — | Gotovo: `paper1-repro` reprodukuje rad 1 (Odluke) |
+| O2 | R_unique i budžet karaktera | Janko i Matija | O1 | Gotovo: tabele za oba runa, u radu tabela 2 i slika 1 |
+| O3 | Statistika | Janko i Matija | O1, O2 | Gotovo: 100.000 permutacija za oba runa; provera zaključaka rada 1 u Odlukama (O3.6) |
+| O4 | Candidate recall pre reranka | Janko i Matija | O1 | Gotovo: tabele 4a i 4b rada 2 |
+| O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi; parser ispravljen za ContractNLI i proveren na LegalBench-RAG-u; zip za O8.3 spreman, recenzenti nisu određeni; runovi gotovi, rezultati u tabeli 3 rada 2 |
+| O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | Gotovo za rad 2: ceo skup, runovi `paper2-corpus` i `paper2-doc-fixed`; rezultati po pod-skupu u tabeli 6 rada (`src/eval/subsets.py`) |
+| O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
+
+Ostali koraci za časopis (O6, O7, O10–O13, A1–A10) su u planu. Kritični put: O1 → O2 → O3 → O9 → O10 → A4.
+
+Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evidence Coverage in Legal Retrieval“:
+
+- **RQ1:** Koliko dupli kredit u R_k menja poređenja splittera i retrievera, i da li zaključci važe pri istom budžetu karaktera?
+- **RQ2:** Da li chunking po strukturi dokumenta povećava jedinstvenu pokrivenost dokaza, i za koje retrievere?
+- **RQ3:** Kako granice pasusa menjaju ono što reranker dobija: candidate recall u top-50 i smer promene posle reranka?
+- **Minimalna verzija:** fiksni, RCTS i strukturna varijanta A; R_unique, budžet, upareni bootstrap i candidate recall. Obim određuje Dražen.
+
+## Odluke
+
+- **Gold je u `runs/<id>/gold.jsonl`**, a ne u `data/gold.jsonl` kako plan kaže, jer zavisi od uzorka, koji se u O5 menja.
+- **Čuva se top-100 prvog stepena**, a ne top-50, jer O4 traži i candidate recall u top-100. Reranker ocenjuje top-50, kao u radu 1.
+- **Revizije modela se beleže** u `run_config.json`, ali nisu zaključane u konfiguraciji.
+- **`runs/` je van gita** (desetine MB po runu); objavljivanje je deo O13.
+- **Budžet karaktera:** pasusi po rangu dok zbir dužina ne dostigne B; preklop troši budžet; poslednji pasus se seče i zadržava prve znakove. Potvrđeno 17. 12. 2026: LLM dobija i duplirani tekst, a RQ1 meri upravo dupli kredit; alternativa (samo jedinstveni znakovi) se ne koristi.
+- **O3 testira na dva nivoa:** po podešavanju i zbirno po retrieveru preko 12 podešavanja, kao tabela 3 rada 1, sa jednakim težinama podešavanja.
+  - Bootstrap i test zamene znaka rade po dokumentu; test je tačan kada obuhvata najviše 12 dokumenata.
+  - Holm familija: vrsta poređenja × metrika × vrsta dubine.
+- **O4.2 iz plana je preformulisan.** Plan kaže da se za upite čiji recall padne posle reranka razvrsta uzrok na (a) nije bio u top-50 i (b) reranker ga je spustio. Reranker preuređuje top-50 istog prvog stepena, pa je pad uvek (b). Podela kandidat/redosled se zato primenjuje na ono što posle reranka nedostaje (`missed_candidates` + `missed_order`), a promena se razlaže na `gained` − `lost`.
+- **Potvrđeno: CUAD uzorak rada 1 je jedan ugovor.** Svih 15 upita samostalnog CUAD-a (prvih 15 ugovora, pa prvih 15 upita) dolazi iz `LIMEENERGYCO_09_09_1999-EX-10-DISTRIBUTOR AGREEMENT`; to su kategorije redom od Document Name do License Grant. Intervali po dokumentu za CUAD su zato degenerisani (p ≥ 0,5). Rad 1 to treba da navede, a uzorak za rad 2 treba popraviti (O5).
+- **O8, parser:** granica odredbe je blok posle praznog reda koji počinje oznakom. Kod spljoštenih ugovora granica je i oznaka usred reda posle kraja rečenice. Neoznačeni pasusi ostaju u jedinici, a `struct_a` deli po njima tek kada je jedinica duža od 500 znakova. Brojevi u zagradi priznaju se kao nabrajanje samo do 20, jer je „(30) days“ ostatak preloma.
+- **O8, prvi rezultat (svih 12.391 CUAD gold spanova):** ceo span staje u jedan pasus u 62,3% slučajeva kod fiksnih prozora, 84,7% kod `struct_a` (srednja dužina 319 znakova) i 99,5% kod `struct_b` (932). RCTS još nije izmeren, jer lokalno nema langchain-a.
+- **Nazivi u parseru prema planu:** „član“ je u kodu `Unit.section` (nivo 1); „odeljak“ je `provision`, odnosno odredba poput 2.1 ili Section 4.1 sa svojim nabrajanjima, i to je pasus `struct_b`; „klauzula“ je jedinica, odnosno pasus `struct_a`.
+- **O8, varijanta C:**
+  - Indeks i reranker rade nad `struct_a` klauzulama. Svaki pogodak vraća svoj odeljak (pasus `struct_b` koji ga najviše preklapa). Odeljci idu redom prvog pogođenog deteta i seku se na budžet od početka.
+  - Logovi se izvode iz `struct_a` logova, bez sopstvenog indeksa.
+  - Na CUAD-u 97,3% pasusa A leži ceo u svom odeljku. Medijana je jedno dete po odeljku, pa se C razlikuje od A samo kod dugih odredbi.
+  - Rez od početka odeljka, doslovno po planu; potvrđeno 17. 12. 2026. Rez oko pogođene klauzule može se kasnije izvesti iz istih logova, bez novog pretraživanja.
+- **LegalBench-RAG podaci (17. 12. 2026):** Dropbox folder se ipak skida automatski (`dl=1` vraća zip). Stavke u zipu nose datum 31. 10. 2025. Ne zna se da li je to ista verzija na kojoj je rađen rad 1. Ako O1 ne reprodukuje rad 1, proveri prvo `corpus_sha256` u `run_config.json`; za ceo korpus on je `3064f05d…bcef05`.
+  - Loader je dopunjen bez izmene gold spanova, da bi svaki doc_id bio isti kao `file_path` u benchmarku.
+    - 17 imena sa `:` ili `||` čuva se na disku kodirano: U+F000 + kod znaka, kao u WSL-u. Na njih se odnosi 266 MAUD i 25 privacy_qa snippeta.
+    - Procentno kodiranje nije korišćeno, jer 16 ContractNLI imena već sadrži `%20`.
+    - doc_id se normalizuje u NFC, jer 8 upita CUAD dela (indeksi 3759 i dalje) navodi `LECLANCHÉ` u NFD obliku. Bez toga ti upiti ne bi našli dokument.
+  - Tekst se čita sa CRLF pretvorenim u LF, kao i ranije. Spanovi 148 MAUD fajlova sa CRLF važe samo za taj tekst, i svih 10.928 snippeta tada daje tačno svoj `answer`.
+  - Uzorak rada 1 (prvih 15 upita po izvoru) ne dotiče nijednu od ovih izmena.
+- **Run za rad 2 (odlučeno 17. 12. 2026):**
+  - Rezultati rada 2 se računaju na celom skupu: 6.889 LegalBench-RAG upita (714 dokumenata) i 6.702 CUAD upita (510 ugovora). Uzorak rada 1 služi samo za O1.
+  - Mreža je fiksni, RCTS, A, B i C × 5 retrievera × rerank (`configs/experiments.yaml`). Run se pokreće na Linux mašini sa RTX 5090.
+- **BM25 i hibrid na celom korpusu (ispravka 17. 12. 2026).** Ranija stavka „Otvoreno“ bila je netačna: evaluacija ne ograničava pretragu na dokument upita. `runlog.collect_query_log` zove `retriever.query(question, candidate_depth)` bez `doc_id`, pa svaki retriever, i gusti, vraća top-100 iz svih učitanih dokumenata skupa: u radu 1 iz 15, na celom skupu iz 714 (LegalBench-RAG) i 510 (CUAD). Spor je bio samo BM25, a hibrid zbog njega: `rank_bm25.get_scores` za svaki token prolazi Python petljom kroz sve pasuse (0,87 s po upitu na 177.381 pasusa, i5-13400).
+- **BM25 ubrzan bez promene rezultata (17. 12. 2026).**
+  - `src/retrieval/bm25.py` pravi posting liste iz statistika samog `BM25Okapi`, istim izrazom kao `get_scores`. Doprinose sabira po tokenima upita, istim redom i sa ponavljanjima, a rangira sa `np.argsort(-scores, kind="stable")`.
+  - Provera (`scripts/verify_bm25.py`, log `runs/verify_bm25.log`): 300 nasumičnih upita po skupu, fiksni prozori, ceo korpus i sa `doc_id`. Top-100 id-jevi i skorovi jednaki su starom kodu sa `==` u svih 1.200 poziva.
+  - Vreme po upitu na RTX 5090 mašini: LegalBench-RAG 687 → 7,4 ms, CUAD 356 → 2,9 ms.
+  - Stari kod ostaje kao `reference_query`, samo za proveru.
+- **Rad 2 ima dva runa koji se porede (odlučeno 17. 12. 2026):**
+  - `paper2-corpus`: rangira ceo korpus skupa, kao rad 1.
+  - `paper2-doc` (`--retrieval-scope document`): svaki retriever rangira samo pasuse dokumenta upita, nad istim indeksom (IDF i prosečna dužina i dalje iz celog korpusa).
+    - Gusti retriever filtrira FAISS rangiranje celog korpusa vektorski, istim redosledom kao ranije.
+    - Hibrid spaja RRF-om dva rangiranja ograničena na dokument (svi njegovi pasusi), a ne globalne rangove pa filter.
+  - Izbor se upisuje u `run_config.json` (`retrieval_scope`), ne u yaml. `--resume` odbija drugačiji izbor; runovi napravljeni pre ove opcije važe kao `corpus`.
+  - O1 ostaje sa definicijom iz rada 1 (`corpus`).
+- **O1 (17. 12. 2026):** `paper1-repro` na RTX 5090 mašini, kod iz `298b6a1`, reprodukuje rad 1: 36 vrednosti u 21 konfiguraciji, najveća razlika 0,00005 (zaokruživanje na 4 decimale). `paper1-repro-tables.tgz` je u `implementacija/runs/archives/`.
+- **Samostalni CUAD se ne može pretraživati nad celim korpusom (17. 12. 2026).** 6.702 CUAD upita imaju samo 41 različit tekst pitanja (jedan po kategoriji klauzule), a nijedan ne imenuje ugovor. Nad 510 ugovora svi upiti iste kategorije dobijaju isto rangiranje, pa se pravi ugovor pogađa slučajno: u `paper2-corpus` CUAD R_unique za MPNet pri k=10 je 0,009. LegalBench-RAG pitanja imenuju ugovor, pa tamo pretraga nad korpusom ima smisla.
+  - **Ovo ograničava rad 1:** CUAD rezultati rada 1 (korpus od 15 ugovora, svih 15 upita iz jednog) zavise od broja ugovora u korpusu, a ne samo od retrievera.
+  - **Odluka (potvrđena 17. 12. 2026):** u radu 2 glavni rezultati za CUAD dolaze iz `doc` runa, a za LegalBench-RAG iz `corpus` runa. Drugi run za svaki skup ide kao dodatna analiza.
+- **`paper2-doc`: hibridi su neispravni (17. 12. 2026).** `build_base_retrievers` ne zove `HybridRetriever.index()`, pa je u `doc` režimu hibrid tražio 0 kandidata i svih 20 hibridnih fajlova je prazno. BM25 i dense fajlovi su ispravni. Ispravljeno u `7ec3310`. `paper2-doc` se ne briše; ispravljen run je `paper2-doc-fixed`: kopija BM25 i dense logova iz `paper2-doc`, a hibridi se računaju ponovo sa `--resume`. `paper2-corpus` nije pogođen (hibrid tamo uzima fiksnih 100). `paper2-doc-fixed` je završen 18. 12. 2026 u 00:03: 50 fajlova kandidata, hibridi puni (6.889 i 6.702 reda), bez grešaka; `paper2-doc-fixed-tables.tgz` je u `implementacija/runs/archives/`. Trajanje runova na RTX 5090: `paper2-corpus` oko 3 h 10 min, `paper2-doc` oko 2,5 h, hibridi za `paper2-doc-fixed` oko 2 h; statistika sa 100.000 permutacija oko 4 min po runu.
+- **Statistika za rad 2 sa 100.000 permutacija (potvrđeno 17. 12. 2026).** Holm familija poređenja po podešavanju ima 600 članova. Sa 10.000 permutacija najmanji p je 1/10.001, pa je najmanji Holm p 0,06 i nijedno poređenje po podešavanju ne može biti značajno; na tom podu je 47% poređenja u `paper2-corpus`. Sa 100.000 permutacija najmanji Holm p je 0,006. Intervali se ne menjaju. Nova statistika ide u `runs/<id>/tables-perm100k/` (`python -m src.eval.stats runs/<id> --n-perm 100000 --out-dir runs/<id>/tables-perm100k`), da se postojeći `tables/` ne prepiše; `paper_tables` čita `stats_*` odatle.
+- **Rad 2 se piše u Springer LNCS šablonu**, LaTeX, a ne u Wordu. `paper/` sadrži samo ono što ide u Overleaf i ceo se prevlači tamo: `main.tex`, `refs.bib`, `llncs.cls`, `splncs04.bst` i `tables/` (samo tabele, makroi i slika koje rad uključuje). Ostali fajlovi šablona su obrisani 18. 12. 2026. `python -m src.eval.paper_tables --out runs/paper-tables/main --latex-out ../paper/tables` piše sve tabele (CSV, MD, TeX, slike) u `runs/paper-tables/` i kopira u `paper/tables/` samo fajlove sa liste `PAPER_FILES`; druga scope ide u `runs/paper-tables/other`. Redosled autora u radu 2: Dodović, Tufegdžić, Dovijanić, Drašković.
+  - Brojevi u tekstu rada idu kroz `\res{kljuc}` iz `paper/tables/numbers.tex`, koji piše `paper_tables`; tekst nema ručno unetih rezultata. Nepoznat ključ se štampa crveno kao `??kljuc??`.
+  - U `paper/tables/` fajlovi nose broj iz rada (`figure1_fragmentation` … `figure4_rerank`, `table1_double_credit` … `table4_subsets`); preslikavanje sa internih imena je `PAPER_FILES`. Pune tabele su u `runs/paper-tables/`.
+  - Prevod traži `newtxtext` i `booktabs` (`sudo apt install texlive-latex-recommended texlive-latex-extra texlive-fonts-extra`), kojih na RTX 5090 mašini nema. Probni prevod bez newtx (Computer Modern, zamena za booktabs) daje 10 strana bez grešaka; tabele 2 i 4a su u CM-u šire za oko 18 pt, što treba proveriti u Times fontu.
+  - Srodni radovi su provereni na arXiv-u i ACL Anthology (18. 12. 2026). Najbliži je StrucChunk (arXiv:2610.26313, oktobar 2026): granice klauzula plus hijerarhijski kontekst, BM25 + BGE-M3, evaluiran i na LegalBench-RAG-u (Char-Recall@8). Naša varijanta A je bliska njegovoj segmentaciji bez dodatog konteksta; razlikujemo se merom (R_unique, budžet) i testovima po dokumentu.
+- **Provera zaključaka rada 1 na celom skupu (O3.6, 18. 12. 2026).** LegalBench-RAG iz `paper2-corpus`, CUAD iz `paper2-doc-fixed`, oba sa 100.000 permutacija.
+  - **Važi na LegalBench-RAG-u:** smer efekta reranka je isti kao u radu 1 za svih pet retrievera (MPNet i BM25+MPNet gube, BM25, LEGAL-BERT i BM25+LEGAL-BERT dobijaju); nijedna rerankovana konfiguracija nije najbolja ni na jednoj dubini.
+  - **Ne važi na CUAD-u:** rad 1 je za CUAD imao pad recall-a posle reranka za četiri od pet retrievera; na svih 510 ugovora u `document` scope-u rerank podiže recall za svih pet (R_unique pri k: +0,033 do +0,137), a najbolja konfiguracija je rerankovana na svih 6 dubina (k i budžet). Uzorak rada 1 za CUAD (15 upita iz jednog ugovora, korpus od 15 ugovora) je preuzak za zaključak o reranku. U radu 2 je ovo navedeno u Discussion.
+  - **Delimično:** „RCTS smanjuje recall za LEGAL-BERT“ važi po smeru pri fiksnom k (LBR −0,002, CUAD −0,020 u R_k), ali ne pri jednakom budžetu (+0,002 i +0,006, nije značajno).
+  - **Dupli kredit nije zanemarljiv za strukturne varijante:** fiksni prozori i RCTS se preklapaju, A, B i C ne. Od 600 poređenja splittera R_k i R_unique imaju suprotan znak u 7 (LBR) i 36 (CUAD) podešavanja, i u svim R_k daje prednost splitteru sa preklopom. Za poređenja iz rada 1 (rerank, RCTS prema fiksnim) razlike su u trećoj decimali, a rerank nikad ne menja znak.
+- **Rezultati po pod-skupu LegalBench-RAG-a (O5, 18. 12. 2026).** `python -m src.eval.subsets runs/paper2-corpus --n-perm 100000 --out-dir runs/paper2-corpus/tables-perm100k` piše `subsets_levels.csv` i `subsets_comparisons.csv` (log `runs/subsets-paper2-corpus.log`). Budžet 2.500, bez reranka za splittere; intervali i test po dokumentima pod-skupa; Holm po vrsti poređenja preko svih pod-skupova i retrievera. Samo za LegalBench-RAG u `corpus` scope-u, jer samostalni CUAD nema pod-skupove.
+  - A je bolja od fiksnih prozora za MPNet u sva četiri pod-skupa (značajno u tri; PrivacyQA ima 7 dokumenata i ne može da dostigne značajnost).
+  - Rerank smanjuje recall MPNet-a u svakom pod-skupu. Dobitak reranka za BM25, LEGAL-BERT i BM25+LEGAL-BERT značajan je samo na CUAD delu (4.042 od 6.889 upita); na ContractNLI i MAUD je blizu nule. Zaključak rada 1 da rerank pomaže tim retrieverima na LegalBench-RAG-u dolazi, dakle, od CUAD dela.
+- **O8, parser na LegalBench-RAG-u (17. 12. 2026):**
+  - Svih 95 ContractNLI ugovora pišu odredbu po redu, bez praznih redova. Granica posle praznog reda tu ne postoji, pa 66 od 95 dokumenata nije imalo nijednu granicu i `struct_b` je vraćao ceo NDA.
+  - Ispravka: dokument bez ijednog praznog reda počinje blok na svakom redu; višeslojni brojevi smeju da se završe zagradom („1.1)“). Menja se samo 92 ContractNLI dokumenta; CUAD i MAUD su identični, pa brojevi za CUAD iznad važe.
+  - Fragmentacija na LegalBench-RAG-u (9.691 span), udeo spanova koji ceo staje u jedan pasus:
+
+    | Splitter | Ceo LBR | ContractNLI | CUAD deo | MAUD | PrivacyQA |
+    | --- | ---: | ---: | ---: | ---: | ---: |
+    | Fiksni prozori | 41,7% | 52,6% | 42,5% | 35,5% | 41,5% |
+    | `struct_a` | 65,6% | 78,2% | 74,2% | 44,1% | 49,8% |
+    | `struct_b` | 98,4% | 98,7% | 99,5% | 99,7% | 55,5% |
+
+  - Kod MAUD-a A pomaže malo, jer su njegovi spanovi dugi; kod PrivacyQA ni B ne pomaže, jer spanovi prelaze više pasusa.
+- **O8.3, ručna provera granica:**
+  - Zip je u `implementacija/annotations/o8_3_provera_granica.zip`: 87 dokumenata (20 po pod-skupu, PrivacyQA svih 7), uputstvo na srpskom, `pregled.csv` za raspodelu i podešavanja za VS Code. Izvoz je napravljen sa `--seed 0` iz commita `0416f6d`.
+  - Obim je oko 3.270 strana, od čega MAUD oko 2.290, a parser je postavio 12.146 oznaka. Ko radi proveru još nije određeno.
+  - Vraćeni folder se ocenjuje sa `python -m src.chunking.boundary_review score --out <folder>/boundaries`, kada su svi fajlovi u `pregled.csv` označeni kao gotovi.

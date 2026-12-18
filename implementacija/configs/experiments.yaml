@@ -2,9 +2,15 @@ datasets:
   - legalbenchrag
   - cuad
 
+# Paper 2: the two baselines of paper 1 and structure-aware chunking (O8).
+# struct_b has natural-length passages: compare it only at character budgets.
+# configs/paper1.yaml keeps paper 1's grid for the O1 reproduction check.
 chunking:
   - naive
   - rcts
+  - struct_a
+  - struct_b
+  - struct_c
 
 retrievers:
   - bm25
@@ -19,6 +25,21 @@ rerank:
 
 k_values: [1, 5, 10]
 
+# Per-query logs (plan step O1): every query keeps its first-stage ranking
+# down to candidate_depth (top-20/50/100 candidate recall, step O4); the
+# cross-encoder rescores the top rerank_depth, 50 as in paper 1.
+candidate_depth: 100
+rerank_depth: 50
+seed: 42
+
+# Character budgets (plan step O2): passages in rank order until their
+# summed length reaches B, the last one cut to fit.
+budgets: [500, 2500, 5000]
+
+# Candidate recall (plan step O4): R_unique of the first-stage top n,
+# before reranking; n up to candidate_depth.
+candidate_depths: [20, 50, 100]
+
 models:
   dense_generic: sentence-transformers/all-mpnet-base-v2
   dense_legalbert: nlpaueb/legal-bert-base-uncased
@@ -31,9 +52,20 @@ chunk_params:
   rcts:
     chunk_size: 500
     chunk_overlap: 50
+  struct_a:
+    max_len: 500
+    min_len: 100
+  struct_b:
+    min_len: 100
+  # Variant C, parent-child: retrieve struct_a clauses, return their struct_b
+  # provisions. Derived from the struct_a logs; no index of its own.
+  struct_c:
+    child: struct_a
+    parent: struct_b
 
 dev_subset:
   max_docs: 10
   max_queries_per_source: 5
 
+# results.csv is always written to runs/<run_id>/; also copied here.
 output: results/results.csv

@@ -1,0 +1,22 @@
+dataset,chunking,retriever,rerank,k,precision,recall,source
+legalbenchrag,rcts,dense_generic,False,1,0.0792,0.1056,Table 4
+legalbenchrag,rcts,dense_generic,False,5,0.0807,0.4096,Table 4; Table 5
+legalbenchrag,rcts,dense_generic,False,10,0.0597,0.5524,Table 4; Table 5
+legalbenchrag,rcts,hybrid_generic,False,1,0.0821,0.1002,Table 4
+legalbenchrag,rcts,hybrid_generic,False,5,0.0480,0.2405,Table 4
+legalbenchrag,rcts,hybrid_generic,False,10,0.0369,0.3572,Table 4
+cuad,rcts,dense_generic,False,1,0.0667,0.0174,Table 4
+cuad,rcts,dense_generic,False,5,0.0605,0.2333,Table 4; Section 4.4
+cuad,rcts,dense_generic,False,10,0.0658,0.3930,Table 4; Table 5
+cuad,rcts,hybrid_generic,False,1,0.1093,0.0386,Table 4
+cuad,rcts,hybrid_generic,False,5,0.1012,0.2903,Table 4; Table 5; Section 4.4
+cuad,rcts,hybrid_generic,False,10,0.0560,0.3166,Table 4
+legalbenchrag,naive,hybrid_generic,False,1,0.0960,0.1347,Table 5
+cuad,naive,hybrid_generic,False,1,0.1229,0.0625,Table 5
+cuad,naive,hybrid_legalbert,False,1,0.0120,0.0667,Table 5
+legalbenchrag,rcts,dense_generic,True,5,,0.1688,Section 4.3
+legalbenchrag,rcts,dense_legalbert,False,5,,0.0396,Section 4.3
+legalbenchrag,rcts,dense_legalbert,True,5,,0.1518,Section 4.3
+cuad,naive,hybrid_generic,False,5,,0.1068,Section 4.4
+cuad,naive,dense_generic,False,5,,0.1817,Section 4.4
+cuad,rcts,hybrid_generic,True,5,,0.1157,Section 5

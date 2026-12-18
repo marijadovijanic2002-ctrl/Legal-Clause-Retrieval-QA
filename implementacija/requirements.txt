@@ -4,6 +4,7 @@ pandas
 pyyaml
 python-dotenv
 tqdm
+tabulate
 
 # Data
 requests
@@ -22,3 +23,6 @@ bert-score
 
 # Demo app
 streamlit
+
+# Tests
+pytest
