@@ -2,7 +2,7 @@
 
 Lista pod-koraka iz [updated_plan.pdf](updated_plan.pdf), sa stanjem. Posle svakog završenog pod-koraka štiklirati ga i dopisati gde je izlaz (fajl, run, tabela). Odluke i odstupanja od plana idu u odeljak „Odluke“ u [CLAUDE.md](../CLAUDE.md), a ovde samo kratka napomena.
 
-Oznake: `[x]` gotovo, `[ ]` nije počelo, `[~]` u toku ili delimično.
+Oznake: `[x]` gotovo, `[ ]` nije počelo, `[~]` u toku ili delimično, `[-]` izostavljeno (sa razlogom).
 
 Poslednja provera: 18. 12. 2026.
 
@@ -15,8 +15,8 @@ Poslednja provera: 18. 12. 2026.
 | O3 | Statistika | Janko i Matija | Gotovo |
 | O4 | Candidate recall pre reranka | Janko i Matija | Gotovo |
 | O8 | Chunking po strukturi | Matija | Gotovo za rad 2; korak 3 ide u časopis |
-| I2 | Rad 2 za ICIST 2027 | Janko, Matija i Dražen | Napisan: `icist_2/` |
-| O5 | Veći uzorak i pod-skupovi | Janko i Matija | Gotovo osim koraka 4 |
+| I2 | Rad 2 za ICIST 2027 | Janko, Matija i Dražen | Gotovo: `icist_2/` (`paper2.pdf`) |
+| O5 | Veći uzorak i pod-skupovi | Janko i Matija | Gotovo za rad 2; korak 4 za časopis |
 | O6 | Standardne IR metrike | Janko i Matija | Nije počelo |
 | O7 | Moderni modeli | Janko i Matija | Nije počelo |
 | O9 | Legal SBERT, 2×2 | Marija | U toku: podela i parovi |
@@ -84,7 +84,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 1. LegalBench-RAG: ceo skup (6.889 upita, 714 dokumenata) umesto uzorka.
 - [x] 2. Samostalni CUAD: ceo skup (6.702 upita, 510 ugovora).
 - [x] 3. Rezultati po pod-skupu: tabela 6 rada 2 (`src/eval/subsets.py`).
-- [ ] 4. Broj upita, dokumenata i distraktora po pod-skupu.
+- [ ] 4. Broj upita, dokumenata i distraktora po pod-skupu (za časopis).
 - [x] 5. Provera nalaza rada 1 na novom uzorku (O3.6).
 
 ### O6 · Standardne IR metrike
@@ -138,7 +138,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [ ] 4. Puna tabela u prilogu.
 
 ### O11 · Analiza grešaka
-- [ ] Za rad 2: 10–15 primera gde strukturni chunking pomaže ili šteti.
+- [-] Za rad 2: 10–15 primera gde strukturni chunking pomaže ili šteti; nije ušlo u gotov rad 2, primeri idu u časopis.
 - [ ] 1. Uzorak potisnutih pasusa i nenađenih spanova.
 - [ ] 2. Uzroci po kategorijama.
 - [ ] 3. Veza sa tipovima iz A1.
