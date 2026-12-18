@@ -125,9 +125,9 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### A1 · Pravna tipologija ciljnih spanova
 - [x] 1. Šema tipova sa definicijama i primerima: `annotations/a1/smernice.md` (verzija 0.1).
 - [x] 2. Uzorak 500 spanova (`annotations/a1/sample.csv`, `src/annotation/span_types.py sample`, seed 2027): samostalni CUAD 5 × 41 kategorija, LBR pod-skupovi bar 40, ostatak po korenu broja upita.
-- [~] 3. Pilot: fajlovi `pilot_anotator_1.csv` i `pilot_anotator_2.csv` spremni; kappa: `span_types kappa`. Anotatori nisu određeni.
+- [~] 3. Pilot vraćen 18. 12. 2026 (`annotations/a1/odgovori/`): prosečna kappa 0,956 (po tipu 0,878–1,000), tačno poklapanje 84%, 8 neslaganja (`annotations/a1/kappa_pilot.csv`, tabela za razgovor `A1_pilot_neslaganja.xlsx` u korenu). Ostaje razgovor o neslaganjima i dorada smernica.
 - [~] 4. Fajlovi `glavna_anotacija.csv` (450) i `pravnik.csv` (100) spremni; spajanje: `span_types merge`.
-- [ ] 5. Predanotacija samo lokalnim modelom, uz ljudsku proveru (pravilo: samo lokalni modeli).
+- [-] 5. Predanotacija: ne radi se, sve oznake rade ljudi (odluka 18. 12. 2026).
 - [~] 6. Alat gotov (`span_types span-recall`, recall po spanu sa intervalom); čeka oznake.
 - [ ] 7. Test hipoteze o izuzecima i uslovima.
 

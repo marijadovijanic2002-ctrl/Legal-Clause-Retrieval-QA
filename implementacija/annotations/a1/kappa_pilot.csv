@@ -1,0 +1,9 @@
+type,column,n,positive_a,positive_b,both,observed_agreement,kappa
+obligation,obaveza,50,13,12,12,0.98,0.9466950959488273
+prohibition_rule,zabrana_pravilo,50,36,36,35,0.96,0.9007936507936507
+exception,izuzetak,50,20,23,20,0.94,0.8780487804878048
+condition,uslov,50,31,31,31,1.0,1.0
+definition,definicija,50,10,10,10,1.0,1.0
+deadline_duration,rok_trajanje,50,19,19,19,1.0,1.0
+cross_reference,upucivanje,50,24,24,23,0.96,0.9198717948717948
+other,ostalo,50,3,3,3,1.0,1.0
