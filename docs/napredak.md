@@ -123,10 +123,10 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [ ] 5. Promena R_unique ukupno i po tipu spana iz A1.
 
 ### A1 · Pravna tipologija ciljnih spanova
-- [x] 1. Šema tipova sa definicijama i primerima: `annotations/a1/smernice.md` (verzija 0.1).
+- [x] 1. Šema tipova sa definicijama i primerima: `annotations/a1/smernice.md` (verzija 0.2 posle pilota).
 - [x] 2. Uzorak 500 spanova (`annotations/a1/sample.csv`, `src/annotation/span_types.py sample`, seed 2027): samostalni CUAD 5 × 41 kategorija, LBR pod-skupovi bar 40, ostatak po korenu broja upita.
-- [~] 3. Pilot vraćen 18. 12. 2026 (`annotations/a1/odgovori/`): prosečna kappa 0,956 (po tipu 0,878–1,000), tačno poklapanje 84%, 8 neslaganja (`annotations/a1/kappa_pilot.csv`, tabela za razgovor `A1_pilot_neslaganja.xlsx` u korenu). Ostaje razgovor o neslaganjima i dorada smernica.
-- [~] 4. Fajlovi `glavna_anotacija.csv` (450) i `pravnik.csv` (100) spremni; spajanje: `span_types merge`.
+- [x] 3. Pilot (18. 12. 2026): dva anotatora nezavisno, prosečna kappa 0,956 (po tipu 0,878–1,000), tačno poklapanje 84% (`annotations/a1/kappa_pilot.csv`). 8 neslaganja rešeno dogovorom (`annotations/a1/neslaganja_pilot_odluke.xlsx`); konačne oznake `annotations/a1/pilot_konacno.csv`; smernice v0.2 sa pravilima 14–21.
+- [~] 4. Paketi `A1_glavna_anotacija.zip` (450) i `Pravnik.zip` (100) u korenu, sa smernicama v0.2; spajanje: `span_types merge`.
 - [-] 5. Predanotacija: ne radi se, sve oznake rade ljudi (odluka 18. 12. 2026).
 - [~] 6. Alat gotov (`span_types span-recall`, recall po spanu sa intervalom); čeka oznake.
 - [ ] 7. Test hipoteze o izuzecima i uslovima.

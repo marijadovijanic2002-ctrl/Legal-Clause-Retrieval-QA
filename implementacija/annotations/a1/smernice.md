@@ -1,6 +1,6 @@
 # A1: Smernice za označavanje tipova ciljnih spanova
 
-Verzija 0.1 (18. 12. 2026), nacrt pre pilota. Posle pilota se dopunjava; izmene se upisuju u odeljak „Izmene“ na kraju.
+Verzija 0.2 (18. 12. 2026), dopunjena posle pilota. Dalje dopune se upisuju; izmene se upisuju u odeljak „Izmene“ na kraju.
 
 ## Šta se označava
 
@@ -142,6 +142,17 @@ Oznake: `ostalo`.
 12. **Politike privatnosti.** Izjave o prikupljanju, korišćenju i deljenju podataka su `zabrana_pravilo` (*we will not share* je zabrana, *we may share* i *we collect* su pravilo). Obećanje da će kompanija nešto uraditi (*we will notify you*) je `obaveza`.
 13. **Nesigurnost.** Upisati najbolju procenu i u `komentar` napisati „nesigurno:“ i razlog. Ne ostavljati red prazan.
 
+Pravila 14–21 dodata su posle pilota (v0.2), iz odluka o neslaganjima.
+
+14. **Provided that: uslov ili izuzetak.** „Provided that“ označava uslov kada traži prethodno ispunjenje nekog zahteva, a izuzetak samo ako izdvaja slučajeve iz već postavljenog pravila.
+15. **As follows: upućivanje.** „As follows“ je upućivanje kada najavljuje nabrajanje van spana bez kojeg se ne mogu utvrditi slučajevi primene pravila.
+16. **Pravo dato van spana.** Kada izdvojena tačka sadrži samo nosioca i uslove za korišćenje prava, samo pravo se ne označava ako je dato isključivo u uvodnoj rečenici van spana.
+17. **Alternativna kvalifikacija.** Alternativna posledica koja nastupa ako prva pravna kvalifikacija izostane označava se kao uslov kada ne ukida primenu postojećeg pravila.
+18. **Količinska granica činidbe.** Količinska granica same činidbe ne dobija zasebnu oznaku zabrana_pravilo, a sati koji mere obim usluge nisu rok_trajanje.
+19. **Ograničenje kruga primalaca.** „Will provide access only to“ označava ograničenje kruga primalaca, a obaveza se dodaje samo ako tekst zasebno nalaže davanje pristupa.
+20. **Opšte pozivanje na pravo.** Opšte pozivanje na pravo države nije upucivanje ako nije izdvojen konkretan pravni izvor čiji je sadržaj potreban za tumačenje.
+21. **Zabrana uz saglasnost.** Zabrana formulisana kao „shall not … without approval“ dobija uslov za potrebnu saglasnost, a izuzetak se dodaje samo ako tekst izričito izdvaja slučaj iz šire zabrane.
+
 ## Ocena slaganja
 
 Posle pilota (iz foldera `implementacija/`):
@@ -155,3 +166,4 @@ Komanda ispisuje Cohenovu kappu po tipu, udeo spanova sa istim skupom tipova i s
 ## Izmene
 
 - 0.1 (18. 12. 2026): nacrt pre pilota.
+- 0.2 (18. 12. 2026): posle pilota (kappa 0,956, 8 neslaganja); dodata pravila 14–21 iz odluka o neslaganjima (`annotations/a1/neslaganja_pilot_odluke.xlsx`); konačne oznake pilota u `annotations/a1/pilot_konacno.csv`.
