@@ -1,23 +1,31 @@
 @inproceedings{cuad,
   author    = {Hendrycks, Dan and Burns, Collin and Chen, Anya and Ball, Spencer},
   title     = {{CUAD}: An Expert-Annotated {NLP} Dataset for Legal Contract Review},
-  booktitle = {NeurIPS Datasets and Benchmarks},
-  year      = {2021}
+  booktitle = {Proceedings of the Neural Information Processing Systems Track on Datasets and Benchmarks},
+  editor    = {Vanschoren, J. and Yeung, S.},
+  volume    = {1},
+  year      = {2021},
+  url       = {https://datasets-benchmarks-proceedings.neurips.cc/paper/2021/hash/6ea9ab1baa0efb9e19094440c317e21b-Abstract-round1.html}
 }
 
 @inproceedings{contractnli,
   author    = {Koreeda, Yuta and Manning, Christopher D.},
   title     = {{ContractNLI}: A Dataset for Document-level Natural Language Inference for Contracts},
-  booktitle = {Findings of EMNLP},
+  booktitle = {Findings of the Association for Computational Linguistics: EMNLP 2021},
+  publisher = {Association for Computational Linguistics},
   pages     = {1907--1919},
-  year      = {2021}
+  year      = {2021},
+  doi       = {10.18653/v1/2021.findings-emnlp.164}
 }
 
 @misc{legalbenchrag,
   author = {Pipitone, Nicholas and Houir Alami, Ghita},
   title  = {{LegalBench-RAG}: A Benchmark for Retrieval-Augmented Generation in the Legal Domain},
-  note   = {arXiv:2408.10343},
-  year   = {2024}
+  year   = {2024},
+  eprint = {2408.10343},
+  archivePrefix = {arXiv},
+  url    = {https://arxiv.org/abs/2408.10343},
+  note   = {Preprint}
 }
 
 @misc{althammer2021,
@@ -44,33 +52,41 @@
 @inproceedings{rrf,
   author    = {Cormack, Gordon V. and Clarke, Charles L. A. and Buettcher, Stefan},
   title     = {Reciprocal Rank Fusion Outperforms {Condorcet} and Individual Rank Learning Methods},
-  booktitle = {SIGIR},
+  booktitle = {Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval},
+  publisher = {ACM},
   pages     = {758--759},
-  year      = {2009}
+  year      = {2009},
+  doi       = {10.1145/1571941.1572114}
 }
 
 @inproceedings{dpr,
   author    = {Karpukhin, Vladimir and Oguz, Barlas and Min, Sewon and Lewis, Patrick and Wu, Ledell and Edunov, Sergey and Chen, Danqi and Yih, Wen-tau},
   title     = {Dense Passage Retrieval for Open-Domain Question Answering},
-  booktitle = {EMNLP},
+  booktitle = {Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)},
+  publisher = {Association for Computational Linguistics},
   pages     = {6769--6781},
-  year      = {2020}
+  year      = {2020},
+  doi       = {10.18653/v1/2020.emnlp-main.550}
 }
 
 @inproceedings{sbert,
   author    = {Reimers, Nils and Gurevych, Iryna},
   title     = {{Sentence-BERT}: Sentence Embeddings using {Siamese} {BERT}-Networks},
-  booktitle = {EMNLP-IJCNLP},
+  booktitle = {Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP)},
+  publisher = {Association for Computational Linguistics},
   pages     = {3982--3992},
-  year      = {2019}
+  year      = {2019},
+  doi       = {10.18653/v1/D19-1410}
 }
 
 @inproceedings{legalbert,
   author    = {Chalkidis, Ilias and Fergadiotis, Manos and Malakasiotis, Prodromos and Aletras, Nikolaos and Androutsopoulos, Ion},
   title     = {{LEGAL-BERT}: The Muppets Straight Out of Law School},
-  booktitle = {Findings of EMNLP},
+  booktitle = {Findings of the Association for Computational Linguistics: EMNLP 2020},
+  publisher = {Association for Computational Linguistics},
   pages     = {2898--2904},
-  year      = {2020}
+  year      = {2020},
+  doi       = {10.18653/v1/2020.findings-emnlp.261}
 }
 
 @misc{monobert,
@@ -94,7 +110,8 @@
   volume  = {6},
   number  = {2},
   pages   = {65--70},
-  year    = {1979}
+  year    = {1979},
+  url     = {https://www.jstor.org/stable/4615733}
 }
 
 @misc{strucchunk,
@@ -180,7 +197,8 @@
 % above under other keys: legalbenchrag, reuter2025, strucchunk, prior2026,
 % nitibench, qu2024 (superseded here by qu2025semantic, the NAACL Findings version)
 % and mori2025.
-% TODO: liu2025contracteval has pages = {291--291} in the ACL Anthology .bib; check.
+% liu2025contracteval: the NLLP 2025 entry is a one-page abstract (page 291, checked
+% in the PDF on 18. 12. 2026); the full paper is arXiv:2508.03080.
 
 @misc{li2026legaldc,
   author       = {Li, Yaocong and Lan, Qiang and Zhang, Leihan and Zhang, Le},
@@ -327,7 +345,8 @@
   publisher = {Association for Computational Linguistics},
   url       = {https://aclanthology.org/2025.nllp-1.19/},
   doi       = {10.18653/v1/2025.nllp-1.19},
-  pages     = {291--291}
+  pages     = {291},
+  note      = {Abstract; full paper arXiv:2508.03080}
 }
 
 @inproceedings{qu2025semantic,
@@ -411,3 +430,376 @@
   note      = {arXiv:2502.18418}
 }
 
+
+% ---------------------------------------------------------------------------
+% Datasets, models, software and statistics (added and verified 18. 12. 2026;
+% sources in docs/journal_refs_verification.md). ACL entries follow the ACL
+% Anthology .bib, NeurIPS entries the proceedings .bib, the rest Crossref.
+
+@inproceedings{maud,
+  title     = {{MAUD}: An Expert-Annotated Legal {NLP} Dataset for Merger Agreement Understanding},
+  author    = {Wang, Steven and Scardigli, Antoine and Tang, Leonard and Chen, Wei and Levkin, Dmitry and Chen, Anya and Ball, Spencer and Woodside, Thomas and Zhang, Oliver and Hendrycks, Dan},
+  editor    = {Bouamor, Houda and Pino, Juan and Bali, Kalika},
+  booktitle = {Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing},
+  month     = dec,
+  year      = {2023},
+  address   = {Singapore},
+  publisher = {Association for Computational Linguistics},
+  url       = {https://aclanthology.org/2023.emnlp-main.1019/},
+  doi       = {10.18653/v1/2023.emnlp-main.1019},
+  pages     = {16369--16382}
+}
+
+@inproceedings{privacyqa,
+  title     = {Question Answering for Privacy Policies: Combining Computational and Legal Perspectives},
+  author    = {Ravichander, Abhilasha and Black, Alan W. and Wilson, Shomir and Norton, Thomas and Sadeh, Norman},
+  editor    = {Inui, Kentaro and Jiang, Jing and Ng, Vincent and Wan, Xiaojun},
+  booktitle = {Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP)},
+  month     = nov,
+  year      = {2019},
+  address   = {Hong Kong, China},
+  publisher = {Association for Computational Linguistics},
+  url       = {https://aclanthology.org/D19-1500/},
+  doi       = {10.18653/v1/D19-1500},
+  pages     = {4947--4958}
+}
+
+@article{bm25,
+  author    = {Robertson, Stephen and Zaragoza, Hugo},
+  title     = {The Probabilistic Relevance Framework: {BM25} and Beyond},
+  journal   = {Foundations and Trends in Information Retrieval},
+  volume    = {3},
+  number    = {4},
+  pages     = {333--389},
+  year      = {2009},
+  doi       = {10.1561/1500000019}
+}
+
+@inproceedings{bert,
+  title     = {{BERT}: Pre-training of Deep Bidirectional Transformers for Language Understanding},
+  author    = {Devlin, Jacob and Chang, Ming-Wei and Lee, Kenton and Toutanova, Kristina},
+  booktitle = {Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers)},
+  year      = {2019},
+  address   = {Minneapolis, Minnesota},
+  publisher = {Association for Computational Linguistics},
+  url       = {https://aclanthology.org/N19-1423/},
+  doi       = {10.18653/v1/N19-1423},
+  pages     = {4171--4186}
+}
+
+@inproceedings{mpnet,
+  author    = {Song, Kaitao and Tan, Xu and Qin, Tao and Lu, Jianfeng and Liu, Tie-Yan},
+  title     = {{MPNet}: Masked and Permuted Pre-training for Language Understanding},
+  booktitle = {Advances in Neural Information Processing Systems},
+  editor    = {Larochelle, H. and Ranzato, M. and Hadsell, R. and Balcan, M. F. and Lin, H.},
+  volume    = {33},
+  pages     = {16857--16867},
+  publisher = {Curran Associates, Inc.},
+  year      = {2020},
+  url       = {https://proceedings.neurips.cc/paper/2020/hash/c3a690be93aa602ee2dc0ccab5b7b67e-Abstract.html}
+}
+
+@inproceedings{minilm,
+  author    = {Wang, Wenhui and Wei, Furu and Dong, Li and Bao, Hangbo and Yang, Nan and Zhou, Ming},
+  title     = {{MiniLM}: Deep Self-Attention Distillation for Task-Agnostic Compression of Pre-Trained Transformers},
+  booktitle = {Advances in Neural Information Processing Systems},
+  editor    = {Larochelle, H. and Ranzato, M. and Hadsell, R. and Balcan, M. F. and Lin, H.},
+  volume    = {33},
+  pages     = {5776--5788},
+  publisher = {Curran Associates, Inc.},
+  year      = {2020},
+  url       = {https://proceedings.neurips.cc/paper/2020/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html}
+}
+
+@inproceedings{msmarco,
+  author    = {Nguyen, Tri and Rosenberg, Mir and Song, Xia and Gao, Jianfeng and Tiwary, Saurabh and Majumder, Rangan and Deng, Li},
+  title     = {{MS MARCO}: A Human Generated {MA}chine Reading {CO}mprehension Dataset},
+  booktitle = {Proceedings of the Workshop on Cognitive Computation: Integrating Neural and Symbolic Approaches 2016, co-located with NIPS 2016},
+  series    = {CEUR Workshop Proceedings},
+  volume    = {1773},
+  address   = {Barcelona, Spain},
+  note      = {CEUR Workshop Proceedings, vol. 1773},
+  year      = {2016},
+  url       = {https://ceur-ws.org/Vol-1773/CoCoNIPS_2016_paper9.pdf}
+}
+
+@inproceedings{rag,
+  author    = {Lewis, Patrick and Perez, Ethan and Piktus, Aleksandra and Petroni, Fabio and Karpukhin, Vladimir and Goyal, Naman and K{\"u}ttler, Heinrich and Lewis, Mike and Yih, Wen-tau and Rockt{\"a}schel, Tim and Riedel, Sebastian and Kiela, Douwe},
+  title     = {Retrieval-Augmented Generation for Knowledge-Intensive {NLP} Tasks},
+  booktitle = {Advances in Neural Information Processing Systems},
+  editor    = {Larochelle, H. and Ranzato, M. and Hadsell, R. and Balcan, M. F. and Lin, H.},
+  volume    = {33},
+  pages     = {9459--9474},
+  publisher = {Curran Associates, Inc.},
+  year      = {2020},
+  url       = {https://proceedings.neurips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html}
+}
+
+@inproceedings{cpack,
+  author    = {Xiao, Shitao and Liu, Zheng and Zhang, Peitian and Muennighoff, Niklas and Lian, Defu and Nie, Jian-Yun},
+  title     = {{C-Pack}: Packed Resources for General {C}hinese Embeddings},
+  booktitle = {Proceedings of the 47th International ACM SIGIR Conference on Research and Development in Information Retrieval},
+  publisher = {ACM},
+  pages     = {641--649},
+  year      = {2024},
+  doi       = {10.1145/3626772.3657878}
+}
+
+@misc{e5,
+  author       = {Wang, Liang and Yang, Nan and Huang, Xiaolong and Jiao, Binxing and Yang, Linjun and Jiang, Daxin and Majumder, Rangan and Wei, Furu},
+  title        = {Text Embeddings by Weakly-Supervised Contrastive Pre-training},
+  year         = {2022},
+  eprint       = {2212.03533},
+  archivePrefix= {arXiv},
+  primaryClass = {cs.CL},
+  url          = {https://arxiv.org/abs/2212.03533},
+  note         = {Preprint}
+}
+
+@misc{gte,
+  author       = {Li, Zehan and Zhang, Xin and Zhang, Yanzhao and Long, Dingkun and Xie, Pengjun and Zhang, Meishan},
+  title        = {Towards General Text Embeddings with Multi-stage Contrastive Learning},
+  year         = {2023},
+  eprint       = {2308.03281},
+  archivePrefix= {arXiv},
+  primaryClass = {cs.CL},
+  url          = {https://arxiv.org/abs/2308.03281},
+  note         = {Preprint}
+}
+
+@inproceedings{bgem3,
+  title     = {{M3}-Embedding: Multi-Linguality, Multi-Functionality, Multi-Granularity Text Embeddings Through Self-Knowledge Distillation},
+  author    = {Chen, Jianlyu and Xiao, Shitao and Zhang, Peitian and Luo, Kun and Lian, Defu and Liu, Zheng},
+  editor    = {Ku, Lun-Wei and Martins, Andre and Srikumar, Vivek},
+  booktitle = {Findings of the Association for Computational Linguistics: ACL 2024},
+  month     = aug,
+  year      = {2024},
+  address   = {Bangkok, Thailand},
+  publisher = {Association for Computational Linguistics},
+  url       = {https://aclanthology.org/2024.findings-acl.137/},
+  doi       = {10.18653/v1/2024.findings-acl.137},
+  pages     = {2318--2335}
+}
+
+@misc{henderson2017,
+  author       = {Henderson, Matthew and Al-Rfou, Rami and Strope, Brian and Sung, Yun-hsuan and Lukacs, Laszlo and Guo, Ruiqi and Kumar, Sanjiv and Miklos, Balint and Kurzweil, Ray},
+  title        = {Efficient Natural Language Response Suggestion for Smart Reply},
+  year         = {2017},
+  eprint       = {1705.00652},
+  archivePrefix= {arXiv},
+  primaryClass = {cs.CL},
+  url          = {https://arxiv.org/abs/1705.00652},
+  note         = {Preprint}
+}
+
+@book{efron1993,
+  author    = {Efron, Bradley and Tibshirani, Robert J.},
+  title     = {An Introduction to the Bootstrap},
+  publisher = {Chapman \& Hall},
+  address   = {New York},
+  year      = {1993},
+  doi       = {10.1007/978-1-4899-4541-9}
+}
+
+@inproceedings{smucker2007,
+  author    = {Smucker, Mark D. and Allan, James and Carterette, Ben},
+  title     = {A Comparison of Statistical Significance Tests for Information Retrieval Evaluation},
+  booktitle = {Proceedings of the Sixteenth ACM Conference on Information and Knowledge Management (CIKM '07)},
+  publisher = {ACM},
+  pages     = {623--632},
+  year      = {2007},
+  doi       = {10.1145/1321440.1321528}
+}
+
+@misc{langchain,
+  author       = {Chase, Harrison},
+  title        = {{LangChain}},
+  year         = {2022},
+  howpublished = {Software, \url{https://github.com/langchain-ai/langchain}},
+  note         = {First released 17 October 2022; we use the package langchain-text-splitters, version 1.2.0}
+}
+
+@misc{rankbm25,
+  author       = {Brown, Dorian},
+  title        = {{Rank-BM25}: A Collection of {BM25} Algorithms in {Python}},
+  year         = {2022},
+  howpublished = {Software, version 0.2.2, \url{https://github.com/dorianbrown/rank_bm25}},
+  note         = {Version 0.2.1 archived at Zenodo, \url{https://doi.org/10.5281/zenodo.4520057}}
+}
+
+% ---------------------------------------------------------------------------
+% A5: Artificial Intelligence and Law, COLIEE, ICAIL and JURIX (added and
+% verified 18. 12. 2026 against Crossref, OpenAlex and the publisher pages;
+% characterisations in related_work.tex follow the abstracts).
+
+@article{li2026berttsr,
+  author  = {Li, Yanling and Zhu, Junlin and Luo, Xudong},
+  title   = {{BERT-TSR}: A {BERT}-based Two-Stage Ranking Model for Legal Case Retrieval},
+  journal = {Artificial Intelligence and Law},
+  year    = {2026},
+  doi     = {10.1007/s10506-026-09513-w},
+  note    = {Online first, 13 April 2026}
+}
+
+@article{alshehri2026ukstatute,
+  author  = {Alshehri, Amal Saad and Eken, Can and Bencomo, Nelly and Atapour-Abarghouei, Amir},
+  title   = {Neural Reranking for {UK} Statutory Retrieval: Provision-Level Evaluation and an Open Distilled Model},
+  journal = {Artificial Intelligence and Law},
+  year    = {2026},
+  doi     = {10.1007/s10506-025-09501-6},
+  note    = {Online first, 5 February 2026}
+}
+
+@article{li2026legalmalr,
+  author  = {Li, Yunhan and Xie, Mingjie and Kang, Gaoli and Gong, Zihan and Wu, Gengshen and Yang, Min},
+  title   = {{LegalMALR}: Multi-Agent Query Understanding and {LLM}-based Reranking for {Chinese} Statute Retrieval},
+  journal = {Artificial Intelligence and Law},
+  year    = {2026},
+  doi     = {10.1007/s10506-026-09541-6},
+  note    = {Online first, 12 October 2026}
+}
+
+@article{savelka2022statutory,
+  author  = {{\v{S}}avelka, Jarom{\'i}r and Ashley, Kevin D.},
+  title   = {Legal Information Retrieval for Understanding Statutory Terms},
+  journal = {Artificial Intelligence and Law},
+  volume  = {30},
+  number  = {2},
+  pages   = {245--289},
+  year    = {2022},
+  doi     = {10.1007/s10506-021-09293-5}
+}
+
+@article{vanopijnen2017relevance,
+  author  = {van Opijnen, Marc and Santos, Cristiana},
+  title   = {On the Concept of Relevance in Legal Information Retrieval},
+  journal = {Artificial Intelligence and Law},
+  volume  = {25},
+  number  = {1},
+  pages   = {65--87},
+  year    = {2017},
+  doi     = {10.1007/s10506-017-9195-8}
+}
+
+@article{graham2025deontic,
+  author  = {Graham, S. Georgette and Soltani, Hamidreza and Isiaq, Olufemi},
+  title   = {Natural Language Processing for Legal Document Review: Categorising Deontic Modalities in Contracts},
+  journal = {Artificial Intelligence and Law},
+  volume  = {33},
+  number  = {1},
+  pages   = {79--100},
+  year    = {2025},
+  doi     = {10.1007/s10506-023-09379-2}
+}
+
+@article{lippi2019claudette,
+  author  = {Lippi, Marco and Pa{\l}ka, Przemys{\l}aw and Contissa, Giuseppe and Lagioia, Francesca and Micklitz, Hans-Wolfgang and Sartor, Giovanni and Torroni, Paolo},
+  title   = {{CLAUDETTE}: An Automated Detector of Potentially Unfair Clauses in Online Terms of Service},
+  journal = {Artificial Intelligence and Law},
+  volume  = {27},
+  number  = {2},
+  pages   = {117--139},
+  year    = {2019},
+  doi     = {10.1007/s10506-019-09243-2}
+}
+
+@article{galassi2025unfair,
+  author  = {Galassi, Andrea and Lagioia, Francesca and Jab{\l}onowska, Agnieszka and Lippi, Marco},
+  title   = {Unfair Clause Detection in Terms of Service across Multiple Languages},
+  journal = {Artificial Intelligence and Law},
+  volume  = {33},
+  number  = {3},
+  pages   = {641--689},
+  year    = {2025},
+  doi     = {10.1007/s10506-024-09398-7}
+}
+
+@article{prakken1996dialectical,
+  author  = {Prakken, Henry and Sartor, Giovanni},
+  title   = {A Dialectical Model of Assessing Conflicting Arguments in Legal Reasoning},
+  journal = {Artificial Intelligence and Law},
+  volume  = {4},
+  number  = {3--4},
+  pages   = {331--368},
+  year    = {1996},
+  doi     = {10.1007/BF00118496}
+}
+
+@inproceedings{goebel2023coliee,
+  author    = {Goebel, Randy and Kano, Yoshinobu and Kim, Mi-Young and Rabelo, Juliano and Satoh, Ken and Yoshioka, Masaharu},
+  title     = {Summary of the Competition on Legal Information, Extraction/Entailment ({COLIEE}) 2023},
+  booktitle = {Proceedings of the Nineteenth International Conference on Artificial Intelligence and Law (ICAIL 2023)},
+  publisher = {ACM},
+  pages     = {472--480},
+  year      = {2023},
+  doi       = {10.1145/3594536.3595176}
+}
+
+@inproceedings{goebel2025coliee,
+  author    = {Goebel, Randy and Kano, Yoshinobu and Kim, Mi-Young and Kwan, Calum and Satoh, Ken and Yamada, Hiroaki and Yoshioka, Masaharu},
+  title     = {An Overview of the {COLIEE} 2025 Competition: Legal Case Law and Statute Law Information Retrieval and Entailment},
+  booktitle = {Proceedings of the Twentieth International Conference on Artificial Intelligence and Law (ICAIL 2025)},
+  publisher = {ACM},
+  pages     = {506--515},
+  year      = {2025},
+  doi       = {10.1145/3769126.3785016}
+}
+
+@inproceedings{savelka2019sentence,
+  author    = {Savelka, Jaromir and Xu, Huihui and Ashley, Kevin D.},
+  title     = {Improving Sentence Retrieval from Case Law for Statutory Interpretation},
+  booktitle = {Proceedings of the Seventeenth International Conference on Artificial Intelligence and Law (ICAIL 2019)},
+  publisher = {ACM},
+  pages     = {113--122},
+  year      = {2019},
+  doi       = {10.1145/3322640.3326736}
+}
+
+@inproceedings{chalkidis2017contract,
+  author    = {Chalkidis, Ilias and Androutsopoulos, Ion and Michos, Achilleas},
+  title     = {Extracting Contract Elements},
+  booktitle = {Proceedings of the 16th International Conference on Artificial Intelligence and Law (ICAIL 2017)},
+  publisher = {ACM},
+  pages     = {19--28},
+  year      = {2017},
+  doi       = {10.1145/3086512.3086515}
+}
+
+@inproceedings{ferraris2024chunking,
+  author    = {Ferraris, Andrea Filippo and Audrito, Davide and Siragusa, Giovanni and Piovano, Alessandro},
+  title     = {Legal Chunking: Evaluating Methods for Effective Legal Text Retrieval},
+  booktitle = {Legal Knowledge and Information Systems ({JURIX} 2024)},
+  editor    = {Savelka, Jaromir and Harasta, Jakub and Novotn{\'a}, Tereza and M{\'i}{\v{s}}ek, Jakub},
+  series    = {Frontiers in Artificial Intelligence and Applications},
+  volume    = {395},
+  publisher = {IOS Press},
+  pages     = {275--281},
+  year      = {2024},
+  doi       = {10.3233/FAIA241255}
+}
+
+@inproceedings{wiggers2024lererag,
+  author    = {Wiggers, Gineke and Hartz, Christian},
+  title     = {{LeReRAG}: Measuring Legal Relevance in Retrieval Augmented Generation Applications},
+  booktitle = {Legal Knowledge and Information Systems ({JURIX} 2024)},
+  editor    = {Savelka, Jaromir and Harasta, Jakub and Novotn{\'a}, Tereza and M{\'i}{\v{s}}ek, Jakub},
+  series    = {Frontiers in Artificial Intelligence and Applications},
+  volume    = {395},
+  publisher = {IOS Press},
+  pages     = {404--406},
+  year      = {2024},
+  doi       = {10.3233/FAIA241284}
+}
+
+@inproceedings{wehnert2024hybrid,
+  author    = {Wehnert, Sabine and Padmanabhan, Visakh and De Luca, Ernesto William},
+  title     = {Hybrid Legal Norm Retrieval: Leveraging Knowledge Graphs and Textual Representations},
+  booktitle = {Legal Knowledge and Information Systems ({JURIX} 2024)},
+  editor    = {Savelka, Jaromir and Harasta, Jakub and Novotn{\'a}, Tereza and M{\'i}{\v{s}}ek, Jakub},
+  series    = {Frontiers in Artificial Intelligence and Applications},
+  volume    = {395},
+  publisher = {IOS Press},
+  pages     = {191--203},
+  year      = {2024},
+  doi       = {10.3233/FAIA241245}
+}

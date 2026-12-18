@@ -13,8 +13,8 @@
 \subsection{Scope of the evidence}
 
 \paragraph{Jurisdiction and language.}
-All documents are in English, and the contracts come almost entirely from United States practice: CUAD and MAUD draw their agreements from public filings with the US Securities and Exchange Commission, ContractNLI collects non-disclosure agreements, and PrivacyQA consists of privacy policies of mobile applications \citep{cuad,contractnli,legalbenchrag}.
-% TODO: check each provenance statement against the dataset papers; add the MAUD and PrivacyQA references to refs.bib.
+All documents are in English, and the contracts come almost entirely from United States practice: CUAD and MAUD draw their agreements from public filings with the US Securities and Exchange Commission, ContractNLI collects non-disclosure agreements, and PrivacyQA consists of privacy policies of mobile applications \citep{cuad,maud,contractnli,privacyqa,legalbenchrag}.
+% Provenance checked in the dataset papers (18. 12. 2026): CUAD and MAUD from SEC EDGAR; ContractNLI NDAs from EDGAR and web search; PrivacyQA 35 mobile-app policies from Google Play.
 The structure parser encodes the drafting conventions of these documents (numbered sections, articles, lettered and roman enumerations, quoted definitions), and the span typology of Section~\ref{sec:data} reflects common-law drafting, in which exceptions and conditions are usually spelled out in the clause itself. We have not tested whether the parser, the splitters or the ranking of configurations transfer to contracts from civil-law jurisdictions, to other languages, or to documents without explicit numbering, such as scanned or informally drafted agreements.
 
 \paragraph{Annotations as ground truth.}
