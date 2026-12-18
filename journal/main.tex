@@ -29,6 +29,17 @@
 \usepackage{booktabs}%
 
 % TODO markers for text that waits for results or decisions; none may remain at submission.
+% sn-jnl wraps every table in threeparttable, which hooks into tabular to
+% measure it; that hook breaks inside \resizebox. \fittable scales a table
+% file to a width with the plain tabular restored inside the box, then sets
+% the box in an outer tabular so that threeparttable can measure it.
+\makeatletter
+\newsavebox{\fittablebox}
+\newcommand{\fittable}[2]{\begingroup
+  \@ifundefined{TPTsav@tabular}{}{\let\tabular\TPTsav@tabular\let\endtabular\TPTsav@endtabular}%
+  \global\setbox\fittablebox\hbox{\resizebox{#1}{!}{\input{#2}}}\endgroup
+  \begin{tabular}{@{}c@{}}\usebox{\fittablebox}\end{tabular}}
+\makeatother
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \newcommand{\Runique}{R^{\mathrm{unique}}}
 % Numbers generated from runs/ (src.eval.paper_tables), as in icist_2/tables/numbers.tex.
@@ -158,7 +169,7 @@ Table~\ref{tab:app-subsets-budgets} repeats the per-source analysis of LegalBenc
 \caption{LegalBench-RAG per source and budget, $\Runique$: A minus fixed windows without reranking (A$-$F) and reranking with A minus no reranking (RR), per first stage (* significant after Holm, sign-flip test over the documents of the source, 100{,}000 permutations).}
 \label{tab:app-subsets-budgets}
 \centering\scriptsize
-\resizebox{\textwidth}{!}{\input{tables/appendix_subsets_budgets}}
+\fittable{\textwidth}{tables/appendix_subsets_budgets}
 \end{table}
 
 \section{Sensitivity to repeated questions}\label{app:question-clusters}
@@ -200,7 +211,7 @@ Table~\ref{tab:app-legal-reranker} gives $\Runique$ at $B = 2500$ on the held-ou
 \caption{Legal reranker against MS MARCO on the held-out documents, per collection, retriever and splitter.}
 \label{tab:app-legal-reranker}
 \centering\footnotesize
-\resizebox{\textwidth}{!}{\input{tables/appendix_legal_reranker}}
+\fittable{\textwidth}{tables/appendix_legal_reranker}
 \end{table}
 
 \begin{table}[htbp]

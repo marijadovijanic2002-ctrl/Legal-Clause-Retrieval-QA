@@ -67,7 +67,7 @@ LegalBench-RAG is reported in corpus scope and standalone CUAD in document scope
 \caption{LegalBench-RAG per source, $\Runique$ at $B = 2500$: A minus fixed windows (first stage) and the effect of reranking with A. Intervals, tests and Holm's correction use only the documents of each source.}
 \label{tab:res-subsets}
 \centering\footnotesize\setlength{\tabcolsep}{4pt}
-\resizebox{\linewidth}{!}{\input{tables/results_subsets}}
+\fittable{\linewidth}{tables/results_subsets}
 \end{table}
 
 \paragraph{Reranking.} Table~\ref{tab:res-rerank} and Figure~\ref{fig:res-rerank} give the effect of the MiniLM reranker for every first stage and splitter. On LegalBench-RAG the effect depends on the first stage, not on the splitter: reranking lowers $\Runique$ significantly for MPNet (\res{rrb-lbr-mpnet-min} to \res{rrb-lbr-mpnet-max}) and for its fusion with BM25, and raises it significantly but modestly for BM25 and the two LEGAL-BERT systems (at most \res{rrb-lbr-max}). On CUAD it raises $\Runique$ significantly in all \res{rrb-cuad-npos} settings, by \res{rrb-cuad-min} to \res{rrb-cuad-max}, most for LEGAL-BERT. A small sample would have given the opposite conclusion for CUAD. On the 75-query sample reported by \citet{icist1}, whose \res{p1sample-queries-cuad} CUAD queries all came from one contract, reranking lowered CUAD recall ($R_k$, fixed windows and RCTS, $k \in \{1, 5, 10\}$) for \res{p1sample-rerank-cuad-nneg} of the five retrievers. On the same grid over all \res{docs-cuad} contracts it lowers it for \res{rrk-cuad-r-nneg}, and raises $\Runique$ by \res{rrk-cuad-ru-min} to \res{rrk-cuad-ru-max}. On LegalBench-RAG the direction is the same in the sample and on the full collection for all five retrievers (\res{p1sample-rerank-lbr-nneg} and \res{rrk-lbr-r-nneg} retrievers lose). Section~\ref{sec:res-template} shows that the size of the CUAD effect, and the categories in which reranking hurts, depend on the wording of the CUAD question. \todo{O7: repeat with BGE, E5 and GTE as first stages and with bge-reranker-v2-m3; does the reranker still lower recall for a strong first stage, and does structure-aware chunking keep its lead with the newer embedders.}
@@ -97,7 +97,7 @@ The MS MARCO reranker thus reads the fixed request ``to be reviewed by a lawyer'
 \caption{Query-template ablation on standalone CUAD, $\Runique$ at $B = 2500$: first stage, reranked with the original question and reranked with the ``Details'' part only, and the three paired differences.}
 \label{tab:res-template}
 \centering\footnotesize
-\resizebox{\linewidth}{!}{\input{tables/appendix_template_ablation}}
+\fittable{\linewidth}{tables/appendix_template_ablation}
 \end{table}
 
 \begin{figure}[tbp]
@@ -152,7 +152,7 @@ The legal reranker was trained on passages of variant A only. For MPNet on Legal
 \caption{Legal reranker on the held-out documents: difference in $\Runique$ at $B = 2500$ between the legal and the MS MARCO reranker (top) and between the legal reranker and no reranking (bottom), per first stage and splitter, mean over \res{o10-n-seeds} training seeds. The superscript is the number of seeds in which the difference is significant after Holm's correction, with the sign of the mean.}
 \label{tab:res-legal-reranker}
 \centering\footnotesize
-\resizebox{\linewidth}{!}{\input{tables/results_legal_reranker}}
+\fittable{\linewidth}{tables/results_legal_reranker}
 \end{table}
 
 %% ---------------------------------------------------------------------------
