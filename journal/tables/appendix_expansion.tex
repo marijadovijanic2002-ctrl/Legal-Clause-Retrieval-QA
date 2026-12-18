@@ -1,0 +1,66 @@
+\begin{tabular}{llllrrrr}
+\toprule
+dataset & chunking & retriever & rerank & defs & refs & both & defs w/o preamble \\
+\midrule
+LegalBench-RAG & Fixed & BM25 & no & $-$0.001 & +0.001 & +0.001 & -- \\
+LegalBench-RAG & Fixed & BM25 & yes & $-$0.005* & +0.000 & $-$0.004 & -- \\
+LegalBench-RAG & Fixed & MPNet & no & $-$0.036* & $-$0.005 & $-$0.040* & -- \\
+LegalBench-RAG & Fixed & MPNet & yes & $-$0.021* & $-$0.004 & $-$0.023* & -- \\
+LegalBench-RAG & Fixed & LEGAL-BERT & no & $-$0.004* & $-$0.001 & $-$0.004* & -- \\
+LegalBench-RAG & Fixed & LEGAL-BERT & yes & $-$0.003 & +0.001 & $-$0.002 & -- \\
+LegalBench-RAG & Fixed & BM25+MPNet & no & $-$0.022* & $-$0.005 & $-$0.024* & -- \\
+LegalBench-RAG & Fixed & BM25+MPNet & yes & $-$0.010* & $-$0.003 & $-$0.010* & -- \\
+LegalBench-RAG & Fixed & BM25+LEGAL-BERT & no & $-$0.004 & +0.000 & $-$0.003 & -- \\
+LegalBench-RAG & Fixed & BM25+LEGAL-BERT & yes & $-$0.004 & +0.000 & $-$0.003 & -- \\
+LegalBench-RAG & RCTS & BM25 & no & $-$0.000 & $-$0.000 & $-$0.001 & -- \\
+LegalBench-RAG & RCTS & BM25 & yes & $-$0.005* & $-$0.000 & $-$0.005 & -- \\
+LegalBench-RAG & RCTS & MPNet & no & $-$0.043* & $-$0.010* & $-$0.047* & -- \\
+LegalBench-RAG & RCTS & MPNet & yes & $-$0.029* & $-$0.006* & $-$0.030* & -- \\
+LegalBench-RAG & RCTS & LEGAL-BERT & no & $-$0.003* & +0.000 & $-$0.003 & -- \\
+LegalBench-RAG & RCTS & LEGAL-BERT & yes & $-$0.003 & +0.001 & $-$0.003 & -- \\
+LegalBench-RAG & RCTS & BM25+MPNet & no & $-$0.033* & $-$0.008* & $-$0.035* & -- \\
+LegalBench-RAG & RCTS & BM25+MPNet & yes & $-$0.011* & $-$0.003 & $-$0.012* & -- \\
+LegalBench-RAG & RCTS & BM25+LEGAL-BERT & no & $-$0.004 & $-$0.000 & $-$0.004 & -- \\
+LegalBench-RAG & RCTS & BM25+LEGAL-BERT & yes & $-$0.003 & +0.000 & $-$0.004 & -- \\
+LegalBench-RAG & A & BM25 & no & $-$0.004 & +0.001 & $-$0.003 & -- \\
+LegalBench-RAG & A & BM25 & yes & $-$0.006* & +0.001 & $-$0.005 & -- \\
+LegalBench-RAG & A & MPNet & no & $-$0.048* & $-$0.013* & $-$0.053* & -- \\
+LegalBench-RAG & A & MPNet & yes & $-$0.034* & $-$0.006* & $-$0.036* & -- \\
+LegalBench-RAG & A & LEGAL-BERT & no & $-$0.002 & +0.001 & $-$0.002 & -- \\
+LegalBench-RAG & A & LEGAL-BERT & yes & $-$0.002 & +0.001 & $-$0.001 & -- \\
+LegalBench-RAG & A & BM25+MPNet & no & $-$0.044* & $-$0.012* & $-$0.045* & -- \\
+LegalBench-RAG & A & BM25+MPNet & yes & $-$0.015* & $-$0.003 & $-$0.016* & -- \\
+LegalBench-RAG & A & BM25+LEGAL-BERT & no & $-$0.005* & +0.001 & $-$0.005 & -- \\
+LegalBench-RAG & A & BM25+LEGAL-BERT & yes & $-$0.004 & +0.001 & $-$0.003 & -- \\
+CUAD & Fixed & BM25 & no & +0.088* & $-$0.010* & +0.081* & $-$0.049 \\
+CUAD & Fixed & BM25 & yes & +0.051* & $-$0.016* & +0.040* & $-$0.039 \\
+CUAD & Fixed & MPNet & no & +0.079* & $-$0.020* & +0.063* & $-$0.046 \\
+CUAD & Fixed & MPNet & yes & +0.047* & $-$0.016* & +0.037* & $-$0.039 \\
+CUAD & Fixed & LEGAL-BERT & no & +0.107* & $-$0.006 & +0.100* & $-$0.036 \\
+CUAD & Fixed & LEGAL-BERT & yes & +0.069* & $-$0.011* & +0.061* & $-$0.035 \\
+CUAD & Fixed & BM25+MPNet & no & +0.086* & $-$0.017* & +0.074* & $-$0.050 \\
+CUAD & Fixed & BM25+MPNet & yes & +0.044* & $-$0.017* & +0.034* & $-$0.044 \\
+CUAD & Fixed & BM25+LEGAL-BERT & no & +0.092* & $-$0.010* & +0.085* & $-$0.056 \\
+CUAD & Fixed & BM25+LEGAL-BERT & yes & +0.059* & $-$0.015* & +0.050* & $-$0.040 \\
+CUAD & RCTS & BM25 & no & +0.086* & $-$0.015* & +0.077* & $-$0.054 \\
+CUAD & RCTS & BM25 & yes & +0.053* & $-$0.017* & +0.041* & $-$0.039 \\
+CUAD & RCTS & MPNet & no & +0.078* & $-$0.020* & +0.059* & $-$0.045 \\
+CUAD & RCTS & MPNet & yes & +0.055* & $-$0.019* & +0.040* & $-$0.037 \\
+CUAD & RCTS & LEGAL-BERT & no & +0.101* & $-$0.007* & +0.093* & $-$0.040 \\
+CUAD & RCTS & LEGAL-BERT & yes & +0.077* & $-$0.011* & +0.066* & $-$0.028 \\
+CUAD & RCTS & BM25+MPNet & no & +0.086* & $-$0.017* & +0.073* & $-$0.052 \\
+CUAD & RCTS & BM25+MPNet & yes & +0.049* & $-$0.019* & +0.035* & $-$0.043 \\
+CUAD & RCTS & BM25+LEGAL-BERT & no & +0.095* & $-$0.009* & +0.089* & $-$0.056 \\
+CUAD & RCTS & BM25+LEGAL-BERT & yes & +0.063* & $-$0.016* & +0.049* & $-$0.038 \\
+CUAD & A & BM25 & no & +0.091* & $-$0.014* & +0.078* & $-$0.048 \\
+CUAD & A & BM25 & yes & +0.055* & $-$0.014* & +0.045* & $-$0.036 \\
+CUAD & A & MPNet & no & +0.082* & $-$0.022* & +0.061* & $-$0.042 \\
+CUAD & A & MPNet & yes & +0.058* & $-$0.017* & +0.046* & $-$0.036 \\
+CUAD & A & LEGAL-BERT & no & +0.099* & $-$0.011* & +0.090* & $-$0.041 \\
+CUAD & A & LEGAL-BERT & yes & +0.083* & $-$0.005 & +0.076* & $-$0.026 \\
+CUAD & A & BM25+MPNet & no & +0.081* & $-$0.020* & +0.067* & $-$0.060 \\
+CUAD & A & BM25+MPNet & yes & +0.052* & $-$0.019* & +0.039* & $-$0.038 \\
+CUAD & A & BM25+LEGAL-BERT & no & +0.089* & $-$0.014* & +0.081* & $-$0.059 \\
+CUAD & A & BM25+LEGAL-BERT & yes & +0.065* & $-$0.014* & +0.053* & $-$0.040 \\
+\bottomrule
+\end{tabular}

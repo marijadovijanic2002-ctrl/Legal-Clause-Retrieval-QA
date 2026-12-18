@@ -1,0 +1,86 @@
+\begin{tabular}{llllrrrrr}
+\toprule
+metric & dataset & retriever & rerank & Fixed & RCTS & A & B & C \\
+\midrule
+nDCG graded & CUAD & BM25 & no & 0.282 & 0.337 & 0.328 & 0.450 & 0.489 \\
+nDCG graded & CUAD & BM25 & yes & 0.369 & 0.374 & 0.368 & 0.495 & 0.513 \\
+nDCG graded & CUAD & MPNet & no & 0.314 & 0.323 & 0.333 & 0.446 & 0.497 \\
+nDCG graded & CUAD & MPNet & yes & 0.369 & 0.361 & 0.356 & 0.492 & 0.505 \\
+nDCG graded & CUAD & LEGAL-BERT & no & 0.174 & 0.163 & 0.152 & 0.265 & 0.329 \\
+nDCG graded & CUAD & LEGAL-BERT & yes & 0.319 & 0.305 & 0.294 & 0.451 & 0.449 \\
+nDCG graded & CUAD & BM25+MPNet & no & 0.326 & 0.362 & 0.361 & 0.474 & 0.517 \\
+nDCG graded & CUAD & BM25+MPNet & yes & 0.380 & 0.378 & 0.375 & 0.496 & 0.522 \\
+nDCG graded & CUAD & BM25+LEGAL-BERT & no & 0.255 & 0.265 & 0.253 & 0.391 & 0.428 \\
+nDCG graded & CUAD & BM25+LEGAL-BERT & yes & 0.365 & 0.372 & 0.365 & 0.493 & 0.512 \\
+nDCG graded & LegalBench-RAG & BM25 & no & 0.034 & 0.027 & 0.024 & 0.119 & 0.099 \\
+nDCG graded & LegalBench-RAG & BM25 & yes & 0.057 & 0.048 & 0.044 & 0.123 & 0.124 \\
+nDCG graded & LegalBench-RAG & MPNet & no & 0.241 & 0.259 & 0.258 & 0.349 & 0.422 \\
+nDCG graded & LegalBench-RAG & MPNet & yes & 0.110 & 0.107 & 0.107 & 0.177 & 0.237 \\
+nDCG graded & LegalBench-RAG & LEGAL-BERT & no & 0.014 & 0.013 & 0.012 & 0.010 & 0.045 \\
+nDCG graded & LegalBench-RAG & LEGAL-BERT & yes & 0.030 & 0.028 & 0.024 & 0.024 & 0.074 \\
+nDCG graded & LegalBench-RAG & BM25+MPNet & no & 0.114 & 0.116 & 0.117 & 0.228 & 0.250 \\
+nDCG graded & LegalBench-RAG & BM25+MPNet & yes & 0.073 & 0.068 & 0.065 & 0.139 & 0.159 \\
+nDCG graded & LegalBench-RAG & BM25+LEGAL-BERT & no & 0.034 & 0.028 & 0.026 & 0.078 & 0.094 \\
+nDCG graded & LegalBench-RAG & BM25+LEGAL-BERT & yes & 0.054 & 0.048 & 0.042 & 0.122 & 0.121 \\
+nDCG binary & CUAD & BM25 & no & 0.282 & 0.341 & 0.331 & 0.461 & 0.497 \\
+nDCG binary & CUAD & BM25 & yes & 0.369 & 0.377 & 0.369 & 0.495 & 0.518 \\
+nDCG binary & CUAD & MPNet & no & 0.321 & 0.328 & 0.334 & 0.446 & 0.504 \\
+nDCG binary & CUAD & MPNet & yes & 0.371 & 0.363 & 0.356 & 0.491 & 0.510 \\
+nDCG binary & CUAD & LEGAL-BERT & no & 0.184 & 0.171 & 0.156 & 0.266 & 0.338 \\
+nDCG binary & CUAD & LEGAL-BERT & yes & 0.324 & 0.310 & 0.296 & 0.450 & 0.456 \\
+nDCG binary & CUAD & BM25+MPNet & no & 0.329 & 0.368 & 0.364 & 0.480 & 0.523 \\
+nDCG binary & CUAD & BM25+MPNet & yes & 0.381 & 0.380 & 0.375 & 0.496 & 0.527 \\
+nDCG binary & CUAD & BM25+LEGAL-BERT & no & 0.261 & 0.274 & 0.258 & 0.397 & 0.437 \\
+nDCG binary & CUAD & BM25+LEGAL-BERT & yes & 0.366 & 0.375 & 0.366 & 0.493 & 0.518 \\
+nDCG binary & LegalBench-RAG & BM25 & no & 0.038 & 0.030 & 0.025 & 0.123 & 0.105 \\
+nDCG binary & LegalBench-RAG & BM25 & yes & 0.060 & 0.051 & 0.045 & 0.127 & 0.129 \\
+nDCG binary & LegalBench-RAG & MPNet & no & 0.246 & 0.266 & 0.260 & 0.350 & 0.428 \\
+nDCG binary & LegalBench-RAG & MPNet & yes & 0.115 & 0.111 & 0.109 & 0.181 & 0.244 \\
+nDCG binary & LegalBench-RAG & LEGAL-BERT & no & 0.015 & 0.014 & 0.012 & 0.011 & 0.046 \\
+nDCG binary & LegalBench-RAG & LEGAL-BERT & yes & 0.032 & 0.029 & 0.025 & 0.024 & 0.077 \\
+nDCG binary & LegalBench-RAG & BM25+MPNet & no & 0.121 & 0.122 & 0.118 & 0.234 & 0.256 \\
+nDCG binary & LegalBench-RAG & BM25+MPNet & yes & 0.077 & 0.071 & 0.066 & 0.143 & 0.165 \\
+nDCG binary & LegalBench-RAG & BM25+LEGAL-BERT & no & 0.037 & 0.029 & 0.027 & 0.080 & 0.098 \\
+nDCG binary & LegalBench-RAG & BM25+LEGAL-BERT & yes & 0.058 & 0.050 & 0.043 & 0.127 & 0.127 \\
+MRR & CUAD & BM25 & no & 0.330 & 0.379 & 0.349 & 0.430 & 0.465 \\
+MRR & CUAD & BM25 & yes & 0.420 & 0.411 & 0.385 & 0.467 & 0.488 \\
+MRR & CUAD & MPNet & no & 0.354 & 0.349 & 0.341 & 0.413 & 0.469 \\
+MRR & CUAD & MPNet & yes & 0.417 & 0.398 & 0.372 & 0.463 & 0.483 \\
+MRR & CUAD & LEGAL-BERT & no & 0.201 & 0.178 & 0.155 & 0.227 & 0.297 \\
+MRR & CUAD & LEGAL-BERT & yes & 0.377 & 0.346 & 0.316 & 0.426 & 0.432 \\
+MRR & CUAD & BM25+MPNet & no & 0.372 & 0.402 & 0.379 & 0.446 & 0.493 \\
+MRR & CUAD & BM25+MPNet & yes & 0.427 & 0.411 & 0.388 & 0.466 & 0.495 \\
+MRR & CUAD & BM25+LEGAL-BERT & no & 0.296 & 0.293 & 0.263 & 0.357 & 0.397 \\
+MRR & CUAD & BM25+LEGAL-BERT & yes & 0.417 & 0.412 & 0.384 & 0.466 & 0.489 \\
+MRR & LegalBench-RAG & BM25 & no & 0.043 & 0.028 & 0.023 & 0.098 & 0.084 \\
+MRR & LegalBench-RAG & BM25 & yes & 0.069 & 0.053 & 0.045 & 0.104 & 0.106 \\
+MRR & LegalBench-RAG & MPNet & no & 0.293 & 0.300 & 0.284 & 0.314 & 0.387 \\
+MRR & LegalBench-RAG & MPNet & yes & 0.123 & 0.110 & 0.104 & 0.142 & 0.191 \\
+MRR & LegalBench-RAG & LEGAL-BERT & no & 0.020 & 0.015 & 0.014 & 0.009 & 0.040 \\
+MRR & LegalBench-RAG & LEGAL-BERT & yes & 0.045 & 0.036 & 0.030 & 0.024 & 0.073 \\
+MRR & LegalBench-RAG & BM25+MPNet & no & 0.138 & 0.122 & 0.115 & 0.193 & 0.203 \\
+MRR & LegalBench-RAG & BM25+MPNet & yes & 0.082 & 0.068 & 0.060 & 0.114 & 0.128 \\
+MRR & LegalBench-RAG & BM25+LEGAL-BERT & no & 0.047 & 0.031 & 0.029 & 0.061 & 0.083 \\
+MRR & LegalBench-RAG & BM25+LEGAL-BERT & yes & 0.067 & 0.053 & 0.044 & 0.104 & 0.105 \\
+doc R@10 & CUAD & BM25 & no & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+doc R@10 & CUAD & BM25 & yes & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+doc R@10 & CUAD & MPNet & no & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+doc R@10 & CUAD & MPNet & yes & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+doc R@10 & CUAD & LEGAL-BERT & no & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+doc R@10 & CUAD & LEGAL-BERT & yes & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+doc R@10 & CUAD & BM25+MPNet & no & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+doc R@10 & CUAD & BM25+MPNet & yes & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+doc R@10 & CUAD & BM25+LEGAL-BERT & no & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+doc R@10 & CUAD & BM25+LEGAL-BERT & yes & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+doc R@10 & LegalBench-RAG & BM25 & no & 0.912 & 0.903 & 0.900 & 0.915 & 0.900 \\
+doc R@10 & LegalBench-RAG & BM25 & yes & 0.912 & 0.905 & 0.903 & 0.909 & 0.903 \\
+doc R@10 & LegalBench-RAG & MPNet & no & 0.952 & 0.946 & 0.948 & 0.962 & 0.951 \\
+doc R@10 & LegalBench-RAG & MPNet & yes & 0.940 & 0.929 & 0.927 & 0.929 & 0.929 \\
+doc R@10 & LegalBench-RAG & LEGAL-BERT & no & 0.390 & 0.450 & 0.459 & 0.356 & 0.467 \\
+doc R@10 & LegalBench-RAG & LEGAL-BERT & yes & 0.532 & 0.571 & 0.581 & 0.478 & 0.583 \\
+doc R@10 & LegalBench-RAG & BM25+MPNet & no & 0.972 & 0.971 & 0.978 & 0.962 & 0.979 \\
+doc R@10 & LegalBench-RAG & BM25+MPNet & yes & 0.938 & 0.931 & 0.933 & 0.928 & 0.933 \\
+doc R@10 & LegalBench-RAG & BM25+LEGAL-BERT & no & 0.906 & 0.897 & 0.899 & 0.919 & 0.901 \\
+doc R@10 & LegalBench-RAG & BM25+LEGAL-BERT & yes & 0.913 & 0.903 & 0.903 & 0.912 & 0.903 \\
+\bottomrule
+\end{tabular}

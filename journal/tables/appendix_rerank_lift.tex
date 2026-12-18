@@ -1,0 +1,26 @@
+\begin{tabular}{lllrrrrrr}
+\toprule
+dataset & chunking & retriever & lifted B=2500 & lifted k=10 & lifted k=5 & lifted\_share\_of\_recall B=2500 & lifted\_share\_of\_recall k=10 & lifted\_share\_of\_recall k=5 \\
+\midrule
+CUAD & Fixed & BM25 & 0.118 & 0.157 & 0.118 & 0.288 & 0.317 & 0.288 \\
+CUAD & Fixed & MPNet & 0.116 & 0.151 & 0.116 & 0.283 & 0.301 & 0.283 \\
+CUAD & Fixed & LEGAL-BERT & 0.176 & 0.220 & 0.176 & 0.494 & 0.505 & 0.494 \\
+CUAD & Fixed & BM25+MPNet & 0.099 & 0.135 & 0.099 & 0.234 & 0.263 & 0.234 \\
+CUAD & Fixed & BM25+LEGAL-BERT & 0.145 & 0.185 & 0.144 & 0.358 & 0.376 & 0.358 \\
+CUAD & A & BM25 & 0.105 & 0.118 & 0.088 & 0.234 & 0.245 & 0.215 \\
+CUAD & A & MPNet & 0.114 & 0.122 & 0.095 & 0.259 & 0.264 & 0.246 \\
+CUAD & A & LEGAL-BERT & 0.184 & 0.193 & 0.159 & 0.511 & 0.510 & 0.505 \\
+CUAD & A & BM25+MPNet & 0.100 & 0.110 & 0.081 & 0.216 & 0.224 & 0.197 \\
+CUAD & A & BM25+LEGAL-BERT & 0.166 & 0.180 & 0.145 & 0.373 & 0.379 & 0.362 \\
+LegalBench-RAG & Fixed & BM25 & 0.026 & 0.050 & 0.026 & 0.383 & 0.482 & 0.383 \\
+LegalBench-RAG & Fixed & MPNet & 0.029 & 0.059 & 0.028 & 0.234 & 0.278 & 0.233 \\
+LegalBench-RAG & Fixed & LEGAL-BERT & 0.020 & 0.028 & 0.020 & 0.554 & 0.597 & 0.555 \\
+LegalBench-RAG & Fixed & BM25+MPNet & 0.018 & 0.042 & 0.018 & 0.212 & 0.295 & 0.213 \\
+LegalBench-RAG & Fixed & BM25+LEGAL-BERT & 0.033 & 0.055 & 0.033 & 0.498 & 0.552 & 0.497 \\
+LegalBench-RAG & A & BM25 & 0.029 & 0.039 & 0.022 & 0.451 & 0.496 & 0.418 \\
+LegalBench-RAG & A & MPNet & 0.037 & 0.055 & 0.028 & 0.248 & 0.266 & 0.245 \\
+LegalBench-RAG & A & LEGAL-BERT & 0.020 & 0.022 & 0.016 & 0.629 & 0.641 & 0.599 \\
+LegalBench-RAG & A & BM25+MPNet & 0.023 & 0.036 & 0.016 & 0.249 & 0.289 & 0.222 \\
+LegalBench-RAG & A & BM25+LEGAL-BERT & 0.032 & 0.041 & 0.025 & 0.521 & 0.553 & 0.490 \\
+\bottomrule
+\end{tabular}
