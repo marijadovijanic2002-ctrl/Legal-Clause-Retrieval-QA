@@ -1,0 +1,199 @@
+# Napredak po planu
+
+Lista pod-koraka iz [updated_plan.pdf](updated_plan.pdf), sa stanjem. Posle svakog završenog pod-koraka štiklirati ga i dopisati gde je izlaz (fajl, run, tabela). Odluke i odstupanja od plana idu u odeljak „Odluke“ u [CLAUDE.md](../CLAUDE.md), a ovde samo kratka napomena.
+
+Oznake: `[x]` gotovo, `[ ]` nije počelo, `[~]` u toku ili delimično.
+
+Poslednja provera: 18. 12. 2026.
+
+## Pregled
+
+| Korak | Šta | Radi | Stanje |
+| --- | --- | --- | --- |
+| O1 | Logovanje po upitu i ponovno pokretanje | Janko i Matija | Gotovo |
+| O2 | R_unique i budžet karaktera | Janko i Matija | Gotovo |
+| O3 | Statistika | Janko i Matija | Gotovo |
+| O4 | Candidate recall pre reranka | Janko i Matija | Gotovo |
+| O8 | Chunking po strukturi | Matija | Gotovo za rad 2; korak 3 ide u časopis |
+| I2 | Rad 2 za ICIST 2027 | Janko, Matija i Dražen | Napisan: `icist_2/` |
+| O5 | Veći uzorak i pod-skupovi | Janko i Matija | Gotovo osim koraka 4 |
+| O6 | Standardne IR metrike | Janko i Matija | Nije počelo |
+| O7 | Moderni modeli | Janko i Matija | Nije počelo |
+| O9 | Legal SBERT, 2×2 | Marija | U toku: podela i parovi |
+| O10 | Pravni reranker | Janko i Matija | Čeka O9 |
+| A3 | Definicije i upućivanja | Janko i Matija | Nije počelo |
+| A1 | Pravna tipologija spanova | Janko i Matija | Nije počelo |
+| A2 | Analiza po CUAD kategorijama | Janko i Matija | Nije počelo |
+| O11 | Analiza grešaka | Janko i Matija | Nije počelo |
+| A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | Nije počelo |
+| O12 | Novi srodni radovi | Janko i Dražen | Nije počelo |
+| A5 | Pozicioniranje u AI and Law | Janko i Dražen | Nije počelo |
+| A6 | Vodič za praksu | Matija i Dražen | Čeka M |
+| A7 | Šta propust znači pravno | Janko i Dražen | Čeka A4, O11 |
+| A8 | Ograničenja i etika | Matija i Dražen | Nije počelo |
+| O13 | Reproduktivnost | Janko i Matija | Čeka M |
+| A9 | Format i izjave | Matija i Dražen | Nije počelo |
+| A10 | Propratno pismo i slanje | Janko, Matija i Dražen | Čeka A5–A9, O13 |
+
+Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
+
+## Rad 2 (ICIST 2027)
+
+### O1 · Logovanje po upitu i ponovno pokretanje
+- [x] 1. Log po upitu za svaku konfiguraciju: `runs/<id>/candidates/*.jsonl` (`src/eval/runlog.py`).
+- [x] 2. Čuva se top-100 prvog stepena, ne top-50 (Odluke).
+- [x] 3. Gold spanovi: `runs/<id>/gold.jsonl` (Odluke: ne `data/gold.jsonl`).
+- [x] 4. Seed, revizije modela i verzije biblioteka u `run_config.json` (`src/eval/provenance.py`).
+- [x] 5. Ponovno računanje i poređenje sa radom 1: `src/eval/recompute.py`, `reference/paper1_reported.csv`.
+- [x] 6. `paper1-repro` se poklapa sa radom 1: 36 vrednosti, najveća razlika 0,00005.
+
+### O2 · Jedinstveni recall i budžet karaktera
+- [x] 1. R_unique po jednačini 3 (`src/eval/metrics.py`).
+- [x] 2. Preciznost bez duplikata.
+- [x] 3. Jedinični testovi, uključujući primer R_k = 2, R_unique = 1.
+- [x] 4. Budžeti B ∈ {500, 2500, 5000}; pravilo sečenja u Odlukama i u radu 2.
+- [x] 5. R_k i R_unique u tabelama; mesta gde se zaključak menja u radu 2 (RQ1).
+
+### O3 · Statistika
+- [x] 1. Familije poređenja: rerank, splitter, retriever (`src/eval/stats.py`).
+- [x] 2. Razlike po upitu uz istu kolekciju, splitter i dubinu.
+- [x] 3. Upareni bootstrap, 10.000 ponavljanja, po dokumentu.
+- [x] 4. Permutacioni test po dokumentu (100.000 permutacija), Holm po familiji: `runs/<id>/tables-perm100k/`.
+- [x] 5. Srednja razlika, interval, broj boljih i lošijih upita.
+- [x] 6. Provera zaključaka rada 1 (Odluke, „Provera zaključaka rada 1 na celom skupu“).
+
+### O4 · Candidate recall pre reranka
+- [x] 1. R_unique u top-20, top-50 i top-100 (`src/eval/tables.py`, dubina `candidates`).
+- [x] 2. Razlaganje na gained/lost i missed_candidates/missed_order (preformulisano, Odluke) (`src/eval/rerank_effect.py`).
+- [~] 3. LEGAL-BERT: deo dokaza koji reranker podiže sa ranga 11–50 je pokriven kolonom `gained`, ali nije izdvojen po rangu.
+- [x] 4. Po splitteru, sa strukturnim varijantama: tabele 4a i 4b rada 2.
+
+### O8 · Chunking po strukturi dokumenta
+- [x] 1. Parser za ugovore (`src/chunking/structure.py`).
+- [x] 2. Parser za politike privatnosti.
+- [ ] 3. Ručna provera granica (prebačeno u časopis, uz A3): zip `implementacija/annotations/o8_3_provera_granica.zip`; ko radi nije određeno.
+- [x] 4. Varijanta A (`struct_a`).
+- [x] 5. Varijanta B (`struct_b`).
+- [x] 6. Varijanta C (`struct_c`, `src/chunking/parent_child.py`).
+- [x] 7. Fragmentacija (`src/eval/fragmentation.py`).
+- [x] 8. Sve varijante u glavnim tabelama i poređenjima: runovi `paper2-corpus` i `paper2-doc-fixed`.
+
+## Časopis (AI and Law)
+
+### O5 · Veći uzorak i rezultati po pod-skupu
+- [x] 1. LegalBench-RAG: ceo skup (6.889 upita, 714 dokumenata) umesto uzorka.
+- [x] 2. Samostalni CUAD: ceo skup (6.702 upita, 510 ugovora).
+- [x] 3. Rezultati po pod-skupu: tabela 6 rada 2 (`src/eval/subsets.py`).
+- [ ] 4. Broj upita, dokumenata i distraktora po pod-skupu.
+- [x] 5. Provera nalaza rada 1 na novom uzorku (O3.6).
+
+### O6 · Standardne IR metrike
+- [ ] 1. Binarna i stepenovana relevantnost pasusa.
+- [ ] 2. nDCG@10, MRR@10 i recall na nivou dokumenta.
+- [ ] 3. Tabela u prilogu.
+
+### O7 · Moderni modeli
+- [ ] 1. 2–3 embeddera iz porodica BGE, E5 i GTE (licenca, dužina ulaza, prefiksi).
+- [ ] 2. Noviji cross-encoder (npr. bge-reranker).
+- [ ] 3. Iste konfiguracije i poređenja iz O3.
+- [ ] 4. Veličina modela, dimenzija vektora, vreme po upitu.
+
+### O9 · Legal SBERT, dizajn 2×2
+- [x] 1. Podela po grupi ugovora, opcija b (Odluke): test u `implementacija/splits/o9_test.json`.
+- [x] 2. Pozitivni pasusi iz varijante A, po pokrivenosti spana (`src/training/pairs.py`).
+- [x] 3. Teški negativi iz BM25 top-10.
+- [~] 4. Modeli (a)–(d) definisani u `configs/legal_sbert.yaml`; trening (b) i (d) nije pokrenut.
+- [~] 5. Kod za trening gotov i proban (`src/training/train.py`); pravi trening na GPU-u nije pokrenut.
+- [ ] 6. Opciono (e): MPNet sa treningom.
+- [ ] 7. Evaluacija kao dense i u hibridu, sa i bez reranka, na test dokumentima.
+- [ ] 8. Analiza 2×2 sa intervalima.
+- [ ] 9. Tri seeda (42, 43, 44).
+
+### O10 · Pravno prilagođen reranker
+- [ ] 1. Isti parovi i podela kao O9.
+- [ ] 2. Fino podešavanje ms-marco-MiniLM-L-6-v2.
+- [ ] 3. Isti top-50 kandidata, svih pet sistema i novi modeli iz O7 i O9.
+- [ ] 4. Poređenje tri stanja sa intervalima.
+
+### A3 · Definisani pojmovi i unakrsna upućivanja
+- [ ] 1. Ekstrakcija definisanih pojmova.
+- [ ] 2. Ekstrakcija upućivanja i povezivanje sa parserom iz O8.
+- [ ] 3. Proširenje pasusa u okviru budžeta.
+- [ ] 4. Ručna provera na 20 ugovora (uz O8.3).
+- [ ] 5. Promena R_unique ukupno i po tipu spana iz A1.
+
+### A1 · Pravna tipologija ciljnih spanova
+- [ ] 1. Šema tipova sa definicijama i primerima.
+- [ ] 2. Uzorak 400–600 gold spanova, stratifikovan.
+- [ ] 3. Pilot sa dva anotatora na 50 spanova.
+- [ ] 4. Anotacija ostatka; pravnik označava 100 spanova.
+- [ ] 5. Predanotacija samo lokalnim modelom, uz ljudsku proveru (pravilo: samo lokalni modeli).
+- [ ] 6. R_unique i preciznost po tipu spana.
+- [ ] 7. Test hipoteze o izuzecima i uslovima.
+
+### A2 · Analiza po CUAD kategorijama
+- [ ] 1. Rezultati po 41 kategoriji.
+- [ ] 2. Označiti kategorije sa malo upita.
+- [ ] 3. Pravno tumačenje 5–6 kategorija.
+- [ ] 4. Puna tabela u prilogu.
+
+### O11 · Analiza grešaka
+- [ ] Za rad 2: 10–15 primera gde strukturni chunking pomaže ili šteti.
+- [ ] 1. Uzorak potisnutih pasusa i nenađenih spanova.
+- [ ] 2. Uzroci po kategorijama.
+- [ ] 3. Veza sa tipovima iz A1.
+- [ ] 4. 2–3 primera za rad.
+
+### A4 · Pravnik u timu i ocena upotrebljivosti
+- [ ] 1. Naći pravnika i dogovoriti ulogu (Janko i Dražen; može odmah).
+- [ ] 2. Slaganje na 100 spanova iz A1 (Cohenova kappa).
+- [ ] 3. Ocena upotrebljivosti 50–100 upita, slepo.
+- [ ] 4. Skala 1–3 sa komentarom.
+- [ ] 5. Prosečna ocena sa intervalom, Spearman sa R_unique.
+- [ ] 6. 2–3 komentara za rad.
+
+### O12 · Novi srodni radovi
+- [ ] 1. Pretraga radova 2025–2026.
+- [ ] 2. Obavezni radovi iz plana (Legal-DC, LegalPincite, NORA 2026, PAKTON, arXiv 2508.13107).
+- [ ] 3. Beleška za svaki rad.
+
+### A5 · Pozicioniranje u AI and Law literaturi
+- [ ] 1. Radovi iz samog časopisa 2024–2026.
+- [ ] 2. COLIEE, JURIX, ICAIL.
+- [ ] 3. Veza sa pravnim zaključivanjem.
+- [ ] 4. Tri doprinosa na kraju odeljka 2.
+
+### A6 · Vodič za praksu
+- [ ] 1. Tabela preporuka.
+- [ ] 2. Pravila kada ne uključivati reranker.
+- [ ] 3. Redosled evaluacije.
+
+### A7 · Šta propust znači pravno
+- [ ] 1. Tabela 5–8 propusta i posledica.
+- [ ] 2. Provera sa pravnikom.
+
+### A8 · Ograničenja i etika
+- [ ] 1. Ograničenja (jezik, uzorak, poverljivost, lažna sigurnost).
+- [ ] 2. Sistem nije pravni savet; ne meri se tačnost odgovora.
+
+### O13 · Reproduktivnost
+- [ ] 1. Javni repozitorijum sa runovima i skriptama.
+- [ ] 2. Objava anotacija iz A1 ako licence dozvoljavaju.
+- [ ] 3. Modeli iz O9 i O10 na Hugging Face-u.
+- [ ] 4. Anonimna kopija ako treba.
+- [ ] 5. Jedna komanda za glavne tabele.
+
+### A9 · Format i izjave
+- [ ] 1. Springer Nature šablon, provera Submission guidelines.
+- [ ] 2. Sažetak, ključne reči, do 30 strana.
+- [ ] 3. Izjave (finansiranje, sukob interesa, podaci i kod, doprinos autora).
+- [ ] 4. Izjava o upotrebi LLM-ova.
+- [ ] 5. Anonimizacija ako je recenzija slepa.
+- [ ] 6. Vektorske slike, tabele kao tekst.
+
+### A10 · Propratno pismo i slanje
+- [ ] 1. Propratno pismo.
+- [ ] 2. Navesti oba ICIST rada i obim proširenja.
+- [ ] 3. Predlog recenzenata.
+- [ ] 4. Interna recenzija i odobrenje koautora.
+- [ ] 5. Slanje i tabela odgovora recenzentima.

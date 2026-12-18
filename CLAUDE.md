@@ -3,13 +3,14 @@
 Studija pronalaženja pravnih dokaza na nivou karaktera (chunking, retrieveri, reranking) na LegalBench-RAG i CUAD. Autori: Janko Tufegdžić, Matija Dodović, Marija Dovijanić, Dražen Drašković (ETF Beograd).
 
 - **Plan istraživanja:** [docs/updated_plan.pdf](docs/updated_plan.pdf) je važeća verzija: original [docs/plan_istrazivanja.pdf](docs/plan_istrazivanja.pdf) sa istim stranama, bez rokova u tekstu i sa kasnijim odlukama (O8.3 u časopisu). Za svaki korak navodi cilj, korake, izlaz i uslov „Gotovo kada“; korake za rad 2 (O1–O4, O8) opisuju strane 13–15, a korake za časopis strane 16–24. Pročitaj opis koraka pre nego što ga počneš.
-- **Rad 1** („When Does Reranking Help?“, gotov, ide na ICIST 2027): `rad.pdf` na grani `clause-and-effect`. Jednačina 2 (P_k, R_k), jednačina 3 (R_unique) i tabele 1–5 su referenca za ovaj kod.
+- **Rad 1** („When Does Reranking Help?“, gotov, ide na ICIST 2027): `icist_1/paper1.pdf`. Jednačina 2 (P_k, R_k), jednačina 3 (R_unique) i tabele 1–5 su referenca za ovaj kod.
 - **Rok za rad 2:** 1. 2. 2027, strog. Springer LNCS šablon (`icist_2/`), 8–16 strana.
 
 ## Pravila rada
 
 - Odgovaraj na srpskom; kod, komentari i commit poruke na engleskom.
-- Radna grana je `clause-and-effect` (do 18. 12. 2026 zvala se `icist2027`). U `main` se ništa ne spaja bez izričitog zahteva.
+- Sve se radi na `main` (odluka 18. 12. 2026); grane `clause-and-effect` (ranije `icist2027`) i `research/o9-legal-sbert` su spojene u `main` i više se ne koriste.
+- Šta je od plana urađeno vodi se u [docs/napredak.md](docs/napredak.md): posle svakog završenog pod-koraka štiklirati ga i dopisati gde je izlaz.
 - Do 1. 2. 2027 prioritet su koraci za rad 2 (O1–O4, O8). Korake za časopis ne počinji pre toga, osim ako se izričito traži.
 - Pre početka koraka proveri da su njegove zavisnosti gotove (tabela ispod).
 - Ne menjaj gold spanove, evaluacioni uzorak ni definicije metrika bez izričitog odobrenja.
