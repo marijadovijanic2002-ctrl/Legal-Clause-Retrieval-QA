@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 from sentence_transformers import SentenceTransformer, models
@@ -18,7 +19,9 @@ NATIVE_SENTENCE_TRANSFORMER_PREFIXES = ("sentence-transformers/", "BAAI/bge-", "
 
 @lru_cache(maxsize=None)
 def _load_model(model_name: str) -> SentenceTransformer:
-    if model_name.startswith(NATIVE_SENTENCE_TRANSFORMER_PREFIXES):
+    # A model saved by sentence-transformers, such as the Legal SBERT
+    # models trained in O9, loads with its own pooling and max_seq_length.
+    if model_name.startswith(NATIVE_SENTENCE_TRANSFORMER_PREFIXES) or (Path(model_name) / "modules.json").is_file():
         return SentenceTransformer(model_name)
 
     # Generic HF encoder (e.g. nlpaueb/legal-bert-base-uncased): wrap with

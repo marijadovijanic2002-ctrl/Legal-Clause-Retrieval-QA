@@ -1,0 +1,96 @@
+# Plan step O9.7: the Legal SBERT 2x2 cells as dense retrievers and fused
+# with BM25 (RRF), with and without reranking, on the O9 test documents only
+# (--documents splits/o9_test.json; never used for training or model choice).
+# Splitter: variant A, the splitter the training pairs were cut with
+# (configs/legal_sbert.yaml). Run per collection in the scope paper 2 reports
+# it in (scripts/o9_eval.sh):
+#   --datasets legalbenchrag --retrieval-scope corpus    -> runs/o9-eval-corpus
+#   --datasets cuad          --retrieval-scope document  -> runs/o9-eval-doc
+# Everything else as configs/experiments.yaml.
+datasets:
+  - legalbenchrag
+  - cuad
+
+chunking:
+  - struct_a
+
+# Retriever dense_<key> / hybrid_<key> uses models[dense_<key>].
+retrievers:
+  - bm25
+  - dense_a
+  - dense_b42
+  - dense_b43
+  - dense_b44
+  - dense_c
+  - dense_d42
+  - dense_d43
+  - dense_d44
+  - dense_mpnet
+  - dense_e42
+  - dense_e43
+  - dense_e44
+  - hybrid_a
+  - hybrid_b42
+  - hybrid_b43
+  - hybrid_b44
+  - hybrid_c
+  - hybrid_d42
+  - hybrid_d43
+  - hybrid_d44
+  - hybrid_mpnet
+  - hybrid_e42
+  - hybrid_e43
+  - hybrid_e44
+
+rerank:
+  - false
+  - true
+
+k_values: [1, 5, 10]
+candidate_depth: 100
+rerank_depth: 50
+seed: 42
+budgets: [500, 2500, 5000]
+candidate_depths: [20, 50, 100]
+
+# Plan O9.4: (a) and (c) are the base encoders with mean pooling, no
+# training (dense.py adds the pooling; c is paper 2's LEGAL-BERT, same
+# revision); (b), (d), (e) were trained by src.training.train, seeds 42-44,
+# and load with the pooling and max_seq_length (256) they were trained with.
+# mpnet is (e) before training, paper 2's MPNet. Local paths are relative to
+# implementacija/; the run config records the sha256 of their weights.
+models:
+  dense_a: bert-base-uncased
+  dense_c: nlpaueb/legal-bert-base-uncased
+  dense_mpnet: sentence-transformers/all-mpnet-base-v2
+  dense_b42: models/legal_sbert/split/b-seed42
+  dense_b43: models/legal_sbert/split/b-seed43
+  dense_b44: models/legal_sbert/split/b-seed44
+  dense_d42: models/legal_sbert/split/d-seed42
+  dense_d43: models/legal_sbert/split/d-seed43
+  dense_d44: models/legal_sbert/split/d-seed44
+  dense_e42: models/legal_sbert/split/e-seed42
+  dense_e43: models/legal_sbert/split/e-seed43
+  dense_e44: models/legal_sbert/split/e-seed44
+  reranker: cross-encoder/ms-marco-MiniLM-L-6-v2  # as in papers 1 and 2
+
+# Cells of the 2x2 design for src.eval.o9_tables: cell -> model keys, in seed
+# order. A trained cell is the per-query mean over its seeds.
+o9_cells:
+  a: [a]
+  b: [b42, b43, b44]
+  c: [c]
+  d: [d42, d43, d44]
+  mpnet: [mpnet]
+  e: [e42, e43, e44]
+
+chunk_params:
+  struct_a:
+    max_len: 500
+    min_len: 100
+
+dev_subset:
+  max_docs: 10
+  max_queries_per_source: 5
+
+output: null

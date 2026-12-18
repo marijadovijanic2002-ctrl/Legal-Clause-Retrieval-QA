@@ -337,6 +337,7 @@ def run(
     retrieval_scope: str = "corpus",
     documents_file: str | None = None,
     first_stage_from: str | None = None,
+    datasets_override: list[str] | None = None,
 ) -> Path:
     """``documents_file``: JSON whose ``documents`` maps a dataset name to
     the doc_ids to keep, such as the O9 test documents (splits/o9_test.json).
@@ -348,6 +349,12 @@ def run(
     with this run's cross-encoder, so both runs rank the same candidates."""
     with open(config_path, encoding="utf-8") as f:
         config = yaml.safe_load(f)
+    if datasets_override:
+        # One collection per run, e.g. O9: LegalBench-RAG over the corpus, CUAD per document.
+        unknown = set(datasets_override) - set(config["datasets"])
+        if unknown:
+            raise SystemExit(f"--datasets: {', '.join(sorted(unknown))} not in {config_path}")
+        config["datasets"] = [d for d in config["datasets"] if d in datasets_override]
     check_chunkings(config)
     if retrieval_scope not in runlog.RETRIEVAL_SCOPES:
         raise ValueError(f"Unknown retrieval scope '{retrieval_scope}'; known: {', '.join(runlog.RETRIEVAL_SCOPES)}")
@@ -536,6 +543,9 @@ if __name__ == "__main__":
         default=None,
         help="Run directory whose first-stage logs to reuse for retrievers with the same models, e.g. runs/paper2-corpus (O7)",
     )
+    parser.add_argument(
+        "--datasets", nargs="+", default=None, help="Run only these of the config's datasets (stored in the run config)"
+    )
     args = parser.parse_args()
     run(
         args.config,
@@ -550,4 +560,5 @@ if __name__ == "__main__":
         retrieval_scope=args.retrieval_scope,
         documents_file=args.documents,
         first_stage_from=args.first_stage_from,
+        datasets_override=args.datasets,
     )

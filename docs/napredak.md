@@ -105,8 +105,8 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [~] 4. Modeli (a)–(d) u `configs/legal_sbert.yaml`; trening (b) i (d) pokrenut 18. 12. 2026 (`scripts/o9_train.sh`, logovi `runs/o9-train-*.log`).
 - [~] 5. Trening u toku: parovi `data/processed/legal_sbert/split/` (20.923 trening para), proba `runs/o9-train-trial.log`.
 - [~] 6. (e) MPNet sa treningom: u istom redu treninga.
-- [ ] 7. Evaluacija kao dense i u hibridu, sa i bez reranka, na test dokumentima.
-- [ ] 8. Analiza 2×2 sa intervalima.
+- [~] 7. Evaluacija kao dense i u hibridu, sa i bez reranka, na test dokumentima: `configs/o9_eval.yaml`, `scripts/o9_eval.sh` (čeka kraj treninga; smoke `runs/o9-eval-smoke/`).
+- [~] 8. Analiza 2×2 sa intervalima: `src/eval/o9_tables.py` → `runs/o9-tables/` (čeka runove iz 7).
 - [~] 9. Tri seeda (42, 43, 44): u redu treninga.
 
 ### O10 · Pravno prilagođen reranker

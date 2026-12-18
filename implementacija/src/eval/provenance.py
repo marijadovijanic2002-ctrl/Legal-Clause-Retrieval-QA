@@ -69,12 +69,23 @@ def git_state(repo_dir: Path | str = ".") -> dict:
     }
 
 
+def file_sha256(path: Path, block: int = 1 << 24) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(block):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def model_revision(model_name: str) -> str | None:
     """Commit hash of the locally cached Hugging Face snapshot, or None if
     the model is not cached yet (call again after the models are loaded).
     Pinned models are only ever loaded at their pinned revision."""
     if model_name in PINNED_REVISIONS:
         return PINNED_REVISIONS[model_name]
+    weights = Path(model_name) / "model.safetensors"
+    if weights.is_file():  # a locally trained model (O9): the hash of its weights
+        return "sha256:" + file_sha256(weights)
     try:
         from huggingface_hub import snapshot_download
 
