@@ -398,20 +398,38 @@ def parse_cell(value: str | None) -> int:
     raise ValueError(f"cannot read '{value}' as 0/1")
 
 
-def read_annotations(path: Path) -> dict[str, dict]:
-    """span_id -> {type key: 0/1, ..., 'comment': str, 'done': bool}.
-    Accepts comma- or semicolon-separated files, UTF-8 (with or without BOM)
-    or Windows-1250, as spreadsheets save them. Only span_id, the type
-    columns and the comment are read, so edits to the text columns do not matter."""
-    raw = Path(path).read_bytes()
+def read_table(path: Path) -> tuple[list[str], list[dict]]:
+    """Header and rows of an annotator file: .xlsx (first sheet) or CSV.
+    CSV may be comma- or semicolon-separated, UTF-8 (with or without BOM)
+    or Windows-1250, as spreadsheets save them."""
+    path = Path(path)
+    if path.suffix.lower() == ".xlsx":
+        from openpyxl import load_workbook
+
+        sheet = load_workbook(path, read_only=True, data_only=True).worksheets[0]
+        rows = list(sheet.iter_rows(values_only=True))
+        if not rows:
+            return [], []
+        header = ["" if h is None else str(h).strip() for h in rows[0]]
+        cell = lambda v: "" if v is None else (str(int(v)) if isinstance(v, float) and v.is_integer() else str(v))  # noqa: E731
+        return header, [dict(zip(header, map(cell, r))) for r in rows[1:]]
+    raw = path.read_bytes()
     try:
         content = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         content = raw.decode("cp1250")
-    header = content.split("\n", 1)[0]
-    delimiter = ";" if header.count(";") > header.count(",") else ","
+    first = content.split("\n", 1)[0]
+    delimiter = ";" if first.count(";") > first.count(",") else ","
     reader = csv.DictReader(content.splitlines(keepends=True), delimiter=delimiter)
-    missing = [c for c in ["span_id", *TYPE_COLUMNS] if c not in (reader.fieldnames or [])]
+    return list(reader.fieldnames or []), list(reader)
+
+
+def read_annotations(path: Path) -> dict[str, dict]:
+    """span_id -> {type key: 0/1, ..., 'comment': str, 'done': bool}.
+    Reads .xlsx or CSV (see read_table). Only span_id, the type
+    columns and the comment are read, so edits to the text columns do not matter."""
+    fieldnames, reader = read_table(path)
+    missing = [c for c in ["span_id", *TYPE_COLUMNS] if c not in fieldnames]
     if missing:
         raise ValueError(f"{path}: missing columns {missing}")
     out: dict[str, dict] = {}

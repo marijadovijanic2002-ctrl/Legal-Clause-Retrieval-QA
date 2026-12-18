@@ -30,3 +30,4 @@ streamlit
 
 # Tests
 pytest
+openpyxl>=3.1  # annotation spreadsheets (.xlsx)

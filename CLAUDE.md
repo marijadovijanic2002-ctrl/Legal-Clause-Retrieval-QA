@@ -176,9 +176,9 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
 
   - Kod MAUD-a A pomaže malo, jer su njegovi spanovi dugi; kod PrivacyQA ni B ne pomaže, jer spanovi prelaze više pasusa.
 - **O8.3, ručna provera granica:**
-  - Zip je `O8_3_provera_granica.zip` u korenu repozitorijuma: 87 dokumenata (20 po pod-skupu, PrivacyQA svih 7), uputstvo na srpskom, `pregled.csv` za raspodelu i podešavanja za VS Code. Izvoz je napravljen sa `--seed 0` iz commita `0416f6d`.
+  - Zip je `O8_3_provera_granica.zip` u korenu repozitorijuma: 87 dokumenata (20 po pod-skupu, PrivacyQA svih 7), uputstvo na srpskom, `pregled.xlsx` za raspodelu i podešavanja za VS Code. Izvoz je napravljen sa `--seed 0` iz commita `0416f6d`.
   - Obim je oko 3.270 strana, od čega MAUD oko 2.290, a parser je postavio 12.146 oznaka. Ko radi proveru još nije određeno; radi se za časopis, ne za rad 2 (odluka iznad).
-  - Vraćeni folder se ocenjuje sa `python -m src.chunking.boundary_review score --out <folder>/boundaries`, kada su svi fajlovi u `pregled.csv` označeni kao gotovi.
+  - Vraćeni folder se ocenjuje sa `python -m src.chunking.boundary_review score --out <folder>/boundaries`, kada su svi fajlovi u `pregled.xlsx` označeni kao gotovi.
 - **O9, podaci za trening (odlučeno 18. 12. 2026, opcija b):** LegalBench-CUAD (462) je ceo podskup CUAD-a (510), pa pravilo „evaluacioni ugovori van treninga“ za cele kolekcije ne ostavlja ništa. Zato se kolekcije dele po grupi ugovora: 30% grupa je test za O9, zaključan u `splits/o9_test.json`; ostatak i ContractNLI idu u trening i dev.
   - O9 modeli se evaluiraju samo na tim dokumentima (`--documents splits/o9_test.json`), pa se porede međusobno, ne sa tabelama rada 2.
   - `splits/o9_test.json` se ne menja posle prvog treninga.
@@ -210,4 +210,4 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
 - **Gusti retrieveri vide zaglavlje sa imenom dokumenta (otkriveno 18. 12. 2026).** `build_base_retrievers` daje `DenseRetriever`-u `embed_fn` = `build_embedding_text`, pa svaki pasus ulazi u embedder kao „Document: <ime fajla> | Type: <tip ugovora>“ + tekst; BM25 i rerankeri vide samo tekst pasusa. Važi za sve guste modele u časopisu (O7, O9 trening i evaluacija). U corpus scope-u na LegalBench-RAG-u, gde pitanje imenuje ugovor, to verovatno pomaže gustim modelima da pogode pravi dokument. Za časopis: opisati u metodama i, po mogućstvu, ablacija bez zaglavlja.
 - **Radovi 1 i 2 se više ne diraju (18. 12. 2026, Matija):** rad se odnosi samo na časopis; ICIST radove ne menjati i ne predlagati izmene u njima.
 - **GPU se oslobađa posle svakog posla (18. 12. 2026, Matija):** posao na GPU-u se pokreće kao poseban proces koji se završi; posle Ollama posla `ollama stop <model>` (ili `keep_alive: 0`); posle svakog završenog posla proveriti `nvidia-smi` da ne ostaje zaostao proces.
-- **A1 bez predanotacije (18. 12. 2026, odlučio Matija):** sve A1 oznake (pilot, glavna anotacija, pravnik) rade ljudi, bez LLM-a. Kod `src/annotation/preannotate.py` ostaje u repozitorijumu, ali se ne koristi.
+- **A1 bez predanotacije (18. 12. 2026, odlučio Matija):** sve A1 oznake (pilot, glavna anotacija, pravnik) rade ljudi, bez LLM-a. Kod `src/annotation/preannotate.py` ostaje u repozitorijumu, ali se ne koristi.- **Fajlovi za anotatore su `.xlsx` (18. 12. 2026, Matija).** Zipovi u korenu nose Excel tabele (padajuće liste za tipove i uzroke), napravljene iz CSV-ova u `annotations/` sa `python -m src.annotation.to_xlsx`; `span_types.read_annotations` čita i `.xlsx` i CSV.

@@ -11,7 +11,7 @@ Sve ostalo (runovi, analize, kod) radi se automatski; ovo ne može bez ljudi.
 
 ## Ručni rad
 
-Spremni paketi (uputstvo u PDF-u + fajlovi) su zipovi u korenu repozitorijuma. U O11 paketu su `demoted.csv` i `missed.csv` preimenovani u `potisnuti.csv` i `promaseni.csv`; vraćene fajlove staviti pod originalnim imenima u `implementacija/annotations/o11/`.
+Spremni paketi (uputstvo u PDF-u + fajlovi) su zipovi u korenu repozitorijuma. U O11 paketu su `demoted.csv` i `missed.csv` preimenovani u `potisnuti.csv` i `promaseni.csv`; vraćene fajlove (xlsx) staviti kao `demoted.xlsx` i `missed.xlsx` u `implementacija/annotations/o11/`.
 
 | Zadatak | Fajl | Obim | Ko |
 | --- | --- | --- | --- |

@@ -10,13 +10,13 @@ Ove oznake služe da se izmeri da li pretraga češće gubi kvalifikacije (izuze
 
 ## Fajlovi i postupak
 
-Fajlovi su u `annotations/a1/` (CSV, UTF-8; otvaraju se u Excelu, LibreOffice-u ili Google Sheets-u):
+Fajlovi su Excel tabele (`.xlsx`; otvaraju se u Excelu, LibreOffice-u ili Google Sheets-u):
 
 | Fajl | Ko | Spanova |
 | --- | --- | ---: |
-| `pilot_anotator_1.csv`, `pilot_anotator_2.csv` | dva anotatora iz tima, nezavisno | 50 |
-| `glavna_anotacija.csv` | tim, posle dorade smernica | 450 |
-| `pravnik.csv` | pravnik iz A4, nezavisno od tima | 100 (podskup glavnih) |
+| `pilot_anotator_1.xlsx`, `pilot_anotator_2.xlsx` | dva anotatora iz tima, nezavisno | 50 |
+| `glavna_anotacija.xlsx` | tim, posle dorade smernica | 450 |
+| `pravnik.xlsx` | pravnik iz A4, nezavisno od tima | 100 (podskup glavnih) |
 
 Kolone:
 
@@ -32,7 +32,7 @@ Pravila postupka:
 1. Označava se tekst u koloni `span_text`. Kontekst služi samo da se span razume; tip koji postoji samo u kontekstu se ne označava.
 2. Svaki red mora imati bar jedan tip. Red bez ijednog tipa smatra se neoznačenim.
 3. Kolone sa tekstom se mogu menjati (npr. širina, prelom), ali se pri čuvanju čita samo `span_id`, kolone tipova i `komentar`.
-4. Fajl se čuva kao CSV (zarez ili tačka-zarez, UTF-8). Ne prebacivati redove između fajlova.
+4. Fajl se čuva u istom formatu (`.xlsx`). Ne prebacivati redove između fajlova i ne dodavati listove ispred prvog.
 5. Pilot: anotatori rade nezavisno i ne razgovaraju o spanovima dok oba ne završe. Zatim se računa slaganje, razgovara o svakom neslaganju i dopunjuju smernice.
 6. Ako se za predanotaciju koristi model, sme da bude samo lokalni model. Svaku oznaku proverava čovek, a u `komentar` se upisuje da je oznaka predložena modelom. Pilot i fajl za pravnika se rade bez predanotacije.
 
@@ -147,10 +147,10 @@ Oznake: `ostalo`.
 Posle pilota (iz foldera `implementacija/`):
 
 ```bash
-python -m src.annotation.span_types kappa annotations/a1/pilot_anotator_1.csv annotations/a1/pilot_anotator_2.csv --out annotations/a1/kappa_pilot.csv
+python -m src.annotation.span_types kappa annotations/a1/pilot_anotator_1.xlsx annotations/a1/pilot_anotator_2.xlsx --out annotations/a1/kappa_pilot.csv
 ```
 
-Komanda ispisuje Cohenovu kappu po tipu, udeo spanova sa istim skupom tipova i spisak spanova oko kojih se anotatori ne slažu; log ide u `runs/a1-kappa.log`. Za slaganje pravnika i tima ista komanda se pokreće nad `pravnik.csv` i konačnim oznakama tima.
+Komanda ispisuje Cohenovu kappu po tipu, udeo spanova sa istim skupom tipova i spisak spanova oko kojih se anotatori ne slažu; log ide u `runs/a1-kappa.log`. Za slaganje pravnika i tima ista komanda se pokreće nad `pravnik.xlsx` i konačnim oznakama tima.
 
 ## Izmene
 
