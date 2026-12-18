@@ -42,6 +42,7 @@ from src.retrieval.reranker import rerank_order
 
 DEFAULT_CANDIDATE_DEPTH = 100
 DEFAULT_RERANK_DEPTH = 50
+RETRIEVAL_SCOPES = ("corpus", "document")
 
 RUN_CONFIG_FILE = "run_config.json"
 GOLD_FILE = "gold.jsonl"
@@ -98,11 +99,17 @@ def collect_query_log(
     candidate_depth: int = DEFAULT_CANDIDATE_DEPTH,
     rerank_fn: RerankFn | None = None,
     rerank_depth: int = DEFAULT_RERANK_DEPTH,
+    scope: str = "corpus",
 ) -> QueryLog:
     """Runs one query through a first-stage retriever (and the reranker,
-    if given) and keeps every score and rank needed later."""
+    if given) and keeps every score and rank needed later. With scope
+    "corpus" the retriever ranks every loaded passage of the dataset; with
+    "document" only the passages of the query's gold document."""
+    if scope not in RETRIEVAL_SCOPES:
+        raise ValueError(f"Unknown retrieval scope '{scope}'; known: {', '.join(RETRIEVAL_SCOPES)}")
+    doc_id = query.doc_id if scope == "document" else None
     started = time.perf_counter()
-    first_stage = retriever.query(query.question, candidate_depth)
+    first_stage = retriever.query(query.question, candidate_depth, doc_id)
     first_stage_ms = (time.perf_counter() - started) * 1000
 
     rerank_rank: dict[int, int] = {}

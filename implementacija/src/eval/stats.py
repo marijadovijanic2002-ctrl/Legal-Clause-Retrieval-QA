@@ -225,6 +225,7 @@ def setting_stats(comparisons: Sequence[Comparison], resamplers: dict[str, DocRe
         exact = r.exact_signs is not None
         for start in range(0, len(indices), BATCH):
             batch = indices[start : start + BATCH]
+            print(f"stats: {dataset} settings {start + len(batch)}/{len(indices)}", flush=True)
             x = np.column_stack([comparisons[i].diffs for i in batch])
             sums = r.doc_sums(x)
             observed = x.mean(axis=0)
@@ -326,7 +327,9 @@ def compute(
         for dataset, (_, doc_ids) in dataset_queries(per_query).items()
     }
     comparisons = paired_comparisons(per_query)
+    print(f"stats: {len(comparisons)} paired comparisons, {n_perm} permutations, {n_boot} bootstrap draws", flush=True)
     settings = setting_stats(comparisons, resamplers)
+    print("stats: pooled contrasts", flush=True)
     pooled = pooled_stats(comparisons, resamplers)
     _apply_holm(settings, alpha)
     _apply_holm(pooled, alpha)
@@ -339,14 +342,17 @@ def write_stats(
     n_boot: int = DEFAULT_N_BOOT,
     n_perm: int = DEFAULT_N_PERM,
     seed: int | None = None,
+    out_dir: Path | None = None,
 ) -> Path:
+    """Writes to ``out_dir`` (default: the run's tables/)."""
     run_dir = Path(run_dir)
     if seed is None:
         seed = runlog.read_run_config(run_dir).get("seed", 0)
+    print(f"stats: building per-query metrics from {run_dir}", flush=True)
     per_query = tables.build_tables(run_dir, budgets)["per_query"]
     results = compute(per_query, n_boot=n_boot, n_perm=n_perm, seed=seed)
 
-    out_dir = run_dir / tables.TABLES_DIR
+    out_dir = Path(out_dir) if out_dir is not None else run_dir / tables.TABLES_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     fields = {"stats_comparisons": COMPARISON_FIELDS, "stats_contrasts": CONTRAST_FIELDS}
     for name, rows in results.items():
@@ -376,8 +382,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--n-perm", type=int, default=DEFAULT_N_PERM)
     parser.add_argument("--seed", type=int, default=None, help="Default: the run's seed")
     parser.add_argument("--budgets", type=int, nargs="+", default=None, help="Character budgets (default: config)")
+    parser.add_argument(
+        "--out-dir", type=Path, default=None, help="Write here instead of the run's tables/, e.g. runs/<id>/tables-perm100k"
+    )
     args = parser.parse_args(argv)
-    out_dir = write_stats(args.run_dir, args.budgets, args.n_boot, args.n_perm, args.seed)
+    out_dir = write_stats(args.run_dir, args.budgets, args.n_boot, args.n_perm, args.seed, args.out_dir)
     print(f"Wrote statistics to {out_dir}")
     return 0
 

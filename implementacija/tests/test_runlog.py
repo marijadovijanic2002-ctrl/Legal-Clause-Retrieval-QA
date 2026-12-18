@@ -177,3 +177,21 @@ def test_dataset_stats_and_corpus_fingerprint():
     stats = provenance.dataset_stats(docs, queries)
     assert (stats["n_documents"], stats["n_queries"], stats["n_query_docs"]) == (2, 2, 1)
     assert stats["queries_per_source"] == {"cuad": 2}
+
+
+class ScopeRecordingRetriever(FakeRetriever):
+    def query(self, question, k, doc_id=None):
+        self.doc_id = doc_id
+        return super().query(question, k, doc_id)
+
+
+@pytest.mark.parametrize("scope, expected", [("corpus", None), ("document", "docA")])
+def test_collect_query_log_passes_the_scope(scope, expected):
+    retriever = ScopeRecordingRetriever(make_chunks("docA", 3))
+    runlog.collect_query_log(retriever, QUERY, "cuad", scope=scope)
+    assert retriever.doc_id == expected
+
+
+def test_collect_query_log_rejects_an_unknown_scope():
+    with pytest.raises(ValueError, match="scope"):
+        runlog.collect_query_log(FakeRetriever(make_chunks("docA", 3)), QUERY, "cuad", scope="sentence")

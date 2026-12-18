@@ -4,6 +4,7 @@ pandas
 pyyaml
 python-dotenv
 tqdm
+tabulate
 
 # Data
 requests

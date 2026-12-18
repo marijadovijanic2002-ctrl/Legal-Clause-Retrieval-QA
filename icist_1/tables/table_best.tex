@@ -1,0 +1,16 @@
+\begin{tabular}{lrllrrl}
+\hline
+Collection & $k$ & Splitter & Retriever & $P$ & $R$ & Best for\\
+\hline
+LegalBench-RAG & 1 & RCTS & MPNet & .1360 & .1205 & Both\\
+ & 5 & RCTS & MPNet & .0737 & .3048 & Both\\
+ & 10 & RCTS & MPNet & .0509 & .4061 & Both\\
+\hline
+CUAD & 1 & RCTS & BM25 + MPNet & .1935 & .2032 & $P$\\
+ & 1 & RCTS & BM25 + rerank & .1867 & .2259 & $R$\\
+ & 5 & RCTS & BM25 + MPNet & .0888 & .4118 & $P$\\
+ & 5 & Fixed & BM25 + MPNet + rerank & .0730 & .4419 & $R$\\
+ & 10 & RCTS & BM25 + MPNet & .0584 & .5200 & $P$\\
+ & 10 & Fixed & BM25 + MPNet + rerank & .0488 & .5453 & $R$\\
+\hline
+\end{tabular}

@@ -52,6 +52,7 @@ class WordOverlapRetriever:
         scored = [
             ScoredChunk(chunk=c, score=float(len(words & set(c.text.lower().split())) + (i % self._bias == 0)))
             for i, c in enumerate(self._chunks)
+            if doc_id is None or c.doc_id == doc_id
         ]
         scored.sort(key=lambda sc: sc.score, reverse=True)
         return scored[:k]
@@ -213,3 +214,30 @@ def test_resume_refuses_a_changed_config(toy_run):
     config_path.write_text(yaml.safe_dump({**config, "k_values": [1, 3]}), encoding="utf-8")
     with pytest.raises(SystemExit, match="config"):
         run(resume=True)
+
+
+def test_run_records_the_retrieval_scope(toy_run):
+    run, _, _ = toy_run
+    assert runlog.read_run_config(run())["retrieval_scope"] == "corpus"
+
+
+def test_document_scope_ranks_only_the_gold_document(toy_run):
+    run, _, _ = toy_run
+    corpus_dir, doc_dir = run(run_id="corpus"), run(run_id="doc", retrieval_scope="document")
+    assert runlog.read_run_config(doc_dir)["retrieval_scope"] == "document"
+    path = runlog.candidates_path(doc_dir, "legalbenchrag", "naive", "bm25")
+    logs = runlog.read_query_logs(path)
+    assert logs and all(c.doc_id == log.doc_id for log in logs for c in log.candidates)
+    corpus_logs = runlog.read_query_logs(runlog.candidates_path(corpus_dir, "legalbenchrag", "naive", "bm25"))
+    assert any(c.doc_id != log.doc_id for log in corpus_logs for c in log.candidates)
+
+
+def test_resume_refuses_a_changed_scope_and_reads_old_runs_as_corpus(toy_run):
+    run, _, _ = toy_run
+    run_dir = run()
+    with pytest.raises(SystemExit, match="retrieval_scope"):
+        run(resume=True, retrieval_scope="document")
+    stored = runlog.read_run_config(run_dir)
+    del stored["retrieval_scope"]  # a run made before the option existed
+    runlog.write_run_config(run_dir, stored)
+    run(resume=True)

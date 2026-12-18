@@ -5,7 +5,8 @@ starts at a recognized marker and runs to the next one, so the units cover
 the document without gaps (offsets are trimmed of surrounding whitespace).
 
 Contracts (CUAD, MAUD, ContractNLI) start a unit at a block (text after a
-blank line) that begins with:
+blank line; in a document without any blank line, as in all of ContractNLI,
+which puts one paragraph per line: text after a line break) that begins with:
 
 - ``ARTICLE IV`` / ``Article 2``                     -> article, level 1
 - ``EXHIBIT A``, ``Schedule 1``, ``Annex``, ...      -> exhibit, level 1
@@ -74,13 +75,15 @@ class _Boundary:
 # --- contracts ----------------------------------------------------------------
 
 _BLOCK_START = re.compile(r"(?:\A|\n[ \t]*\n)[ \t\n]*(?=\S)")
+_BLANK_LINE = re.compile(r"\n[ \t]*\n")
+_LINE_BLOCK_START = re.compile(r"(?:\A|\n)[ \t]*(?=\S)")
 _ARTICLE = re.compile(r"(?:ARTICLE|Article)\s+(?:[IVXLC]+|\d{1,2})\b")
 _EXHIBIT = re.compile(
     r"(?:EXHIBIT|Exhibit|SCHEDULE|Schedule|ANNEX|Annex|APPENDIX|Appendix|ATTACHMENT|Attachment)\s+[A-Z0-9][\w.\-]*"
 )
 _SECTION = re.compile(r"(?:SECTION|Section|§)\s*(\d{1,2}(?:\.\d{1,3}){0,3})\.?(?=\s)")
-# depth 1 needs a closing "." or ")" ("5." / "5)"), deeper numbers may omit it ("5.2"); then a capital or quote.
-_NUMBERED = re.compile(r"(\d{1,2}(?:[.)]|(?:\.\d{1,3}){1,3}\.?))[ \t]+(?=[A-Z\"“(\[])")
+# depth 1 needs a closing "." or ")" ("5." / "5)"), deeper numbers may omit it ("5.2" / "5.2." / "5.2)"); then a capital or quote.
+_NUMBERED = re.compile(r"(\d{1,2}(?:[.)]|(?:\.\d{1,3}){1,3}[.)]?))[ \t]+(?=[A-Z\"“(\[])")
 # Numbers in parentheses only up to 20: "(30) days" is the tail of "thirty (30) days" after a line break.
 _ENUM_PAREN = re.compile(r"\(([a-z]{1,4}|[A-Z]{1,3}|1?\d|20)\)(?=\s)")
 _ENUM_DOT = re.compile(r"([a-zA-Z]|[ivx]{2,4})\.(?=[ \t]+[A-Z])")
@@ -195,7 +198,11 @@ class _ContractState:
 
 
 def _contract_boundaries(text: str) -> list[_Boundary]:
-    block_starts = [m.end() for m in _BLOCK_START.finditer(text)]
+    # Without a single blank line (all of ContractNLI) every paragraph is one
+    # line, so a block starts at every line; else "1. Background." and its
+    # siblings are never at a block start and the whole contract is one unit.
+    block_start = _BLOCK_START if _BLANK_LINE.search(text) else _LINE_BLOCK_START
+    block_starts = [m.end() for m in block_start.finditer(text)]
     taken = set(block_starts)
     candidates = [(pos, True) for pos in block_starts]
     candidates += [(m.end(), False) for m in _INLINE.finditer(text) if m.end() not in taken]

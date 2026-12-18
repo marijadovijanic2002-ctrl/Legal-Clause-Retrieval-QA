@@ -122,14 +122,27 @@ def export(documents: dict[str, Document], out_dir: Path, per_source: int = 20, 
     return len(records)
 
 
+def _clean_sha256(annotated: str) -> str:
+    return hashlib.sha256(read_annotations(annotated)[0].encode("utf-8")).hexdigest()
+
+
+def read_reviewed(path: Path, text_sha256: str) -> str:
+    """A reviewed file as saved; tolerates what editors add: CRLF line ends
+    (read_text turns them into LF), a byte order mark and a final newline."""
+    annotated = path.read_text(encoding="utf-8")
+    candidates = [annotated, annotated.removeprefix("﻿")]
+    candidates += [c[:-1] for c in candidates if c.endswith("\n")]
+    return next((c for c in candidates if _clean_sha256(c) == text_sha256), annotated)
+
+
 def score(out_dir: Path) -> list[dict]:
     out_dir = Path(out_dir)
     totals: dict[str, dict] = {}
     for line in (out_dir / INDEX_FILE).read_text(encoding="utf-8").splitlines():
         record = json.loads(line)
-        annotated = (out_dir / record["file"]).read_text(encoding="utf-8")
+        annotated = read_reviewed(out_dir / record["file"], record["text_sha256"])
         clean, _, _ = read_annotations(annotated)
-        if hashlib.sha256(clean.encode("utf-8")).hexdigest() != record["text_sha256"]:
+        if _clean_sha256(annotated) != record["text_sha256"]:
             raise ValueError(f"{record['file']}: the text outside the tokens was changed")
         result = score_text(clean, record["boundaries"], annotated)
         for key in (record["source"], "all"):

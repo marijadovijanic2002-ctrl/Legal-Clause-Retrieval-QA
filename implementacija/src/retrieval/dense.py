@@ -50,6 +50,7 @@ class DenseRetriever:
         if chunks is self._chunks:
             return  # already indexed on this exact chunk list (e.g. reused by HybridRetriever)
         self._chunks = chunks
+        self._doc_ids = np.array([chunk.doc_id for chunk in chunks], dtype=object)
         embeddings = self._model.encode(
             self._texts(chunks), normalize_embeddings=True, show_progress_bar=False
         )
@@ -64,19 +65,12 @@ class DenseRetriever:
             [question], normalize_embeddings=True, show_progress_bar=False
         )[0]
 
-        # When filtering to one document, over-fetch from FAISS then filter,
-        # since the index has no notion of per-document scoping.
+        # Over the whole index, then filtered to the document: the order is
+        # FAISS's order over the corpus, as before, without a Python loop.
         fetch_k = len(self._chunks) if doc_id is not None else k
         scores, indices = self._index.search(np.asarray(query_embedding, dtype=np.float32), fetch_k)
-
-        scored: list[ScoredChunk] = []
-        for score, idx in zip(scores, indices):
-            if idx < 0:
-                continue
-            chunk = self._chunks[idx]
-            if doc_id is not None and chunk.doc_id != doc_id:
-                continue
-            scored.append(ScoredChunk(chunk=chunk, score=float(score)))
-            if doc_id is not None and len(scored) >= k:
-                break
-        return scored[:k]
+        keep = indices >= 0
+        if doc_id is not None:
+            keep &= self._doc_ids[np.where(keep, indices, 0)] == doc_id
+        scores, indices = scores[keep][:k], indices[keep][:k]
+        return [ScoredChunk(chunk=self._chunks[i], score=float(s)) for s, i in zip(scores, indices)]
