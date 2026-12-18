@@ -16,14 +16,14 @@ Poslednja provera: 18. 12. 2026.
 | O4 | Candidate recall pre reranka | Janko i Matija | Gotovo |
 | O8 | Chunking po strukturi | Matija | Gotovo za rad 2; korak 3 ide u časopis |
 | I2 | Rad 2 za ICIST 2027 | Janko, Matija i Dražen | Gotovo: `icist_2/` (`paper2.pdf`) |
-| O5 | Veći uzorak i pod-skupovi | Janko i Matija | Gotovo za rad 2; korak 4 za časopis |
-| O6 | Standardne IR metrike | Janko i Matija | Nije počelo |
-| O7 | Moderni modeli | Janko i Matija | Nije počelo |
+| O5 | Veći uzorak i pod-skupovi | Janko i Matija | Gotovo |
+| O6 | Standardne IR metrike | Janko i Matija | Izračunato; tabela za prilog nije napravljena |
+| O7 | Moderni modeli | Janko i Matija | U toku: podrška za modele i smoke test |
 | O9 | Legal SBERT, 2×2 | Marija | U toku: podela i parovi |
 | O10 | Pravni reranker | Janko i Matija | Čeka O9 |
-| A3 | Definicije i upućivanja | Janko i Matija | Nije počelo |
-| A1 | Pravna tipologija spanova | Janko i Matija | Nije počelo |
-| A2 | Analiza po CUAD kategorijama | Janko i Matija | Nije počelo |
+| A3 | Definicije i upućivanja | Janko i Matija | U toku: modul za ekstrakciju i proširenje |
+| A1 | Pravna tipologija spanova | Janko i Matija | U toku: šema i uzorak |
+| A2 | Analiza po CUAD kategorijama | Janko i Matija | Izračunato; čeka pravno tumačenje |
 | O11 | Analiza grešaka | Janko i Matija | Nije počelo |
 | A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | Nije počelo |
 | O12 | Novi srodni radovi | Janko i Dražen | Nije počelo |
@@ -84,12 +84,12 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 1. LegalBench-RAG: ceo skup (6.889 upita, 714 dokumenata) umesto uzorka.
 - [x] 2. Samostalni CUAD: ceo skup (6.702 upita, 510 ugovora).
 - [x] 3. Rezultati po pod-skupu: tabela 6 rada 2 (`src/eval/subsets.py`).
-- [ ] 4. Broj upita, dokumenata i distraktora po pod-skupu (za časopis).
+- [x] 4. Broj upita, dokumenata i distraktora po pod-skupu: `runs/paper2-corpus/dataset_counts.csv` (`src/eval/dataset_counts.py`).
 - [x] 5. Provera nalaza rada 1 na novom uzorku (O3.6).
 
 ### O6 · Standardne IR metrike
-- [ ] 1. Binarna i stepenovana relevantnost pasusa.
-- [ ] 2. nDCG@10, MRR@10 i recall na nivou dokumenta.
+- [x] 1. Binarna i stepenovana relevantnost pasusa (`src/eval/ir_metrics.py`; idealni DCG iz svih pasusa gold dokumenta).
+- [x] 2. nDCG@10, MRR@10 i recall dokumenta @1/5/10: `runs/paper2-corpus/ir_metrics/`, `runs/paper2-doc-fixed/ir_metrics/`.
 - [ ] 3. Tabela u prilogu.
 
 ### O7 · Moderni modeli
@@ -132,8 +132,8 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [ ] 7. Test hipoteze o izuzecima i uslovima.
 
 ### A2 · Analiza po CUAD kategorijama
-- [ ] 1. Rezultati po 41 kategoriji.
-- [ ] 2. Označiti kategorije sa malo upita.
+- [x] 1. Rezultati po 41 kategoriji: `runs/paper2-doc-fixed/cuad_categories/` (`src/eval/cuad_categories.py`), B = 2500, Holm po kategorijama.
+- [x] 2. Kategorije sa malo upita: nijedna nema manje od 5 (najmanja Source Code Escrow, 13).
 - [ ] 3. Pravno tumačenje 5–6 kategorija.
 - [ ] 4. Puna tabela u prilogu.
 
