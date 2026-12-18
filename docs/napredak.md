@@ -102,12 +102,12 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 1. Podela po grupi ugovora, opcija b (Odluke): test u `implementacija/splits/o9_test.json`.
 - [x] 2. Pozitivni pasusi iz varijante A, po pokrivenosti spana (`src/training/pairs.py`).
 - [x] 3. Teški negativi iz BM25 top-10.
-- [~] 4. Modeli (a)–(d) u `configs/legal_sbert.yaml`; trening (b) i (d) pokrenut 18. 12. 2026 (`scripts/o9_train.sh`, logovi `runs/o9-train-*.log`).
-- [~] 5. Trening u toku: parovi `data/processed/legal_sbert/split/` (20.923 trening para), proba `runs/o9-train-trial.log`.
-- [~] 6. (e) MPNet sa treningom: u istom redu treninga.
-- [~] 7. Evaluacija kao dense i u hibridu, sa i bez reranka, na test dokumentima: `configs/o9_eval.yaml`, `scripts/o9_eval.sh` (čeka kraj treninga; smoke `runs/o9-eval-smoke/`).
+- [x] 4. Modeli (a)–(d) u `configs/legal_sbert.yaml`; (b) i (d) istrenirani 18. 12. 2026 (`scripts/o9_train.sh`, `models/legal_sbert/split/`, logovi `runs/o9-train-*.log`).
+- [x] 5. Trening završen 18. 12. 2026 u 19:14 (9 modela, bez grešaka); parovi `data/processed/legal_sbert/split/` (20.923 trening para).
+- [x] 6. (e) MPNet sa treningom: tri seeda istrenirana.
+- [~] 7. Evaluacija kao dense i u hibridu, sa i bez reranka, na test dokumentima: `configs/o9_eval.yaml`, `scripts/o9_eval.sh` (smoke `runs/o9-eval-smoke/`); zakazano za 19. 12. 2026.
 - [~] 8. Analiza 2×2 sa intervalima: `src/eval/o9_tables.py` → `runs/o9-tables/` (čeka runove iz 7).
-- [~] 9. Tri seeda (42, 43, 44): (b) i (d) gotovi, (e) u toku. Dev R_unique@5 pre/posle treninga ide u časopis preko `journal_tables` (`o9-dev-*`, čita svaki završen `training_run.json`; ponovo pokrenuti kad se (e) završi).
+- [~] 9. Tri seeda (42, 43, 44) za (b), (d) i (e) gotova. Dev R_unique@5 (b) 0,248 → 0,804, (d) 0,278 → 0,843, (e) 0,411 → 0,836 je u časopisu (`runs/journal-tables-v6`); srednja vrednost i raspon na test dokumentima posle koraka 7.
 
 ### O10 · Pravno prilagođen reranker
 - [x] 1. Isti parovi i podela kao O9 (47.295 parova, `src/training/rerank_train.py`).
