@@ -7,10 +7,12 @@ Mean pooling, MultipleNegativesRankingLoss over the triplets written by
 model. The loss treats the other passages in a batch as wrong answers, so a
 batch never holds the same question twice.
 
-The checkpoint with the best dev recall is kept. Dev recall is R_unique@k
-with the ranking restricted to the query's own document: CUAD and
-ContractNLI questions do not name the contract, so over the whole dev corpus
-the same question has an answer in nearly every document.
+The checkpoint with the best dev recall is kept: mean R_unique@k over dev
+queries, each in the scope paper 2 reports its collection in. LegalBench-RAG
+questions name the contract, so they rank the whole dev corpus, which also
+measures finding the right document, LEGAL-BERT's main failure in paper 2.
+CUAD and ContractNLI questions do not name it, so they rank only their own
+document.
 
 Writes the model and ``training_run.json`` to
 ``<models_dir>/<scope>/<model>-seed<seed>/``.
@@ -52,8 +54,13 @@ from src.training import split as splitting
 DATA_KEYS = ("held_out", "split", "chunking", "chunk_params", "pairs")
 
 
+def dev_scope(query: Query) -> str:
+    return "corpus" if query.source.startswith("legalbenchrag_") else "document"
+
+
 class DevRecall(SentenceEvaluator):
-    """Mean R_unique@k over dev queries, ranking only the query's document."""
+    """Mean R_unique@k over dev queries, each ranked in its ``dev_scope``;
+    the mean per scope is reported too."""
 
     def __init__(self, documents: Mapping[str, Document], queries: Sequence[Query], chunks: Sequence[Chunk], k: int):
         super().__init__()
@@ -66,17 +73,23 @@ class DevRecall(SentenceEvaluator):
         self.rows_of: dict[str, list[int]] = defaultdict(list)
         for i, c in enumerate(self.chunks):
             self.rows_of[c.doc_id].append(i)
+        self.all_rows = list(range(len(self.chunks)))
 
     def __call__(self, model, output_path=None, epoch=-1, steps=-1) -> dict[str, float]:
         passages = model.encode(self.texts, normalize_embeddings=True, show_progress_bar=False)
         questions = sorted({q.question for q in self.queries})
         encoded = dict(zip(questions, model.encode(questions, normalize_embeddings=True, show_progress_bar=False)))
-        recalls = []
+        recalls: dict[str, list[float]] = defaultdict(list)
         for q in self.queries:
-            rows = self.rows_of[q.doc_id]
+            scope = dev_scope(q)
+            rows = self.all_rows if scope == "corpus" else self.rows_of[q.doc_id]
             order = np.argsort(-(passages[rows] @ encoded[q.question]), kind="stable")[: self.k]
-            recalls.append(unique_precision_recall([self.chunks[rows[i]] for i in order], q.gold_spans, q.doc_id)[1])
-        return {self.primary_metric: float(np.mean(recalls))}
+            recall = unique_precision_recall([self.chunks[rows[i]] for i in order], q.gold_spans, q.doc_id)[1]
+            recalls[scope].append(recall)
+        metrics = {self.primary_metric: float(np.mean([r for rs in recalls.values() for r in rs]))}
+        for scope, rs in sorted(recalls.items()):
+            metrics[f"{self.primary_metric}_{scope}"] = float(np.mean(rs))
+        return metrics
 
 
 def read_rows(path: Path, allowed_docs: set[str]) -> list[dict]:

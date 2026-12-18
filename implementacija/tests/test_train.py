@@ -17,13 +17,38 @@ class _FakeModel:
         return np.array([[float(w in t) for w in self.words] for t in texts])
 
 
-def test_dev_recall_ranks_only_the_query_document():
+def _two_documents():
     docs = {d: Document(d, "alpha beta ", "s") for d in ("d1", "d2")}
     chunks = [Chunk(f"{d}::{i}", d, t, i * 5, i * 5 + 5) for d in docs for i, t in enumerate(("alpha", "beta "))]
-    queries = [Query("q1", "d1", "alpha?", [GoldSpan(0, 5)]), Query("q2", "d2", "alpha?", [GoldSpan(5, 10)])]
-    evaluator = DevRecall(docs, queries, chunks, k=1)
+    return docs, chunks
+
+
+def test_dev_recall_ranks_only_the_query_document_for_unnamed_questions():
+    docs, chunks = _two_documents()
+    queries = [
+        Query("q1", "d1", "alpha?", [GoldSpan(0, 5)], "cuad"),
+        Query("q2", "d2", "alpha?", [GoldSpan(5, 10)], "contractnli_full"),
+    ]
     # q1 finds its span; q2's best passage in d2 is not the gold one.
-    assert evaluator(_FakeModel()) == {"dev_recall_unique@1": 0.5}
+    assert DevRecall(docs, queries, chunks, k=1)(_FakeModel()) == {
+        "dev_recall_unique@1": 0.5,
+        "dev_recall_unique@1_document": 0.5,
+    }
+
+
+def test_dev_recall_ranks_the_whole_corpus_for_legalbenchrag():
+    docs, chunks = _two_documents()
+    # In corpus scope d1's "alpha" passage outranks d2's (stable order), so q2 misses;
+    # in document scope it would be found.
+    queries = [
+        Query("q1", "d1", "alpha?", [GoldSpan(0, 5)], "legalbenchrag_cuad"),
+        Query("q2", "d2", "alpha?", [GoldSpan(0, 5)], "legalbenchrag_maud"),
+        Query("q3", "d2", "alpha?", [GoldSpan(0, 5)], "cuad"),
+    ]
+    metrics = DevRecall(docs, queries, chunks, k=1)(_FakeModel())
+    assert metrics["dev_recall_unique@1_corpus"] == 0.5
+    assert metrics["dev_recall_unique@1_document"] == 1.0
+    assert metrics["dev_recall_unique@1"] == pytest.approx(2 / 3)
 
 
 def test_rows_outside_the_split_are_refused(tmp_path):
