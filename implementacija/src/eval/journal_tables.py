@@ -55,6 +55,17 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   a1t-* of the coverage per span type (appendix_a1_types, figure_span_types),
   a1-kappa-main-* / a1-main-* of the second annotation of 50 main-sample spans
   (appendix_a1_kappa, with the pilot).
+- O9, the 2x2 encoders (--o9-tables runs/o9-tables, from src.eval.o9_tables over
+  runs/o9-eval-corpus and runs/o9-eval-doc, held-out documents only; collections
+  never pooled): keys o9-<lbr|cuad>-<dense|hyb>-<norr|rr>-<cell|contrast>[-k10 ...]
+  with -ci, -range (seeds) and -sig; results_o9_2x2 (B = 2500, cells and
+  contrasts, * = Holm), appendix_o9_b2500 and appendix_o9_k10 (with intervals),
+  appendix_o9_seeds (single-seed ranges) and appendix_o9_depths (dense, no rerank,
+  every depth). From the O9 runs' own statistics (--o9-runs): effect of reranking
+  per model, of fusion with BM25 and (e) - (d) by seed (o9-*-rreffect, -fusion,
+  -e-d, counts o9-rr-trained-*); from src.eval.o9_question_clusters
+  (--o9-question-clusters): keys o9qc-* (intervals and Holm resampling question
+  clusters, share of held-out queries whose question occurs in training).
 - text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
   A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
   and pairs (splits/o9_test.json, runs/o9-pairs.log), and the O9 encoders'
@@ -2013,6 +2024,291 @@ def a1_kappa_table(pilot_csv: Path, main_csv: Path) -> pd.DataFrame | None:
 
 # --- output ------------------------------------------------------------------
 
+# --- O9: the 2x2 encoders (src.eval.o9_tables, o9_question_clusters) -------------
+
+O9_CELLS = {"a": "(a) BERT", "b": "(b) BERT, trained", "c": "(c) LEGAL-BERT", "d": "(d) Legal SBERT",
+            "mpnet": "MPNet", "e": "(e) MPNet, trained"}
+O9_TRAINED = ("b", "d", "e")
+# contrast of o9_tables -> (key slug, row label); in the order of the tables.
+O9_CONTRASTS = {
+    "training_bert": ("tr-bert", "training, BERT: (b) $-$ (a)"),
+    "training_legalbert": ("tr-lb", "training, LEGAL-BERT: (d) $-$ (c)"),
+    "pretraining_untrained": ("pre-u", "pretraining, untrained: (c) $-$ (a)"),
+    "pretraining_trained": ("pre-t", "pretraining, trained: (d) $-$ (b)"),
+    "interaction": ("inter", "interaction: (d) $-$ (b) $-$ (c) + (a)"),
+    "mpnet_minus_legalbert": ("mpnet-c", "MPNet $-$ (c)"),
+    "legal_sbert_minus_mpnet": ("d-mpnet", "(d) $-$ MPNet"),
+    "training_mpnet": ("tr-mpnet", "training, MPNet: (e) $-$ MPNet"),
+}
+O9_FAMILIES = {"dense": "dense", "hybrid": "hyb"}
+O9_FAMILY_NAMES = {"dense": "dense", "hybrid": "+ BM25"}
+O9_RR = {False: "norr", True: "rr"}
+O9_SETTINGS = [(f, r) for f in O9_FAMILIES for r in (False, True)]
+O9_DEPTH_SUFFIX = {("chars", 2500): "", ("k", 10): "-k10", ("chars", 500): "-b500", ("chars", 5000): "-b5000",
+                   ("k", 1): "-k1", ("k", 5): "-k5"}
+O9_DEPTH_NAMES = {("k", 1): "$k = 1$", ("k", 5): "$k = 5$", ("k", 10): "$k = 10$", ("chars", 500): "$B = 500$",
+                  ("chars", 2500): "$B = 2500$", ("chars", 5000): "$B = 5000$"}
+
+
+def o9_setting_name(family: str, rerank: bool) -> str:
+    return O9_FAMILY_NAMES[family] + (", rerank" if rerank else "")
+
+
+def read_o9(folder: Path, metric: str = "recall_unique") -> tuple[pd.DataFrame, pd.DataFrame] | None:
+    """o9_tables output without the pooled rows (collections are never pooled), one metric."""
+    if not (folder / "o9_cells.csv").exists():
+        return None
+    out = []
+    for name in ("o9_cells", "o9_contrasts"):
+        df = pd.read_csv(folder / f"{name}.csv")
+        df = df[(df["metric"] == metric) & (df["dataset"] != "pooled")].copy()
+        df["rerank"] = as_bool(df["rerank"])
+        if "significant" in df:
+            df["significant"] = as_bool(df["significant"])
+        out.append(df)
+    return out[0], out[1]
+
+
+def _o9_pick(df: pd.DataFrame, field: str, name: str, ds: str, family: str, rerank: bool, cut: str, depth: int):
+    x = df[(df[field] == name) & (df["dataset"] == ds) & (df["family"] == family) & (df["rerank"] == rerank)
+           & (df["cut"] == cut) & (df["depth"] == depth)]
+    if len(x) != 1:
+        raise ValueError(f"O9: {len(x)} rows for {name} {ds} {family} {rerank} {cut} {depth}")
+    return x.iloc[0]
+
+
+def o9_2x2_numbers(cells: pd.DataFrame, contrasts: pd.DataFrame) -> Numbers:
+    """Keys o9-<lbr|cuad>-<dense|hyb>-<norr|rr>-<cell or contrast>[-k10 ...]: levels (cell; trained:
+    -range of single-seed means), contrasts (signed; -ci, -sig, -range); and counts per contrast over the
+    eight settings at B = 2500 (-nsigpos, -nsigneg, -n)."""
+    n = Numbers()
+    for (cut, depth), suffix in O9_DEPTH_SUFFIX.items():
+        where = f"R_unique, {O9_DEPTH_NAMES[(cut, depth)]}"
+        for ds in pt.DATASETS:
+            for family, rerank in O9_SETTINGS:
+                base = f"o9-{DS_SLUG[ds]}-{O9_FAMILIES[family]}-{O9_RR[rerank]}"
+                what = f"O9 held-out {ds}, {family}, rerank {rerank}, {where}"
+                for cell in O9_CELLS:
+                    r = _o9_pick(cells, "cell", cell, ds, family, rerank, cut, depth)
+                    n.add(f"{base}-{cell}{suffix}", plain(r["mean"]), f"{what}: cell ({cell}), mean over seeds")
+                    n.add(f"{base}-{cell}{suffix}-ci", ci(r["ci_low"], r["ci_high"]), f"{what}: cell ({cell}), 95% interval")
+                    if cell in O9_TRAINED:
+                        n.add(f"{base}-{cell}{suffix}-range", f"{plain(r['seed_min'])}--{plain(r['seed_max'])}",
+                              f"{what}: cell ({cell}), range of single-seed means")
+                for name, (s, label) in O9_CONTRASTS.items():
+                    r = _o9_pick(contrasts, "contrast", name, ds, family, rerank, cut, depth)
+                    n.add(f"{base}-{s}{suffix}", signed(r["mean"]), f"{what}: {r['formula']}")
+                    n.add(f"{base}-{s}{suffix}-ci", ci(r["ci_low"], r["ci_high"]), f"{what}: {r['formula']}, 95% interval")
+                    n.add(f"{base}-{s}{suffix}-sig", "significant" if r["significant"] else "not significant",
+                          f"{what}: {r['formula']}, Holm")
+                    if r["n_seeds"] > 1:
+                        n.add(f"{base}-{s}{suffix}-range", f"{signed(r['seed_min'])} to {signed(r['seed_max'])}",
+                              f"{what}: {r['formula']}, range over seed positions")
+    b = contrasts[(contrasts["cut"] == "chars") & (contrasts["depth"] == BUDGET)]
+    for name, (s, _) in O9_CONTRASTS.items():
+        x = b[b["contrast"] == name]
+        for label, sel in (("", x), ("-norr", x[~x["rerank"]]), ("-rr", x[x["rerank"]])):
+            n.add(f"o9-{s}{label}-n", str(len(sel)), f"O9 {name}: settings at B = 2500{label}")
+            n.add(f"o9-{s}{label}-nsigpos", str(int((sel["significant"] & (sel["mean"] > 0)).sum())),
+                  f"O9 {name}: significantly positive settings at B = 2500{label}")
+            n.add(f"o9-{s}{label}-nsigneg", str(int((sel["significant"] & (sel["mean"] < 0)).sum())),
+                  f"O9 {name}: significantly negative settings at B = 2500{label}")
+    for ds in pt.DATASETS:
+        r = cells[cells["dataset"] == ds].iloc[0]
+        n.add(f"o9-{DS_SLUG[ds]}-queries", f"{int(r['n_queries']):,}", f"O9 held-out {ds}: queries")
+        n.add(f"o9-{DS_SLUG[ds]}-docs", f"{int(r['n_docs']):,}", f"O9 held-out {ds}: documents")
+    n.add("o9-n-seeds", str(int(cells["n_seeds"].max())), "O9: training seeds per trained cell")
+    return n
+
+
+def o9_results_table(cells: pd.DataFrame, contrasts: pd.DataFrame, cut: str = "chars", depth: int = BUDGET,
+                     intervals: bool = False) -> pd.DataFrame:
+    """Rows: the six cells and the eight contrasts (per collection); columns: first stage x rerank.
+    Contrasts carry * when significant after Holm; with intervals, every value has its 95% interval."""
+    rows = []
+    for ds in pt.DATASETS:
+        for kind, names in (("cell", O9_CELLS), ("contrast", O9_CONTRASTS)):
+            for name in names:
+                label = O9_CELLS[name] if kind == "cell" else O9_CONTRASTS[name][1]
+                row = {"collection": pt.SHORT_NAMES[ds], "": label}
+                for family, rerank in O9_SETTINGS:
+                    if kind == "cell":
+                        r = _o9_pick(cells, "cell", name, ds, family, rerank, cut, depth)
+                        v = plain(r["mean"])
+                    else:
+                        r = _o9_pick(contrasts, "contrast", name, ds, family, rerank, cut, depth)
+                        v = signed(r["mean"]) + ("*" if r["significant"] else "")
+                    if intervals:
+                        v += " " + ci(r["ci_low"], r["ci_high"])
+                    row[o9_setting_name(family, rerank)] = v
+                rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def o9_seed_table(cells: pd.DataFrame, contrasts: pd.DataFrame) -> pd.DataFrame:
+    """Range of single-seed means at B = 2500 for the trained cells and the contrasts that involve them."""
+    rows = []
+    for ds in pt.DATASETS:
+        for kind, names in (("cell", O9_TRAINED), ("contrast", O9_CONTRASTS)):
+            for name in names:
+                row = {"collection": pt.SHORT_NAMES[ds], "": O9_CELLS[name] if kind == "cell" else O9_CONTRASTS[name][1]}
+                for family, rerank in O9_SETTINGS:
+                    df = cells if kind == "cell" else contrasts
+                    r = _o9_pick(df, kind, name, ds, family, rerank, "chars", BUDGET)
+                    if r["n_seeds"] < 2:
+                        break
+                    f = plain if kind == "cell" else signed
+                    row[o9_setting_name(family, rerank)] = f"{f(r['seed_min'])} to {f(r['seed_max'])}"
+                else:
+                    rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def o9_depth_table(contrasts: pd.DataFrame, family: str = "dense", rerank: bool = False) -> pd.DataFrame:
+    """Main contrasts of one setting at every depth: rows depth, columns collection x contrast."""
+    names = {"training_legalbert": "(d)$-$(c)", "pretraining_trained": "(d)$-$(b)", "interaction": "interaction",
+             "legal_sbert_minus_mpnet": "(d)$-$MPNet", "training_mpnet": "(e)$-$MPNet"}
+    rows = []
+    for cut, depth in O9_DEPTH_NAMES:
+        row = {"depth": O9_DEPTH_NAMES[(cut, depth)]}
+        for ds in pt.DATASETS:
+            for name, head in names.items():
+                r = _o9_pick(contrasts, "contrast", name, ds, family, rerank, cut, depth)
+                row[f"{pt.SHORT_NAMES[ds]}: {head}"] = signed(r["mean"]) + ("*" if r["significant"] else "")
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def o9_run_datasets(run_dirs: list[Path]) -> dict[str, Path]:
+    """Collection -> O9 run (each run holds one collection)."""
+    out = {}
+    for run in run_dirs:
+        ds = pd.read_csv(run / "tables" / "summary.csv", usecols=["dataset"])["dataset"].unique()
+        if len(ds) != 1 or ds[0] in out:
+            raise ValueError(f"O9 run {run}: collections {list(ds)}; give one run per collection")
+        out[str(ds[0])] = run
+    return out
+
+
+def o9_run_numbers(run_dirs: dict[str, Path], stats_dir: str = "tables-perm100k", budget: int = BUDGET) -> Numbers:
+    """From the O9 runs' own document-level statistics (stats.py, Holm over each run's family), per
+    collection: the effect of reranking per model (trained: mean over seeds, -range, seeds significant
+    with each sign), of fusion with BM25 (hybrid - dense, no rerank) and (d) - (e) paired by seed;
+    BM25 levels; and counts over trained and untrained models."""
+    n = Numbers()
+    seeds = {m: [] for m in O9_CELLS}
+    counts: dict[str, list[tuple[float, bool]]] = {}
+    for ds, run in run_dirs.items():
+        s = pd.read_csv(run / stats_dir / "stats_comparisons.csv")
+        s = s[(s["metric"] == "recall_unique") & (s["cut"] == "chars") & (s["depth"] == budget) & (s["dataset"] == ds)]
+        s = s.assign(significant=as_bool(s["significant"]), rerank=s["rerank"].astype(str))
+        cfg = json.loads((run / "run_config.json").read_text(encoding="utf-8"))["config"]["o9_cells"]
+        seeds.update(cfg)
+        summ = pd.read_csv(run / "tables" / "summary.csv")
+        for rr in (False, True):
+            x = summ[(summ["retriever"] == "bm25") & (summ["rerank"].astype(str) == str(rr)) & (summ["cut"] == "chars")
+                     & (summ["depth"] == budget) & (summ["dataset"] == ds)]
+            n.add(f"o9-{DS_SLUG[ds]}-bm25-{O9_RR[rr]}", plain(float(x["recall_unique"].iloc[0])),
+                  f"O9 held-out {ds}: BM25, rerank {rr}, R_unique at B = {budget}")
+
+        def record(key: str, rows: pd.DataFrame, what: str, group: str) -> None:
+            d = rows["mean_diff"].to_numpy()
+            n.add(key, signed(float(d.mean())), f"O9 held-out {ds}: {what}, mean over seeds")
+            if len(rows) > 1:
+                n.add(f"{key}-range", f"{signed(float(d.min()))} to {signed(float(d.max()))}", f"{what}: seed range")
+            else:
+                n.add(f"{key}-ci", ci(float(rows["ci_low"].iloc[0]), float(rows["ci_high"].iloc[0])), f"{what}: 95% interval")
+            n.add(f"{key}-nsigneg", str(int((rows["significant"] & (rows["mean_diff"] < 0)).sum())), f"{what}: seeds significantly negative")
+            n.add(f"{key}-nsigpos", str(int((rows["significant"] & (rows["mean_diff"] > 0)).sum())), f"{what}: seeds significantly positive")
+            counts.setdefault(group, []).extend(zip(rows["mean_diff"], rows["significant"]))
+
+        rr = s[s["family"] == "rerank"]
+        ret = s[(s["family"] == "retriever") & (s["rerank"] == "False")]
+        for cell, models in seeds.items():
+            group = "trained" if cell in O9_TRAINED else "untrained"
+            for family in O9_FAMILIES:
+                rows = rr[rr["retriever"].isin([f"{family}_{m}" for m in models])]
+                if len(rows) != len(models):
+                    raise ValueError(f"O9 rerank effect of {family} ({cell}) in {run}: {len(rows)} rows")
+                record(f"o9-{DS_SLUG[ds]}-{O9_FAMILIES[family]}-{cell}-rreffect", rows,
+                       f"reranking after {family} ({cell}), R_unique at B = {budget}", f"rr-{group}")
+            rows = pd.concat([ret[(ret["baseline"] == f"dense_{m}") & (ret["variant"] == f"hybrid_{m}")] for m in models])
+            if len(rows) != len(models):
+                raise ValueError(f"O9 fusion effect ({cell}) in {run}: {len(rows)} rows")
+            record(f"o9-{DS_SLUG[ds]}-{cell}-fusion", rows, f"hybrid minus dense ({cell}), no rerank, B = {budget}",
+                   f"fusion-{group}")
+        for family in O9_FAMILIES:
+            for rerank in ("False", "True"):
+                x = s[(s["family"] == "retriever") & (s["rerank"] == rerank)]
+                rows = pd.concat([x[(x["baseline"] == f"{family}_{d}") & (x["variant"] == f"{family}_{e}")]
+                                  for d, e in zip(seeds["d"], seeds["e"])])
+                if len(rows) != len(seeds["d"]):
+                    raise ValueError(f"O9 (e) - (d) in {run}: {len(rows)} rows")
+                record(f"o9-{DS_SLUG[ds]}-{O9_FAMILIES[family]}-{O9_RR[rerank == 'True']}-e-d", rows,
+                       f"(e) minus (d), {family}, rerank {rerank}, paired by seed", "e-d")
+    for group, vals in counts.items():
+        d = np.array([v for v, _ in vals])
+        sig = np.array([g for _, g in vals], dtype=bool)
+        n.add(f"o9-{group}-n", str(len(d)), f"O9 {group}: model x seed x family x collection comparisons")
+        n.add(f"o9-{group}-nneg", str(int((d < 0).sum())), f"O9 {group}: negative")
+        n.add(f"o9-{group}-nsigneg", str(int((sig & (d < 0)).sum())), f"O9 {group}: significantly negative")
+        n.add(f"o9-{group}-nsigpos", str(int((sig & (d > 0)).sum())), f"O9 {group}: significantly positive")
+        n.add(f"o9-{group}-min", signed(float(d.min())), f"O9 {group}: smallest difference")
+        n.add(f"o9-{group}-max", signed(float(d.max())), f"O9 {group}: largest difference")
+    return n
+
+
+def o9qc_numbers(folder: Path) -> Numbers:
+    """Keys o9qc-*: the O9 contrasts at B = 2500 resampling question clusters (o9_question_clusters)."""
+    n = Numbers()
+    df = pd.read_csv(folder / "comparisons.csv")
+    for c in [c for c in df.columns if c.endswith("_significant") or c.endswith("_excludes_zero")]:
+        df[c] = as_bool(df[c])
+    df["rerank"] = as_bool(df["rerank"])
+    for r in df.to_dict("records"):
+        key = f"o9qc-{DS_SLUG[r['dataset']]}-{O9_FAMILIES[r['family']]}-{O9_RR[r['rerank']]}-{O9_CONTRASTS[r['contrast']][0]}"
+        for scheme in ("doc", "question", "twoway"):
+            n.add(f"{key}-{scheme}-ci", ci(r[f"{scheme}_ci_low"], r[f"{scheme}_ci_high"]),
+                  f"O9 question clusters: 95% interval, {scheme}")
+            n.add(f"{key}-{scheme}-sig", "significant" if r[f"{scheme}_significant"] else "not significant",
+                  f"O9 question clusters: Holm, {scheme}")
+    n.add("o9qc-n", str(len(df)), "O9 question clusters: contrasts (2 collections x 2 families x 2 rerank x 8)")
+    main_sig = df[df["main_significant"]]
+    n.add("o9qc-n-main-sig", str(len(main_sig)), "O9: contrasts significant in the document-level analysis (o9_tables)")
+    for scheme in ("question", "twoway"):
+        kept = main_sig[main_sig[f"{scheme}_significant"]]
+        n.add(f"o9qc-n-{scheme}-sig", str(len(kept)), f"O9: of these, significant resampling by {scheme}")
+        n.add(f"o9qc-n-{scheme}-lost", str(len(main_sig) - len(kept)), f"O9: of these, not significant resampling by {scheme}")
+        n.add(f"o9qc-n-{scheme}-gained", str(int((~df["main_significant"] & df[f"{scheme}_significant"]).sum())),
+              f"O9: not significant by documents but significant by {scheme}")
+        for name, (s, _) in O9_CONTRASTS.items():
+            sel = main_sig[main_sig["contrast"] == name]
+            n.add(f"o9qc-{s}-n-main-sig", str(len(sel)), f"O9 {name}: significant settings by documents")
+            n.add(f"o9qc-{s}-n-{scheme}-sig", str(int(sel[f"{scheme}_significant"].sum())),
+                  f"O9 {name}: of these, significant by {scheme}")
+    clusters = pd.read_csv(folder / "clusters.csv")
+    for ds, g in clusters.groupby("dataset"):
+        k = f"o9qc-{DS_SLUG[ds]}"
+        n.add(f"{k}-nclusters", str(len(g)), f"O9 held-out {ds}: question clusters")
+        if "in_train" in g:
+            seen = as_bool(g["in_train"])
+            n.add(f"{k}-nclusters-seen", str(int(seen.sum())), f"O9 held-out {ds}: question clusters seen in training")
+            n.add(f"{k}-share-seen", pct(g.loc[seen, "n_queries"].sum() / g["n_queries"].sum()),
+                  f"O9 held-out {ds}: share of queries whose question occurs in training")
+    su = folder / "seen_unseen.csv"
+    if su.exists():
+        g = pd.read_csv(su)
+        g["rerank"], g["seen_in_training"] = as_bool(g["rerank"]), as_bool(g["seen_in_training"])
+        for r in g.to_dict("records"):
+            grp = "seen" if r["seen_in_training"] else "unseen"
+            k = f"o9qc-{DS_SLUG[r['dataset']]}-{grp}"
+            n.add(f"{k}-queries", f"{int(r['n_queries']):,}", f"O9 held-out {r['dataset']}: queries, {grp} questions")
+            n.add(f"{k}-docs", str(int(r["n_docs"])), f"O9 held-out {r['dataset']}: documents, {grp} questions")
+            n.add(f"{k}-{O9_FAMILIES[r['family']]}-{O9_RR[r['rerank']]}-{O9_CONTRASTS[r['contrast']][0]}",
+                  signed(r["mean_diff"]), f"O9 {r['contrast']}, {r['family']}, rerank {r['rerank']}: mean over queries with {grp} questions (no test)")
+    return n
+
+
 def write_numbers(path: Path, numbers: Numbers) -> None:
     """Same \\res macro as icist_2/tables/numbers.tex: an unknown key prints ??key?? in red."""
     lines = [
@@ -2082,6 +2378,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--o9-pairs-log", type=Path, default=Path("runs/o9-pairs.log"))
     parser.add_argument("--o9-models", type=Path, default=Path("models/legal_sbert/split"),
                         help="O9 encoders; dev R_unique@5 from every completed <model>-seed<s>/training_run.json")
+    parser.add_argument("--o9-tables", type=Path, default=None,
+                        help="src.eval.o9_tables output (o9_cells.csv, o9_contrasts.csv): keys o9-*, results_o9_2x2 "
+                             "and appendix_o9_* tables")
+    parser.add_argument("--o9-runs", type=Path, nargs="+",
+                        default=[Path("runs/o9-eval-corpus"), Path("runs/o9-eval-doc")],
+                        help="with --o9-tables: the O9 runs (rerank, fusion and (e) - (d) keys from their statistics)")
+    parser.add_argument("--o9-question-clusters", type=Path, default=Path("runs/o9-question-clusters-v2"),
+                        help="with --o9-tables: src.eval.o9_question_clusters output (keys o9qc-*)")
     args = parser.parse_args(argv)
     log = lambda msg: print(msg, flush=True)  # noqa: E731
 
@@ -2226,6 +2530,25 @@ def main(argv: list[str] | None = None) -> int:
         log(f"journal_tables: {args.a1_span_types} missing, A1.6 keys skipped")
     numbers.update(o9_numbers(args.o9_split, args.o9_pairs_log))
     numbers.update(o9_dev_numbers(args.o9_models, log))
+    o9 = read_o9(args.o9_tables) if args.o9_tables else None
+    if o9 is not None:
+        o9_cells, o9_contrasts = o9
+        numbers.update(o9_2x2_numbers(o9_cells, o9_contrasts))
+        numbers.update(o9_run_numbers(o9_run_datasets(args.o9_runs), args.stats_dir))
+        tables["results_o9_2x2"] = o9_results_table(o9_cells, o9_contrasts)
+        tables["appendix_o9_b2500"] = o9_results_table(o9_cells, o9_contrasts, "chars", BUDGET, intervals=True)
+        tables["appendix_o9_k10"] = o9_results_table(o9_cells, o9_contrasts, "k", 10, intervals=True)
+        tables["appendix_o9_seeds"] = o9_seed_table(o9_cells, o9_contrasts)
+        tables["appendix_o9_depths"] = o9_depth_table(o9_contrasts)
+        for name in ("results_o9_2x2", "appendix_o9_b2500", "appendix_o9_k10", "appendix_o9_seeds"):
+            aligned[name] = "ll" + "r" * len(O9_SETTINGS)
+        aligned["appendix_o9_depths"] = "l" + "r" * (tables["appendix_o9_depths"].shape[1] - 1)
+        log(f"journal_tables: O9 2x2 from {args.o9_tables} and {[str(r) for r in args.o9_runs]}")
+        if (args.o9_question_clusters / "comparisons.csv").exists():
+            numbers.update(o9qc_numbers(args.o9_question_clusters))
+            log(f"journal_tables: O9 question clusters from {args.o9_question_clusters}")
+        else:
+            log(f"journal_tables: {args.o9_question_clusters} missing, o9qc-* keys skipped")
 
     compact = {
         "appendix_cuad_categories": ("appendix_cuad_categories_compact",

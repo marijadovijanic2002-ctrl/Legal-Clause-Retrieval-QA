@@ -19,7 +19,7 @@ Poslednja provera: 18. 12. 2026.
 | O5 | Veći uzorak i pod-skupovi | Janko i Matija | Gotovo |
 | O6 | Standardne IR metrike | Janko i Matija | Gotovo |
 | O7 | Moderni modeli | Janko i Matija | U toku: podrška za modele i smoke test |
-| O9 | Legal SBERT, 2×2 | Marija | U toku: trening 9 modela na GPU-u |
+| O9 | Legal SBERT, 2×2 | Marija | Gotovo: evaluacija na test dokumentima i analiza 2×2 u časopisu (odeljak 6.3, `tab:res-2x2`, prilog `app:o9`) |
 | O10 | Pravni reranker | Janko i Matija | Čeka O9 |
 | A3 | Definicije i upućivanja | Janko i Matija | Pun run i statistika gotovi; dobitak je artefakt preambule, čeka odluku o stop-listi |
 | A1 | Pravna tipologija spanova | Janko i Matija | Glavna anotacija, pokrivenost po tipu i test za kvalifikacije gotovi (hipoteza nije potvrđena na nivou spana); čeka kappa sa pravnikom (A4) |
@@ -105,9 +105,9 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 4. Modeli (a)–(d) u `configs/legal_sbert.yaml`; (b) i (d) istrenirani 18. 12. 2026 (`scripts/o9_train.sh`, `models/legal_sbert/split/`, logovi `runs/o9-train-*.log`).
 - [x] 5. Trening završen 18. 12. 2026 u 19:14 (9 modela, bez grešaka); parovi `data/processed/legal_sbert/split/` (20.923 trening para).
 - [x] 6. (e) MPNet sa treningom: tri seeda istrenirana.
-- [~] 7. Evaluacija kao dense i u hibridu, sa i bez reranka, na test dokumentima: `configs/o9_eval.yaml`, `scripts/o9_eval.sh` (smoke `runs/o9-eval-smoke/`); zakazano za 19. 12. 2026.
-- [~] 8. Analiza 2×2 sa intervalima: `src/eval/o9_tables.py` → `runs/o9-tables/` (čeka runove iz 7).
-- [~] 9. Tri seeda (42, 43, 44) za (b), (d) i (e) gotova. Dev R_unique@5 (b) 0,248 → 0,804, (d) 0,278 → 0,843, (e) 0,411 → 0,836 je u časopisu (`runs/journal-tables-v6`); srednja vrednost i raspon na test dokumentima posle koraka 7.
+- [x] 7. Evaluacija kao dense i u hibridu, sa i bez reranka, na test dokumentima (18. 12. 2026): `configs/o9_eval.yaml`, `scripts/o9_eval.sh`; runovi `runs/o9-eval-corpus` (LegalBench-RAG, corpus) i `runs/o9-eval-doc` (CUAD, document), statistika sa 100.000 permutacija u `tables-perm100k/`, log `runs/o9-eval.log`, arhive `runs/archives/o9-eval-*-tables.tgz`.
+- [x] 8. Analiza 2×2 sa intervalima: `src/eval/o9_tables.py` → `runs/o9-tables/`; osetljivost na ponovljena pitanja `src/eval/o9_question_clusters.py` → `runs/o9-question-clusters-v2/` (log `runs/o9-question-clusters.log`); u časopisu `journal/sections/results.tex` (`sec:res-2x2`, tabela `tables/results_o9_2x2.tex`), prilog `app:o9` u `journal/main.tex` (`appendix_o9_*`), ključevi `o9-*` i `o9qc-*` iz `runs/journal-tables-v10`.
+- [x] 9. Tri seeda (42, 43, 44) za (b), (d) i (e). Dev R_unique@5 je u metodama časopisa; na test dokumentima srednja vrednost preko seedova i raspon pojedinačnih seedova u `tab:res-2x2` i `tab:app-o9-seeds` (`runs/journal-tables-v10`).
 
 ### O10 · Pravno prilagođen reranker
 - [x] 1. Isti parovi i podela kao O9 (47.295 parova, `src/training/rerank_train.py`).
@@ -165,9 +165,9 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [~] 4. Tri doprinosa na kraju odeljka 2: „What is new“ sada imenuje najbliže radove i razliku za svaki doprinos; uskladiti sa konačnim rezultatima (TODO u tekstu), uvod nije menjan jer se doprinosi poklapaju.
 
 ### A6 · Vodič za praksu
-- [~] 1. Tabela preporuka: nacrt `journal/sections/discussion.tex` (`tab:disc-guide`), samo iz gotovih rezultata; redovi za O7, O9, A1, A4 i tip dokumenta pri tri budžeta su TODO.
+- [~] 1. Tabela preporuka: nacrt `journal/sections/discussion.tex` (`tab:disc-guide`), samo iz gotovih rezultata; red za O9 („First-stage encoder“) dodat 18. 12. 2026; redovi za O7, A1, A4 i tip dokumenta pri tri budžeta su TODO.
 - [~] 2. Pravila kada ne uključivati reranker: isti odeljak (uključuje O10).
-- [~] 3. Redosled evaluacije: isti odeljak; koraci za O7/O9 i A3 su TODO.
+- [~] 3. Redosled evaluacije: isti odeljak; O9 dopisan (korak 2); koraci za O7 i A3 su TODO.
 
 ### A7 · Šta propust znači pravno
 - [~] 1. Tabela 5–8 propusta i posledica: `python -m src.eval.miss_examples --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed --out runs/a7-miss-examples --latex-out ../journal/tables/discussion_misses.tex` (log `runs/a7-miss-examples.log`); 7 primera (izbor po leksičkim znacima, ilustracija, ne A1 tipologija) u `journal/tables/discussion_misses.tex`, uvod u `journal/sections/discussion.tex` (odeljak 8.1). Kolona posledica je čitanje autora; čeka pravnika (A4, korak 2).
@@ -186,7 +186,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 
 ### A9 · Format i izjave
 - [x] 1. Springer Nature šablon, provera Submission guidelines (`journal/`, `journal/submission_checklist.md`).
-- [~] 2. Sažetak (233 reči bez TODO, samo gotovi rezultati), 6 ključnih reči i predlog naslova u `journal/main.tex`; dopuniti posle A1, A4, O9, O7; dužina nije proverena (prevod ne radi lokalno).
+- [~] 2. Sažetak (233 reči bez TODO, samo gotovi rezultati), 6 ključnih reči i predlog naslova u `journal/main.tex`; rečenica za O9 dodata 18. 12. 2026 (250 reči bez TODO); dopuniti posle A1, A4, O7; dužina nije proverena (prevod ne radi lokalno).
 - [ ] 3. Izjave (finansiranje, sukob interesa, podaci i kod, doprinos autora).
 - [ ] 4. Izjava o upotrebi LLM-ova.
 - [ ] 5. Anonimizacija ako je recenzija slepa.

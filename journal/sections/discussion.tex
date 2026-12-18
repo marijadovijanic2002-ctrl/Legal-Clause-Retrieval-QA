@@ -1,8 +1,8 @@
 % Section 8: Discussion (plan: ~3 pages; A6, A7). Only results reported in this
 % article may be used (A6); every number is a \res{key} from tables/numbers.tex.
-% Parts that wait for A4, A7, O7 and O9 are \todo. The guide (A6) uses finished
+% Parts that wait for A4, A7 and O7 are \todo. The guide (A6) uses finished
 % results only (O3/O5 grid, O4, O6, O8, A1, A2 with the template ablation, A3
-% preliminary, O10); rows that need O7, O9 or A4 are marked as pending.
+% preliminary, O9, O10); rows that need O7 or A4 are marked as pending.
 
 \section{Discussion: Legal Consequences and a Guide for Practice}\label{sec:discussion}
 
@@ -35,6 +35,18 @@ Second, the CUAD gain is measured on new contracts, not on new questions. Every 
 Third, the reranker was trained on clause passages (A) only. For MPNet on LegalBench-RAG its gain over the original is largest with A (\res{o10-lbr-mpnet-a-lm-b2500-diff}) and smaller and not significant in any seed with the longer passages of B (\res{o10-lbr-mpnet-b-lm-b2500-diff}) and C (\res{o10-lbr-mpnet-c-lm-b2500-diff}); on CUAD the mismatch does not hurt, and the largest gains are with B (\res{o10-cuad-b-lm-b2500-min} to \res{o10-cuad-b-lm-b2500-max}). A reranker should therefore be trained on passages cut the way the deployment cuts them, and its effect reported per splitter.
 
 Implication: legal fine-tuning is worth its cost when the reranker works inside an identified contract and the questions recur, and it should still be compared with the first stage alone; it is not a remedy for a first stage that already ranks well or for one that misses the document.
+
+\subsection{Similarity training rather than legal pretraining}\label{sec:disc-encoders}
+
+The 2$\times$2 design answers a question that a ranking of finished models leaves open (Section~\ref{sec:res-2x2}). LEGAL-BERT is weak as a retriever because it was never trained to match a question with a passage, not because its legal pretraining is useless: without similarity training it is no better than BERT (\res{o9-cuad-dense-norr-pre-u} on CUAD), and with the same training both rise far above MPNet. Legal pretraining then adds a little, \res{o9-lbr-dense-norr-pre-t} on LegalBench-RAG and \res{o9-cuad-dense-norr-pre-t} on CUAD, and the general sentence encoder trained on the same pairs does as well as the trained LEGAL-BERT. For practice, the training pairs matter more than the choice of a legal or a general base model. Three observations bound this result.
+
+First, the gains are measured on new documents for questions the models have seen. Every held-out CUAD question and the questions of \res{o9qc-lbr-share-seen} of the held-out LegalBench-RAG queries occur in training on other documents. The effects of training stay significant when questions are resampled, so they do not rest on a few questions, but on the PrivacyQA queries whose questions are new, training raises LEGAL-BERT by \res{o9qc-lbr-unseen-dense-norr-tr-lb} instead of \res{o9qc-lbr-seen-dense-norr-tr-lb}, on two policies of one source, which is too little to separate new questions from a different genre. As for the legal reranker (Section~\ref{sec:disc-legal-reranker}), a trained encoder is the right tool for a fixed checklist of questions run over many contracts; how far it carries to new questions is not established.
+
+Second, the general-purpose reranker and fusion with BM25 work against a trained encoder. The MS MARCO reranker lowers the coverage of every trained encoder significantly, by \res{o9-rr-trained-max} to \res{o9-rr-trained-min}, on CUAD as well, where it raises the coverage of MPNet and of every first stage of the main results. This extends the pattern of Section~\ref{sec:disc-rerank}: a reranker hurts a first stage that ranks better than it does, and a first stage trained on pairs from the target documents is such a stage even within an identified contract. Fusion with BM25 at equal weight lowers every trained encoder as well (\res{o9-fusion-trained-max} to \res{o9-fusion-trained-min}). Whether the legal reranker of Section~\ref{sec:legal-reranker} helps after a trained encoder was not tested.
+
+Third, the design covers base-size models, one training recipe and passages of variant A, and the LegalBench-RAG index holds only the held-out documents, so the levels of this design are not comparable with the full-collection results.
+
+Implication: when pairs from the target genre are available, train the first-stage encoder on them before adding a reranker or fusion, and test every later stage against the trained encoder alone.
 
 \subsection{Structure, budget and context}\label{sec:disc-structure}
 
@@ -70,6 +82,9 @@ Source and budget & Split with A and leave out the general reranker after MPNet 
 Configuration & Fuse BM25 with MPNet and rerank, for a fixed checklist of questions; for new questions the reranker's gain after MPNet systems is not established. & Best at all \res{bestrerank-cuad} depths (Table~\ref{tab:res-best}); reranking helps in all \res{rrb-cuad-npos} settings, \res{rrb-cuad-min} to \res{rrb-cuad-max} (Table~\ref{tab:res-rerank}); resampling questions, BM25+MPNet with A \res{qc-cuad-hybmpnet-rr-a-diff}, interval \res{qc-cuad-hybmpnet-rr-a-question-ci} (Appendix~\ref{app:question-clusters}). \\
 Recurring questions & Fine-tune the reranker on legal pairs, on passages cut as in deployment. & Legal $-$ MS MARCO: \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max}, significant in every seed in \res{o10-cuad-lm-b2500-nsigpos-all} of \res{o10-cuad-lm-b2500-n} settings; questions seen in training (Sec.~\ref{sec:disc-legal-reranker}). \\
 \midrule
+\multicolumn{3}{@{}l}{\emph{Training pairs from the same genre, recurring questions (held-out documents)}} \\
+First-stage encoder & Train the sentence encoder on in-domain question--passage pairs; a legal or a general base model does about equally well. Do not follow it with the MS MARCO reranker or with equal-weight BM25 fusion. Not established for questions unseen in training. & Training: (d) $-$ (c) \res{o9-lbr-dense-norr-tr-lb} (LBR), \res{o9-cuad-dense-norr-tr-lb} (CUAD); legal pretraining after training (d) $-$ (b) \res{o9-lbr-dense-norr-pre-t} and \res{o9-cuad-dense-norr-pre-t}; trained MPNet $-$ (d) \res{o9-lbr-dense-norr-e-d} and \res{o9-cuad-dense-norr-e-d}; reranking after a trained encoder significantly negative in \res{o9-rr-trained-nsigneg} of \res{o9-rr-trained-n} comparisons, fusion in \res{o9-fusion-trained-nsigneg} of \res{o9-fusion-trained-n} (Sec.~\ref{sec:res-2x2}). \\
+\midrule
 \multicolumn{3}{@{}l}{\emph{Templated or checklist questions}} \\
 Input of the reranker & Give the reranker the substantive part of the request, but keep the words that name the clause type. & ``Details'' only $-$ original: \res{tmpl-gain-min} to \res{tmpl-gain-max}, significant in \res{tmpl-gain-nsig} of \res{tmpl-gain-n} settings; worse for License Grant (\res{tmplcat-licensegrant-gain}) and Non-Transferable License (\res{tmplcat-nontransferablelicense-gain}) (Sec.~\ref{sec:res-template}). \\
 Clause categories & Check reranking per category; pricing and control clauses lose with either wording. & Reranking with A significantly negative for at least one first stage in \res{a2-rra-negcats} of \res{a2-ncats} categories; Most Favored Nation \res{tmplcat-mostfavorednation-orig} (original), \res{tmplcat-mostfavorednation-details} (``Details'') (App.~\ref{app:cuad}). \\
@@ -82,18 +97,17 @@ Qualifications & Choose configurations by total distinct coverage; no tested con
 \midrule
 \multicolumn{3}{@{}l}{\emph{Pending}} \\
 Newer models & \todo{O7: BGE, E5, GTE and bge-reranker-v2-m3.} & \\
-Legal encoders & \todo{O9: whether a legally trained encoder should replace MPNet, per scope.} & \\
 Expert & \todo{A4: whether the recommended configurations give usable passages.} & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{When not to use a reranker.} Three rules follow from the results. Do not add a general-purpose reranker to a first stage that already finds the right passages; on LegalBench-RAG this is MPNet, and legal fine-tuning narrows but does not remove the loss. Do not expect a reranker, general or legal, to repair a first stage that misses the document; check candidate recall at an equal candidate budget first (Table~\ref{tab:res-candidates}). And do not judge a reranker by its mean effect on templated questions: test it with the questions users ask and per clause category.
+\paragraph{When not to use a reranker.} Three rules follow from the results. Do not add a general-purpose reranker to a first stage that already finds the right passages; on LegalBench-RAG this is MPNet, and legal fine-tuning narrows but does not remove the loss, and in both collections it is any encoder trained on pairs from the target genre. Do not expect a reranker, general or legal, to repair a first stage that misses the document; check candidate recall at an equal candidate budget first (Table~\ref{tab:res-candidates}). And do not judge a reranker by its mean effect on templated questions: test it with the questions users ask and per clause category.
 
 \paragraph{Order of evaluation for a new deployment.} A natural order is to test a sentence encoder first, then fusion at the same depth, then a reranker. The results here refine that order.
 \begin{enumerate}
 \item Fix the measure before comparing anything: distinct coverage at the character budget the reader or language model will receive, on all queries of the collection, with document-level tests.
-\item Choose the first stage in the scope of the deployment: over a collection, the encoder that finds the right contract (MPNet here); within an identified contract, consider fusion with BM25 at the same depth. \todo{O7 and O9: newer and legally trained encoders.}
+\item Choose the first stage in the scope of the deployment: over a collection, the encoder that finds the right contract (MPNet here); within an identified contract, consider fusion with BM25 at the same depth. If pairs from the target documents are available, train the encoder on them and compare fusion and reranking with the trained encoder alone (Section~\ref{sec:disc-encoders}). \todo{O7: newer encoders.}
 \item Split at clause boundaries with passages of the baseline length; it is the one change that never hurt in our results.
 \item Add a reranker only after comparing it with its own first stage, per source and per clause category, with the real wording of the questions; fine-tune it on legal pairs cut like the deployed passages if the questions recur.
 \item Add context (definitions, referenced provisions) last, only if it is specific to the clause and limited to a share of the budget. \todo{A3: final rule for generic terms.}

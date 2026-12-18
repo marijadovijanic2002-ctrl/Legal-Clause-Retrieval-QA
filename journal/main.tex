@@ -70,9 +70,9 @@
 
 % Abstract: 150--250 words, no undefined abbreviations, no citations (journal).
 % Only finished results; numbers via \res. Pending: one sentence each for the
-% span types (A1), the expert assessment (A4), the 2x2 encoders (O9) and the newer
+% span types (A1), the expert assessment (A4) and the newer
 % models (O7), keeping the total within 250 words.
-\abstract{In contract review, the exception or condition that qualifies a rule, and the definition that fixes its terms, can decide the answer, so a retrieval system must return that text and not only a passage on the right topic. We evaluate pipelines of passage splitting, first-stage retrieval and reranking on every query of two benchmarks that mark evidence as character spans in contracts and privacy policies, LegalBench-RAG and the Contract Understanding Atticus Dataset (CUAD). We measure distinct evidence coverage, which counts every annotated character once, at equal amounts of retrieved text, with document-level paired tests. Passages that follow clause boundaries never retrieve significantly less evidence than fixed-length windows and retrieve more for every retriever on CUAD, while whole provisions spend the text budget on their surroundings. Whether a general-purpose reranker helps depends on the first stage, the collection and the wording of the question: it lowers coverage for the best dense retriever on LegalBench-RAG and raises it on CUAD, and removing the sentence ``that should be reviewed by a lawyer'', which every CUAD question shares, raises its coverage in every setting. A reranker fine-tuned on legal question--passage pairs outperforms the general-purpose one on held-out CUAD contracts in every setting, by \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max} in coverage, but gives mixed results on LegalBench-RAG. Adding definitions and referenced provisions to retrieved passages does not help within a fixed budget. We turn these results into recommendations for building and evaluating contract retrieval. \todo{A1, A4, O9, O7: one sentence each once finished; stay within 250 words.}}
+\abstract{In contract review, the exception or condition that qualifies a rule, and the definition that fixes its terms, can decide the answer, so a retrieval system must return that text and not only a passage on the right topic. We evaluate pipelines of passage splitting, first-stage retrieval and reranking on every query of two benchmarks that mark evidence as character spans in contracts and privacy policies, LegalBench-RAG and the Contract Understanding Atticus Dataset (CUAD). We measure distinct evidence coverage, which counts every annotated character once, at equal amounts of retrieved text, with document-level paired tests. Passages that follow clause boundaries never retrieve significantly less evidence than fixed-length windows and retrieve more for every retriever on CUAD, while whole provisions spend the text budget on their surroundings. Whether a general-purpose reranker helps depends on the first stage, the collection and the wording of the question: it lowers coverage for the best dense retriever on LegalBench-RAG and raises it on CUAD, and removing the sentence ``that should be reviewed by a lawyer'', which every CUAD question shares, raises its coverage in every setting. A reranker fine-tuned on legal question--passage pairs outperforms the general-purpose one on held-out CUAD contracts in every setting, by \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max} in coverage, but gives mixed results on LegalBench-RAG. For sentence encoders, training on legal pairs matters; legal pretraining barely does. Adding definitions and referenced provisions to retrieved passages does not help within a fixed budget. We turn these results into recommendations for building and evaluating contract retrieval. \todo{A1, A4, O7: one sentence each once finished; stay within 250 words.}}
 
 % 4 to 6 keywords (journal requirement). Earlier choice:
 % Legal information retrieval, Contract review, Text segmentation, Evaluation metrics, Passage reranking
@@ -111,7 +111,7 @@
 %% ---------------------------------------------------------------------------
 \section{Conclusion}\label{sec:conclusion}
 % Plan: ~1 page. Finished findings only; every number is a \res key. Parts that
-% wait for O7, O9, A1 and A4 are \todo.
+% wait for O7, A1 and A4 are \todo.
 
 We asked which pipelines return the evidence a contract reviewer needs, measured by the distinct gold text they deliver within the amount of text a reader or a language model receives, on every query of LegalBench-RAG and standalone CUAD.
 
@@ -119,7 +119,7 @@ We asked which pipelines return the evidence a contract reviewer needs, measured
 
 \paragraph{RQ2: qualifications and expert judgement.} The span typology can be applied consistently: two annotators agreed with a mean kappa of \res{a1-kappa-pilot} on \res{a1-pilot-n} pilot spans, and an independent second annotation of \res{a1-main-n} spans of the main sample gave a mean kappa of \res{a1-kappa-main-mean} per type and \res{a1-kappa-main-groups} on the groups of the test. Per CUAD category, reranking loses on substantive commercial clauses and gains on formulaic ones, and part of this pattern is due to the question template; pricing and control clauses lose with either wording. At the level of spans, the configurations do not lose qualifications more often than general rules: in a test fixed before the analysis, none of the \res{a1q-con-n} contrasts between fixed windows or reranking and A without reranking is significant, and the largest point to reranking costing general rules more than qualifications. Coverage differs little between span types; where reranking after MPNet loses on LegalBench-RAG, it loses every type. Because most qualifications share a span with their rule, this does not exclude losses of the qualifying words inside a returned clause, which the examples of Section~\ref{sec:disc-legal} show. \todo{A4: agreement of the legal expert with the typology, usability ratings of the top passages and their correlation with $\Runique$.}
 
-\paragraph{RQ3: legal adaptation and context.} Fine-tuning the MS MARCO reranker on legal pairs from the training documents makes it better than the original on held-out CUAD contracts in all \res{o10-cuad-lm-b2500-n} settings, by \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max}, but only in \res{o10-lbr-lm-b2500-npos} of \res{o10-lbr-lm-b2500-n} settings on LegalBench-RAG; it narrows the loss of reranking after MPNet without removing it, and part of its gain on CUAD may come from questions that recur across contracts. Expanding retrieved passages with the definitions and provisions they refer to does not help within a fixed budget: the apparent gain from definitions on CUAD comes from four categories whose evidence is the preamble, and referenced provisions lower coverage in \res{a3-cuad-refs-nneg} of \res{a3-cuad-refs-n} settings. \todo{O9: which factor, legal pretraining or similarity training, explains the gap between MPNet and LEGAL-BERT on the held-out documents. A3: result with the final rule for generic terms.}
+\paragraph{RQ3: legal adaptation and context.} Fine-tuning the MS MARCO reranker on legal pairs from the training documents makes it better than the original on held-out CUAD contracts in all \res{o10-cuad-lm-b2500-n} settings, by \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max}, but only in \res{o10-lbr-lm-b2500-npos} of \res{o10-lbr-lm-b2500-n} settings on LegalBench-RAG; it narrows the loss of reranking after MPNet without removing it, and part of its gain on CUAD may come from questions that recur across contracts. Expanding retrieved passages with the definitions and provisions they refer to does not help within a fixed budget: the apparent gain from definitions on CUAD comes from four categories whose evidence is the preamble, and referenced provisions lower coverage in \res{a3-cuad-refs-nneg} of \res{a3-cuad-refs-n} settings. The gap between MPNet and LEGAL-BERT is a gap of similarity training, not of legal pretraining: on the held-out documents, training on legal pairs raises LEGAL-BERT by \res{o9-lbr-dense-norr-tr-lb} on LegalBench-RAG and \res{o9-cuad-dense-norr-tr-lb} on CUAD, legal pretraining adds nothing without training and \res{o9-lbr-dense-norr-pre-t} and \res{o9-cuad-dense-norr-pre-t} with it, and MPNet trained on the same pairs is as good as the trained LEGAL-BERT. These gains are measured on new documents for questions seen in training, and they shrink under the general-purpose reranker and under fusion with BM25, both of which lower the coverage of every trained encoder. \todo{A3: result with the final rule for generic terms.}
 
 \paragraph{Implications.} A retrieval pipeline for contract review should be chosen per scope and collection, compared at an equal amount of text with distinct coverage, and tested with the questions its users ask; a reranker should be tested against its own first stage and per clause category, not adopted because it helps on average. Section~\ref{sec:disc-guide} turns these results into a guide. \todo{Future work, once A4 and O11 are in: what the remaining misses mean legally and which of them an expert would notice.}
 
@@ -282,6 +282,38 @@ Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the r
 \label{tab:app-lift}
 \centering\footnotesize
 \input{tables/appendix_rerank_lift_compact}
+\end{table}
+
+\section{Legal sentence encoders per setting}\label{app:o9}
+
+Tables~\ref{tab:app-o9-b2500} and~\ref{tab:app-o9-k10} repeat Table~\ref{tab:res-2x2} with 95\% document-level bootstrap intervals, at $B = 2500$ and at $k = 10$. Table~\ref{tab:app-o9-seeds} gives the range of the single-seed means of the trained models and of the contrasts that involve them (seeds paired by position), and Table~\ref{tab:app-o9-depths} the main contrasts of dense retrieval without reranking at every depth. * marks significance after Holm's correction within each contrast, metric and kind of depth.
+
+\begin{table}[htbp]
+\caption{Encoders of the 2$\times$2 design on the held-out documents, $\Runique$ at $B = 2500$ with 95\% bootstrap intervals over documents.}
+\label{tab:app-o9-b2500}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\fittable{\textwidth}{tables/appendix_o9_b2500}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Encoders of the 2$\times$2 design on the held-out documents, $\Runique$ at $k = 10$ with 95\% bootstrap intervals over documents.}
+\label{tab:app-o9-k10}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\fittable{\textwidth}{tables/appendix_o9_k10}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Range of the single-seed means at $B = 2500$ for the trained encoders and the contrasts that involve them.}
+\label{tab:app-o9-seeds}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_o9_seeds}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Main contrasts of the 2$\times$2 design at every depth, dense retrieval without reranking, $\Runique$.}
+\label{tab:app-o9-depths}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_o9_depths}
 \end{table}
 
 \section{Legal reranker per setting}\label{app:legal-reranker}

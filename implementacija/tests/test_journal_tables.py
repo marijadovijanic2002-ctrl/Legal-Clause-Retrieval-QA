@@ -541,3 +541,114 @@ def test_question_cluster_table_and_numbers(tmp_path):
     assert n.values["qc-n-main-sig"] == "40" and n.values["qc-n-question-lost"] == "10"
     assert n.values["qc-cuad-rr-n-question-sig"] == "0" and n.values["qc-lbr-a-n-twoway-sig"] == "10"
     assert n.values["qc-cuad-mpnet-rr-a-question-ci"] == "[$-$0.010, 0.100]"
+
+
+def o9_frames():
+    """o9_tables output for both collections, both families, rerank off/on, every depth (and a pooled row)."""
+    cells, contrasts = [], []
+    for ds in ("legalbenchrag", "cuad", "pooled"):
+        for fam in ("dense", "hybrid"):
+            for rr in (False, True):
+                for (cut, depth) in jt.O9_DEPTH_SUFFIX:
+                    base = {"dataset": ds, "family": fam, "chunking": "struct_a", "rerank": str(rr), "cut": cut,
+                            "depth": depth, "metric": "recall_unique", "n_queries": 100, "n_docs": 10}
+                    for i, cell in enumerate(jt.O9_CELLS):
+                        trained = cell in jt.O9_TRAINED
+                        v = 0.1 * (i + 1) - (0.2 if rr and trained else 0)
+                        cells.append({**base, "cell": cell, "mean": v, "ci_low": v - 0.01, "ci_high": v + 0.01,
+                                      "n_seeds": 3 if trained else 1, "seed_min": v - 0.005, "seed_max": v + 0.005})
+                    for name in jt.O9_CONTRASTS:
+                        m = -0.05 if (name == "interaction" and rr) else 0.3
+                        contrasts.append({**base, "contrast": name, "formula": name, "mean": m, "ci_low": m - 0.02,
+                                          "ci_high": m + 0.02, "n_seeds": 1 if name == "pretraining_untrained" else 3,
+                                          "seed_min": m - 0.01, "seed_max": m + 0.01,
+                                          "significant": str(not (name == "pretraining_untrained"))})
+    return pd.DataFrame(cells), pd.DataFrame(contrasts)
+
+
+def test_o9_numbers_and_tables(tmp_path):
+    cells, contrasts = o9_frames()
+    cells.to_csv(tmp_path / "o9_cells.csv", index=False)
+    contrasts.to_csv(tmp_path / "o9_contrasts.csv", index=False)
+    c, k = jt.read_o9(tmp_path)
+    assert "pooled" not in set(c["dataset"]) and c["rerank"].dtype == bool
+    n = jt.o9_2x2_numbers(c, k)
+    assert n.values["o9-lbr-dense-norr-d"] == "0.400"
+    assert n.values["o9-cuad-hyb-rr-d-range"] == "0.195--0.205"
+    assert n.values["o9-lbr-dense-norr-tr-lb-ci"] == "[0.280, 0.320]"
+    assert n.values["o9-lbr-dense-rr-inter-k10"] == "$-$0.050"
+    assert "o9-lbr-dense-norr-pre-u-range" not in n.values  # single-seed contrast has no range
+    assert n.values["o9-inter-n"] == "8" and n.values["o9-inter-nsigneg"] == "4" and n.values["o9-inter-norr-nsigpos"] == "4"
+    assert n.values["o9-pre-u-nsigpos"] == "0" and n.values["o9-lbr-docs"] == "10"
+    t = jt.o9_results_table(c, k)
+    assert len(t) == 2 * (len(jt.O9_CELLS) + len(jt.O9_CONTRASTS)) and list(t.columns)[2:] == [
+        "dense", "dense, rerank", "+ BM25", "+ BM25, rerank"]
+    row = t[(t["collection"] == "LBR") & (t[""] == jt.O9_CONTRASTS["training_legalbert"][1])].iloc[0]
+    assert row["dense"] == "+0.300*"
+    assert t[(t["collection"] == "CUAD") & (t[""] == jt.O9_CONTRASTS["pretraining_untrained"][1])].iloc[0]["dense"] == "+0.300"
+    ti = jt.o9_results_table(c, k, "k", 10, intervals=True)
+    assert ti.iloc[0]["dense"] == "0.100 [0.090, 0.110]"
+    seeds = jt.o9_seed_table(c, k)
+    assert len(seeds) == 2 * (len(jt.O9_TRAINED) + len(jt.O9_CONTRASTS) - 1)  # (c) - (a) has no seeds
+    assert len(jt.o9_depth_table(k)) == len(jt.O9_DEPTH_NAMES)
+
+
+def test_o9_run_and_question_cluster_numbers(tmp_path):
+    import json
+    cells = {"a": ["a"], "b": ["b42", "b43"], "c": ["c"], "d": ["d42", "d43"], "mpnet": ["mpnet"], "e": ["e42", "e43"]}
+    run = tmp_path / "run"
+    (run / "tables-perm100k").mkdir(parents=True)
+    (run / "tables").mkdir()
+    (run / "run_config.json").write_text(json.dumps({"config": {"o9_cells": cells}}), encoding="utf-8")
+    pd.DataFrame([{"dataset": "cuad", "retriever": "bm25", "rerank": rr, "cut": "chars", "depth": 2500,
+                   "recall_unique": 0.4 + 0.05 * rr} for rr in (False, True)]).to_csv(run / "tables" / "summary.csv", index=False)
+    models = [m for ms in cells.values() for m in ms]
+    rows = []
+    base = {"dataset": "cuad", "metric": "recall_unique", "cut": "chars", "depth": 2500, "ci_low": 0.0, "ci_high": 0.1}
+    for fam in ("dense", "hybrid"):
+        for m in models:
+            d = -0.3 if m[0] in "bde" else 0.1
+            rows.append({**base, "family": "rerank", "retriever": f"{fam}_{m}", "rerank": "", "baseline": "False",
+                         "variant": "True", "mean_diff": d, "significant": True})
+    for m in models:
+        rows.append({**base, "family": "retriever", "retriever": "", "rerank": "False", "baseline": f"dense_{m}",
+                     "variant": f"hybrid_{m}", "mean_diff": -0.2, "significant": True})
+    for fam in ("dense", "hybrid"):
+        for rr in ("False", "True"):
+            for s in ("42", "43"):
+                rows.append({**base, "family": "retriever", "retriever": "", "rerank": rr, "baseline": f"{fam}_d{s}",
+                             "variant": f"{fam}_e{s}", "mean_diff": -0.01, "significant": s == "42"})
+    pd.DataFrame(rows).to_csv(run / "tables-perm100k" / "stats_comparisons.csv", index=False)
+    assert jt.o9_run_datasets([run]) == {"cuad": run}
+    n = jt.o9_run_numbers({"cuad": run})
+    assert n.values["o9-cuad-bm25-rr"] == "0.450"
+    assert n.values["o9-cuad-dense-d-rreffect"] == "$-$0.300" and n.values["o9-cuad-dense-d-rreffect-nsigneg"] == "2"
+    assert n.values["o9-cuad-dense-a-rreffect-ci"] == "[0.000, 0.100]"
+    assert n.values["o9-rr-trained-n"] == "12" and n.values["o9-rr-trained-nsigneg"] == "12"
+    assert n.values["o9-fusion-untrained-n"] == "3" and n.values["o9-e-d-nsigneg"] == "4"
+
+    qc = tmp_path / "qc"
+    qc.mkdir()
+    recs = []
+    for ds in ("legalbenchrag", "cuad"):
+        for fam in ("dense", "hybrid"):
+            for rr in (False, True):
+                for name in jt.O9_CONTRASTS:
+                    lost = name == "interaction"
+                    r = {"dataset": ds, "family": fam, "rerank": rr, "contrast": name, "main_significant": True}
+                    for s in ("doc", "question", "twoway"):
+                        q = s != "doc" and lost
+                        r.update({f"{s}_ci_low": -0.01 if q else 0.01, f"{s}_ci_high": 0.1, f"{s}_significant": not q})
+                    recs.append(r)
+    pd.DataFrame(recs).to_csv(qc / "comparisons.csv", index=False)
+    pd.DataFrame({"dataset": ["cuad", "cuad", "legalbenchrag"], "cluster": ["x", "y", "z"], "n_queries": [3, 1, 4],
+                  "in_train": [True, False, True]}).to_csv(qc / "clusters.csv", index=False)
+    pd.DataFrame([{"dataset": "cuad", "seen_in_training": False, "family": "dense", "rerank": False,
+                   "contrast": "training_legalbert", "n_queries": 1, "n_docs": 1, "n_questions": 1,
+                   "mean_diff": 0.2}]).to_csv(qc / "seen_unseen.csv", index=False)
+    m = jt.o9qc_numbers(qc)
+    assert m.values["o9qc-n-main-sig"] == "64" and m.values["o9qc-n-question-lost"] == "8"
+    assert m.values["o9qc-inter-n-question-sig"] == "0" and m.values["o9qc-tr-lb-n-twoway-sig"] == "8"
+    assert m.values["o9qc-cuad-share-seen"] == "75\\%" and m.values["o9qc-cuad-nclusters-seen"] == "1"
+    assert m.values["o9qc-cuad-unseen-dense-norr-tr-lb"] == "+0.200"
+    assert m.values["o9qc-lbr-dense-norr-inter-question-ci"] == "[$-$0.010, 0.100]"
