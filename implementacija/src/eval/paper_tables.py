@@ -1,7 +1,7 @@
 """Tables and the figure for paper 2, read only from the runs' tables/.
 
     python -m src.eval.paper_tables --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed \\
-        --out runs/paper-tables/main --latex-out ../paper/tables   # main results; the paper's files copied to paper/
+        --out runs/paper-tables/main --latex-out ../icist_2/tables   # main results; the paper's files copied to icist_2/
     python -m src.eval.paper_tables ... --other-scope --out runs/paper-tables/other   # each dataset's other scope
 
 Each dataset is read from the run of its main retrieval scope (decided
