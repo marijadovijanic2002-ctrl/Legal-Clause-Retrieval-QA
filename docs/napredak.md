@@ -31,7 +31,7 @@ Poslednja provera: 18. 12. 2026.
 | A6 | Vodič za praksu | Matija i Dražen | Čeka M |
 | A7 | Šta propust znači pravno | Janko i Dražen | Čeka A4, O11 |
 | A8 | Ograničenja i etika | Matija i Dražen | Nije počelo |
-| O13 | Reproduktivnost | Janko i Matija | Čeka M |
+| O13 | Reproduktivnost | Janko i Matija | Korak 5 gotov; objava čeka kraj |
 | A9 | Format i izjave | Matija i Dražen | Nije počelo |
 | A10 | Propratno pismo i slanje | Janko, Matija i Dražen | Čeka A5–A9, O13 |
 
@@ -181,10 +181,10 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [ ] 2. Objava anotacija iz A1 ako licence dozvoljavaju.
 - [ ] 3. Modeli iz O9 i O10 na Hugging Face-u.
 - [ ] 4. Anonimna kopija ako treba.
-- [ ] 5. Jedna komanda za glavne tabele.
+- [x] 5. Jedna komanda za glavne tabele: `bash scripts/reproduce.sh tables` (oko 35 min, CPU); proba `runs/repro-20261218/` daje identične tabele i `numbers.tex`, slike se razlikuju samo po datumu. Dodati `journal_tables` kad tekst bude konačan.
 
 ### A9 · Format i izjave
-- [ ] 1. Springer Nature šablon, provera Submission guidelines.
+- [x] 1. Springer Nature šablon, provera Submission guidelines (`journal/`, `journal/submission_checklist.md`).
 - [ ] 2. Sažetak, ključne reči, do 30 strana.
 - [ ] 3. Izjave (finansiranje, sukob interesa, podaci i kod, doprinos autora).
 - [ ] 4. Izjava o upotrebi LLM-ova.

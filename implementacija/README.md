@@ -280,3 +280,13 @@ See `src/` for modules: `data/` (loaders), `chunking/`, `retrieval/`
 (bm25, dense, hybrid, reranker), `eval/` (metrics + experiment grid),
 `generation/` (LLM QA), `app/` (Streamlit demo), `extraction/` (stretch goal:
 structured attribute extraction).
+
+## Reproducing the tables (O13)
+
+One command recomputes every table, statistic, figure and `numbers.tex` from the run logs in `runs/` (CPU only, about 35 minutes, about 5 GB):
+
+    bash scripts/reproduce.sh tables
+
+It never writes into an existing run. Output goes to a fresh `runs/repro-<date>/` (or `REPRO_ROOT=...`), laid out like `runs/`: each run folder holds copies of `run_config.json`, `gold.jsonl` and `results.csv` and a link to the original `candidates/`; `tables/`, `tables-perm100k/` and the journal analyses are recomputed there. It ends by comparing everything with the committed outputs (`<root>/compare/*.txt`); every file comes out identical or differs only in a figure's creation date. Log: `runs/reproduce-tables.log`.
+
+From raw data (GPU, days): `bash scripts/reproduce.sh full`. Options: `JOURNAL=0` skips the journal analyses; `PARALLEL=1` processes the runs one after another. `bash scripts/reproduce.sh compare <root>` repeats only the comparison.
