@@ -421,6 +421,74 @@ def test_o10_refuses_unfinished_runs_and_differing_baselines(tmp_path):
         jt.o10_runs([a, b])
 
 
+
+def o10o9_run(tmp_path, seed, shift):
+    """One synthetic O10.3 run over O9 first stages: BM25, untrained (a) and trained (d) in two encoder seeds."""
+    import json
+
+    model = tmp_path / "models" / f"o9-minilm-seed{seed}"
+    model.mkdir(parents=True)
+    (model / "training_run.json").write_text(json.dumps({"seed": seed, "dev_best": 0.5}))
+    run = tmp_path / f"o10-o9-minilm-seed{seed}"
+    (run / "tables").mkdir(parents=True)
+    (run / "run_config.json").write_text(json.dumps({"model": str(model), "training_run": {"seed": seed, "dev_best": 0.5}}))
+    none = {"bm25": 0.2, "dense_a": 0.1, "dense_d42": 0.8, "dense_d43": 0.7, "hybrid_d42": 0.5, "hybrid_d43": 0.5}
+    summ, comp = [], []
+    for ret, v in none.items():
+        trained = ret[-1].isdigit()
+        levels = {"none": v, "msmarco": 0.4, "legal": (0.3 if trained and ret.startswith("dense") else 0.6) + shift}
+        for cut, depth in (("chars", 2500), ("k", 10)):
+            for rr, x in levels.items():
+                summ.append({"dataset": "cuad", "chunking": "struct_a", "retriever": ret, "rerank": rr, "cut": cut,
+                             "depth": depth, "recall_unique": x})
+            for base, var in (("none", "msmarco"), ("none", "legal"), ("msmarco", "legal")):
+                d = levels[var] - levels[base]
+                comp.append({"family": "rerank", "dataset": "cuad", "chunking": "struct_a", "retriever": ret,
+                             "cut": cut, "depth": depth, "baseline": base, "variant": var, "metric": "recall_unique",
+                             "n_queries": 30, "n_docs": 6, "mean_diff": d, "ci_low": d - 0.01, "ci_high": d + 0.01,
+                             "p_holm": 0.01, "significant": abs(d) > 0.15})
+    pd.DataFrame(summ).to_csv(run / "tables" / "summary.csv", index=False)
+    pd.DataFrame(comp).to_csv(run / "tables" / "stats_comparisons.csv", index=False)
+    return run
+
+
+def test_o10o9_pools_encoder_and_reranker_seeds(tmp_path):
+    assert jt.o10o9_stage("dense_d42") == ("dense", "d", "42") and jt.o10o9_stage("hybrid_mpnet") == ("hybrid", "mpnet", "")
+    with pytest.raises(ValueError):
+        jt.o10o9_stage("dense_d")  # a trained cell without its seed
+    by_seed = jt.o10_runs([o10o9_run(tmp_path, 42, 0.0), o10o9_run(tmp_path, 43, 0.02)])
+    rows = jt.o10o9_rows(by_seed)
+    assert len(rows) == 2 * 4  # (bm25, dense a, dense d, hybrid d) x (B = 2500, k = 10)
+    d = rows[(rows["family"] == "dense") & (rows["cell"] == "d") & (rows["depth"] == "b2500")].iloc[0]
+    assert d["group"] == "trdense" and d["n_encoders"] == 2
+    assert d["none"] == pytest.approx(0.75) and d["legal"] == pytest.approx(0.31)
+    assert d["ln_n"] == 4 and d["mn_n"] == 2  # MS MARCO - none does not depend on the reranker seed
+    assert d["ln_diff"] == pytest.approx(-0.44) and d["ln_min"] == pytest.approx(-0.5) and d["ln_nsig_neg"] == 4
+    assert d["ln_ci_low"] == pytest.approx(-0.51) and d["ln_ci_high"] == pytest.approx(-0.37)
+
+    t = jt.o10o9_table(rows)
+    assert t["first stage"].tolist() == ["BM25", "(a) BERT", "(d) Legal SBERT", "(d) Legal SBERT + BM25"]
+    assert t.iloc[2]["legal $-$ none"] == "$-$0.440$^{4/4}$" and t.iloc[2]["none"] == "0.750"
+
+    n = jt.o10o9_numbers(rows)
+    assert n.values["o10o9-cuad-dense-d-ln-b2500-diff"] == "$-$0.440"
+    assert n.values["o10o9-cuad-bm25-ln-b2500-nsigpos"] == "2"
+    assert n.values["o10o9-cuad-trdense-ln-b2500-nsigneg"] == "4"
+    assert n.values["o10o9-cuad-trdense-none-b2500-min"] == "0.700"
+    assert n.values["o10o9-cuad-best-legal-b2500"] == "0.620"  # hybrid (d) + legal, seed 43
+    assert n.values["o10o9-cuad-n-legal-reach-b2500"] == "0" and n.values["o10o9-cuad-gap-legal-b2500"] == "$-$0.080"
+    assert all(k in n.meanings for k in n.values)
+
+
+def test_o10o9_refuses_differing_baselines(tmp_path):
+    a, b = o10o9_run(tmp_path, 42, 0.0), o10o9_run(tmp_path, 43, 0.0)
+    f = b / "tables" / "summary.csv"
+    df = pd.read_csv(f)
+    df.loc[(df["rerank"] == "msmarco") & (df["retriever"] == "bm25"), "recall_unique"] = 0.41
+    df.to_csv(f, index=False)
+    with pytest.raises(ValueError, match="differs between reranker seeds"):
+        jt.o10o9_rows(jt.o10_runs([a, b]))
+
 def test_a3_and_o9_numbers(tmp_path):
     import json
 

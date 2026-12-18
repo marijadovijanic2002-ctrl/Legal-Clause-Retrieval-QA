@@ -66,6 +66,13 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   -e-d, counts o9-rr-trained-*); from src.eval.o9_question_clusters
   (--o9-question-clusters): keys o9qc-* (intervals and Holm resampling question
   clusters, share of held-out queries whose question occurs in training).
+- O10.3 on the O9 first stages (--o10-o9-runs runs/o10-o9-minilm-seed*, the legal
+  reranker of each seed rescoring the O9 runs' logged top 50, struct_a): keys
+  o10o9-<lbr|cuad>-<dense|hyb|bm25>[-<cell>]-<none|msmarco|legal|mn|ln|lm>-<b2500|k10>
+  (trained cells pool encoder x reranker seeds), counts per group of first stages
+  (o10o9-<ds>-<trdense|trhyb|undense|unhyb|bm25>-*), whether a reranked first stage
+  reaches the trained encoders alone (o10o9-<ds>-best-*, -n-*-reach-*), and
+  appendix_o10_o9 (B = 2500).
 - text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
   A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
   and pairs (splits/o9_test.json, runs/o9-pairs.log), and the O9 encoders'
@@ -2309,6 +2316,172 @@ def o9qc_numbers(folder: Path) -> Numbers:
     return n
 
 
+# --- O10.3 on the O9 first stages: the legal reranker after the 2x2 encoders --------
+
+O10O9_STAGE = re.compile(r"^(dense|hybrid)_([a-z]+?)(\d*)$")
+# Groups for the counts: trained / untrained encoders, dense / fused with BM25, and BM25 alone.
+O10O9_GROUPS = {"trdense": "trained encoders", "trhyb": "trained encoders + BM25",
+                "undense": "untrained encoders", "unhyb": "untrained encoders + BM25", "bm25": "BM25"}
+
+
+def o10o9_stage(retriever: str) -> tuple[str, str, str]:
+    """O9 run retriever -> (family, cell, encoder seed): bm25 -> ('bm25', 'bm25', ''), dense_d42 -> ('dense', 'd', '42')."""
+    if retriever == "bm25":
+        return "bm25", "bm25", ""
+    m = O10O9_STAGE.match(retriever)
+    if not m or m.group(2) not in O9_CELLS or (m.group(2) in O9_TRAINED) != bool(m.group(3)):
+        raise ValueError(f"O10.3/O9: unknown first stage {retriever}")
+    return m.group(1), m.group(2), m.group(3)
+
+
+def o10o9_group(family: str, cell: str) -> str:
+    if family == "bm25":
+        return "bm25"
+    return ("tr" if cell in O9_TRAINED else "un") + ("dense" if family == "dense" else "hyb")
+
+
+def o10o9_rows(by_seed: dict[int, dict], metric: str = "recall_unique") -> pd.DataFrame:
+    """One row per collection, first-stage family (dense, hybrid, bm25), O9 cell and depth (B = 2500, k = 10).
+
+    A trained cell has three encoder seeds and every reranker seed rescored each, so its legal level and
+    the legal comparisons pool encoder x reranker seeds (9 combinations); none and MS MARCO do not depend
+    on the reranker seed (checked) and pool encoder seeds only. Per comparison: mean over combinations,
+    their range, the number significant after Holm (each run's own family) by sign, and the envelope of
+    the per-combination 95% document bootstrap intervals."""
+    rseeds = list(by_seed)
+    rows = []
+    for dname, (cut, depth) in O10_DEPTHS.items():
+        def at(df, cut=cut, depth=depth):
+            return df[(df["cut"] == cut) & (df["depth"] == depth)]
+
+        summ = pd.concat([at(by_seed[s]["summary"]).assign(rseed=s) for s in rseeds])
+        summ = summ[summ["chunking"] == "struct_a"]
+        comp = pd.concat([at(by_seed[s]["comparisons"]).assign(rseed=s) for s in rseeds])
+        comp = comp[(comp["family"] == "rerank") & (comp["metric"] == metric) & (comp["chunking"] == "struct_a")].copy()
+        comp["significant"] = as_bool(comp["significant"])
+        stages = summ[["dataset", "retriever"]].drop_duplicates()
+        stages[["family", "cell", "eseed"]] = [o10o9_stage(r) for r in stages["retriever"]]
+        for (ds, family, cell), g in stages.groupby(["dataset", "family", "cell"], sort=False):
+            rets = list(g["retriever"])
+            s = summ[(summ["dataset"] == ds) & summ["retriever"].isin(rets)]
+            row = {"dataset": ds, "family": family, "cell": cell, "group": o10o9_group(family, cell), "depth": dname,
+                   "n_encoders": len(rets), "n_rseeds": len(rseeds)}
+            for lv in ("none", "msmarco", "legal"):
+                x = s[s["rerank"] == lv]
+                if lv != "legal":
+                    spread = x.groupby("retriever")[metric].agg(lambda v: v.max() - v.min())
+                    if len(spread) != len(rets) or (spread > 1e-12).any():
+                        raise ValueError(f"O10.3/O9: {lv} differs between reranker seeds for {ds}/{rets}/{dname}")
+                    x = x[x["rseed"] == rseeds[0]]
+                if len(x) != len(rets) * (len(rseeds) if lv == "legal" else 1):
+                    raise ValueError(f"O10.3/O9: {len(x)} rows of {lv} for {ds}/{rets}/{dname}")
+                row.update({lv: float(x[metric].mean()), f"{lv}_min": float(x[metric].min()), f"{lv}_max": float(x[metric].max())})
+            for slug_, (base, var, _) in O10_COMPARISONS.items():
+                c = comp[(comp["dataset"] == ds) & comp["retriever"].isin(rets) & (comp["baseline"] == base)
+                         & (comp["variant"] == var)]
+                if slug_ == "mn":  # MS MARCO - none: the same in every reranker run
+                    c = c[c["rseed"] == rseeds[0]]
+                expected = len(rets) * (1 if slug_ == "mn" else len(rseeds))
+                if len(c) != expected:
+                    raise ValueError(f"O10.3/O9: {len(c)} {slug_} comparisons for {ds}/{rets}/{dname}, expected {expected}")
+                d = c["mean_diff"].astype(float)
+                row.update({
+                    f"{slug_}_diff": float(d.mean()), f"{slug_}_min": float(d.min()), f"{slug_}_max": float(d.max()),
+                    f"{slug_}_n": len(c), f"{slug_}_nsig_pos": int((c["significant"] & (d > 0)).sum()),
+                    f"{slug_}_nsig_neg": int((c["significant"] & (d < 0)).sum()),
+                    f"{slug_}_ci_low": float(c["ci_low"].min()), f"{slug_}_ci_high": float(c["ci_high"].max()),
+                    f"{slug_}_n_docs": int(c["n_docs"].iloc[0]), f"{slug_}_n_queries": int(c["n_queries"].iloc[0]),
+                })
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def o10o9_cell(diff: float, n_pos: int, n_neg: int, n: int) -> str:
+    """Signed mean; superscript = significant combinations (Holm) with that sign, out of all."""
+    k = n_pos if diff >= 0 else n_neg
+    return signed(diff) + (f"$^{{{k}/{n}}}$" if k else "")
+
+
+def o10o9_stage_name(family: str, cell: str) -> str:
+    if family == "bm25":
+        return "BM25"
+    return O9_CELLS[cell] + (" + BM25" if family == "hybrid" else "")
+
+
+def o10o9_table(rows: pd.DataFrame, depth: str = "b2500") -> pd.DataFrame:
+    """Per collection and first stage: levels without rerank, after MS MARCO and after the legal reranker,
+    and legal minus none and legal minus MS MARCO."""
+    r = rows[rows["depth"] == depth]
+    order = [("bm25", "bm25")] + [(f, c) for f in O9_FAMILIES for c in O9_CELLS]
+    out = []
+    for ds in pt.DATASETS:
+        for family, cell in order:
+            x = r[(r["dataset"] == ds) & (r["family"] == family) & (r["cell"] == cell)]
+            if not len(x):
+                continue
+            x = x.iloc[0]
+            out.append({"collection": pt.SHORT_NAMES[ds], "first stage": o10o9_stage_name(family, cell),
+                        "none": plain(x["none"]), "MS MARCO": plain(x["msmarco"]), "legal": plain(x["legal"]),
+                        "legal $-$ none": o10o9_cell(x["ln_diff"], x["ln_nsig_pos"], x["ln_nsig_neg"], x["ln_n"]),
+                        "legal $-$ MS MARCO": o10o9_cell(x["lm_diff"], x["lm_nsig_pos"], x["lm_nsig_neg"], x["lm_n"])})
+    return pd.DataFrame(out)
+
+
+def o10o9_numbers(rows: pd.DataFrame) -> Numbers:
+    """Keys o10o9-<lbr|cuad>-<dense|hyb|bm25>-<cell>-...: levels and comparisons per first stage; counts per
+    group of first stages (o10o9-<ds>-<group>-...); and whether any reranked first stage reaches the trained
+    encoders alone (levels only: no paired test across first stages)."""
+    n = Numbers()
+    fam_slug = {**O9_FAMILIES, "bm25": "bm25"}
+    for row in rows.to_dict("records"):
+        ds, d = row["dataset"], row["depth"]
+        key = f"o10o9-{DS_SLUG[ds]}-{fam_slug[row['family']]}" + ("" if row["family"] == "bm25" else f"-{row['cell']}")
+        what = f"O10.3 held-out {ds}, {o10o9_stage_name(row['family'], row['cell'])}, R_unique ({d})"
+        for lv in ("none", "msmarco", "legal"):
+            n.add(f"{key}-{lv}-{d}", plain(row[lv]), f"{what}: reranker '{lv}', mean over encoder (x reranker) seeds")
+            if row[f"{lv}_max"] > row[f"{lv}_min"]:
+                n.add(f"{key}-{lv}-{d}-range", f"{plain(row[f'{lv}_min'])}--{plain(row[f'{lv}_max'])}", f"{what}: '{lv}', range over seeds")
+        for c in O10_COMPARISONS:
+            w = f"{what}: {O10_COMPARISONS[c][2]}"
+            n.add(f"{key}-{c}-{d}-diff", signed(row[f"{c}_diff"]), f"{w}, mean over combinations")
+            n.add(f"{key}-{c}-{d}-range", f"{signed(row[f'{c}_min'])} to {signed(row[f'{c}_max'])}", f"{w}, range over combinations")
+            n.add(f"{key}-{c}-{d}-ci", ci(row[f"{c}_ci_low"], row[f"{c}_ci_high"]),
+                  f"{w}, envelope of the per-combination 95% document intervals")
+            n.add(f"{key}-{c}-{d}-n", str(int(row[f"{c}_n"])), f"{w}: combinations (encoder x reranker seeds)")
+            n.add(f"{key}-{c}-{d}-nsigpos", str(int(row[f"{c}_nsig_pos"])), f"{w}: combinations significantly positive (Holm)")
+            n.add(f"{key}-{c}-{d}-nsigneg", str(int(row[f"{c}_nsig_neg"])), f"{w}: combinations significantly negative (Holm)")
+    for (ds, grp, d), g in rows.groupby(["dataset", "group", "depth"]):
+        base = f"o10o9-{DS_SLUG[ds]}-{grp}"
+        what = f"O10.3 held-out {ds}, {O10O9_GROUPS[grp]}, R_unique ({d})"
+        for c in O10_COMPARISONS:
+            w = f"{what}: {O10_COMPARISONS[c][2]}"
+            n.add(f"{base}-{c}-{d}-n", str(int(g[f"{c}_n"].sum())), f"{w}: combinations")
+            n.add(f"{base}-{c}-{d}-nsigpos", str(int(g[f"{c}_nsig_pos"].sum())), f"{w}: significantly positive")
+            n.add(f"{base}-{c}-{d}-nsigneg", str(int(g[f"{c}_nsig_neg"].sum())), f"{w}: significantly negative")
+            n.add(f"{base}-{c}-{d}-min", signed(g[f"{c}_min"].min()), f"{w}: smallest combination")
+            n.add(f"{base}-{c}-{d}-max", signed(g[f"{c}_max"].max()), f"{w}: largest combination")
+    for (ds, d), g in rows.groupby(["dataset", "depth"]):
+        base = f"o10o9-{DS_SLUG[ds]}"
+        what = f"O10.3 held-out {ds}, R_unique ({d})"
+        alone = g[g["group"] == "trdense"]
+        n.add(f"{base}-trdense-none-{d}-min", plain(alone["none_min"].min()), f"{what}: lowest trained encoder alone (single seed)")
+        n.add(f"{base}-trdense-none-{d}-max", plain(alone["none_max"].max()), f"{what}: highest trained encoder alone (single seed)")
+        for lv in ("msmarco", "legal"):
+            top = g.loc[g[f"{lv}_max"].idxmax()]
+            n.add(f"{base}-best-{lv}-{d}", plain(top[f"{lv}_max"]),
+                  f"{what}: highest single-run level after reranker '{lv}', any first stage")
+            n.add(f"{base}-best-{lv}-{d}-stage", o10o9_stage_name(top["family"], top["cell"]), f"{what}: its first stage")
+            n.add(f"{base}-n-{lv}-reach-{d}", str(int((g[f"{lv}_max"] >= alone["none_min"].min()).sum())),
+                  f"{what}: first stages whose best run after '{lv}' reaches the lowest trained encoder alone")
+            n.add(f"{base}-gap-{lv}-{d}", signed(top[f"{lv}_max"] - alone["none_min"].min()),
+                  f"{what}: best run after '{lv}' minus lowest trained encoder alone (levels, no test)")
+        r = g.iloc[0]
+        n.add(f"{base}-docs", f"{int(r['ln_n_docs']):,}", f"O10.3 held-out {ds}: documents")
+        n.add(f"{base}-queries", f"{int(r['ln_n_queries']):,}", f"O10.3 held-out {ds}: queries")
+    n.add("o10o9-n-rseeds", str(int(rows["n_rseeds"].max())), "O10.3: reranker seeds")
+    return n
+
+
 def write_numbers(path: Path, numbers: Numbers) -> None:
     """Same \\res macro as icist_2/tables/numbers.tex: an unknown key prints ??key?? in red."""
     lines = [
@@ -2386,6 +2559,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="with --o9-tables: the O9 runs (rerank, fusion and (e) - (d) keys from their statistics)")
     parser.add_argument("--o9-question-clusters", type=Path, default=Path("runs/o9-question-clusters-v2"),
                         help="with --o9-tables: src.eval.o9_question_clusters output (keys o9qc-*)")
+    parser.add_argument("--o10-o9-runs", type=Path, nargs="+", default=None,
+                        help="O10.3 on the O9 first stages, one run per reranker seed (runs/o10-o9-minilm-seed*): "
+                             "keys o10o9-* and appendix_o10_o9")
     args = parser.parse_args(argv)
     log = lambda msg: print(msg, flush=True)  # noqa: E731
 
@@ -2549,6 +2725,13 @@ def main(argv: list[str] | None = None) -> int:
             log(f"journal_tables: O9 question clusters from {args.o9_question_clusters}")
         else:
             log(f"journal_tables: {args.o9_question_clusters} missing, o9qc-* keys skipped")
+    if args.o10_o9_runs:
+        o10o9 = o10o9_rows(o10_runs(args.o10_o9_runs))
+        o10o9.to_csv(args.out / "o10_o9_rows.csv", index=False)
+        numbers.update(o10o9_numbers(o10o9))
+        tables["appendix_o10_o9"] = o10o9_table(o10o9)
+        aligned["appendix_o10_o9"] = "llrrrrr"
+        log(f"journal_tables: O10.3 on the O9 first stages from {[str(r) for r in args.o10_o9_runs]}: {len(o10o9)} rows")
 
     compact = {
         "appendix_cuad_categories": ("appendix_cuad_categories_compact",
