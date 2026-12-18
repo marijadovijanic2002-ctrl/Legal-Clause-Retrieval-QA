@@ -174,3 +174,64 @@ def test_load_test_documents(tmp_path):
     path = tmp_path / "t.json"
     path.write_text(json.dumps({"documents": {"cuad": ["a", "b"], "legalbenchrag": ["c"]}}), encoding="utf-8")
     assert rc.load_test_documents(path) == {"cuad": {"a", "b"}, "legalbenchrag": {"c"}}
+
+
+# --- A2 query-template ablation --------------------------------------------------
+
+CUAD_Q = (
+    'Highlight the parts (if any) of this contract related to "Anti-Assignment" that should be reviewed by a '
+    "lawyer. Details: Is consent or notice required of a party if the contract is assigned to a third party?"
+)
+
+
+def test_cuad_details_keeps_only_the_details_text():
+    assert rc.cuad_details(CUAD_Q) == "Is consent or notice required of a party if the contract is assigned to a third party?"
+    # Trailing characters of the details (one CUAD question ends in U+00A0) are kept as they are.
+    assert rc.cuad_details(CUAD_Q + "\xa0").endswith("party?\xa0")
+    assert rc.QUERY_REWRITES["none"](CUAD_Q) == CUAD_Q
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Consider the Non-Disclosure Agreement between X and Y; does it allow ...?",  # LegalBench-RAG
+        CUAD_Q.replace("reviewed by a lawyer", "reviewed by counsel"),
+        CUAD_Q.replace("Details: ", ""),
+        "Prefix. " + CUAD_Q,
+    ],
+)
+def test_cuad_details_refuses_other_questions(question):
+    with pytest.raises(ValueError):
+        rc.cuad_details(question)
+
+
+def test_select_logs_keeps_every_query_without_a_test_split():
+    logs = [_log("q1", "train", _chunks("train"), [1]), _log("q2", "test", _chunks("test"), [1])]
+    assert [lg.query_id for lg in rc.select_logs(logs, None)] == ["q1", "q2"]
+    assert [lg.query_id for lg in rc.select_logs(logs, None, max_queries=1)] == ["q1"]
+
+
+def test_rescoring_with_a_rewritten_question_gets_its_own_label():
+    chunks = _chunks("d1")
+    gold = {("cuad", "q1"): Query("q1", "d1", CUAD_Q, [GoldSpan(10, 20)], "cuad")}
+    original = [_log("q1", "d1", chunks, [0.9, 0.1, 0.0])]
+    details = rc.cuad_details(CUAD_Q)
+    seen = []
+
+    def score_fn(pairs):
+        seen.extend(q for q, _ in pairs)
+        return [float(t.endswith("1")) for _, t in pairs]
+
+    scores = rc.score_pairs({"bm25": original}, lambda lg: rc.cuad_details(gold[("cuad", lg.query_id)].question),
+                            {c.chunk_id: c.text for c in chunks}, score_fn, depth=3)
+    assert set(seen) == {details}
+    rescored = [rc.rescore_log(original[0], details, scores, 3)]
+    rows = rc.three_state_rows(
+        LoggedFile("cuad", "naive", "bm25", original, [False, True]),
+        LoggedFile("cuad", "naive", "bm25", rescored, [True]),
+        gold, [1], [10], label="msmarco_details",
+    )
+    assert {r["rerank"] for r in rows} == {"none", "msmarco", "msmarco_details"}
+    comps = rc.rerank_comparisons(rows, ["recall_unique"])
+    by_pair = {(c.baseline, c.variant, c.context["cut"]): c.diffs.tolist() for c in comps}
+    assert by_pair[("msmarco", "msmarco_details", "k")] == [1.0]

@@ -28,6 +28,14 @@ kind of depth.
     python -m src.eval.rerank_compare --model models/legal_reranker/split/minilm-seed42 \
         --out runs/o10-minilm-seed42
 
+A2 query-template ablation: the MS MARCO reranker rescores the same logs
+with each CUAD question cut to its "Details" text (``cuad_details``), over
+all queries of paper 2, as a third rerank value ``msmarco_details``::
+
+    python -m src.eval.rerank_compare --model cross-encoder/ms-marco-MiniLM-L-6-v2 \
+        --datasets cuad --chunkings naive struct_a --all-queries \
+        --query-rewrite cuad_details --label msmarco_details --out runs/a2-template-ablation
+
 writes to ``--out`` (must be new): ``run_config.json``, ``gold.jsonl`` (test
 queries), ``candidates/`` (legal reranker logs, in the runlog format),
 and ``tables/{per_query.csv, summary.csv, stats_comparisons.csv,
@@ -40,6 +48,7 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
@@ -66,6 +75,26 @@ def log(message: str) -> None:
 
 # --- pure parts (tested without models) ------------------------------------
 
+# Every standalone CUAD question (41 distinct, one per category) has this form.
+CUAD_TEMPLATE = re.compile(
+    r'Highlight the parts \(if any\) of this contract related to "(?P<category>[^"]+)" '
+    r"that should be reviewed by a lawyer\. Details: (?P<details>.+)",
+    re.S,
+)
+
+
+def cuad_details(question: str) -> str:
+    """A2 template ablation: only the category-specific "Details" text of a
+    CUAD question, without the boilerplate around the category name (and
+    its "...reviewed by a lawyer"). Refuses any other question."""
+    match = CUAD_TEMPLATE.fullmatch(question)
+    if match is None:
+        raise ValueError(f"Not a CUAD template question: {question[:100]!r}")
+    return match.group("details")
+
+
+QUERY_REWRITES: dict[str, Callable[[str], str]] = {"none": lambda q: q, "cuad_details": cuad_details}
+
 
 def load_test_documents(test_file: Path) -> dict[str, set[str]]:
     data = json.loads(Path(test_file).read_text(encoding="utf-8"))
@@ -73,10 +102,11 @@ def load_test_documents(test_file: Path) -> dict[str, set[str]]:
 
 
 def select_logs(
-    logs: Sequence[runlog.QueryLog], keep_docs: set[str], max_queries: int | None = None
+    logs: Sequence[runlog.QueryLog], keep_docs: set[str] | None, max_queries: int | None = None
 ) -> list[runlog.QueryLog]:
-    """Queries whose gold document is a test document, in log order."""
-    kept = [lg for lg in logs if lg.doc_id in keep_docs]
+    """Queries whose gold document is a test document (all if ``keep_docs``
+    is None), in log order."""
+    kept = [lg for lg in logs if keep_docs is None or lg.doc_id in keep_docs]
     return kept[:max_queries] if max_queries else kept
 
 
@@ -138,15 +168,16 @@ def three_state_rows(
     gold: Mapping,
     k_values: Sequence[int],
     budgets: Sequence[int],
+    label: str = STATES[2],
 ) -> list[dict]:
-    """Per-query rows for none / msmarco (the logs) / legal (rescored)."""
+    """Per-query rows for none / msmarco (the logs) / ``label`` (rescored)."""
     if [lg.query_id for lg in original.logs] != [lg.query_id for lg in legal.logs]:
         raise ValueError(f"{original.dataset} {original.chunking} {original.retriever}: query order differs")
     rows = []
     for row in tables.per_query_rows(replace(original, rerank_settings=[False, True]), gold, k_values, budgets):
         rows.append({**row, "rerank": STATES[1] if row["rerank"] else STATES[0]})
     for row in tables.per_query_rows(replace(legal, rerank_settings=[True]), gold, k_values, budgets):
-        rows.append({**row, "rerank": STATES[2]})
+        rows.append({**row, "rerank": label})
     return rows
 
 
@@ -270,7 +301,14 @@ def compare(
     n_boot: int = stats.DEFAULT_N_BOOT,
     n_perm: int = stats.DEFAULT_N_PERM,
     seed: int | None = None,
+    all_queries: bool = False,
+    query_rewrite: str = "none",
+    label: str = STATES[2],
 ) -> Path:
+    """``all_queries`` keeps every query instead of the O9 test documents'
+    (for analyses of paper 2's own results, not of a trained model);
+    ``query_rewrite`` changes the question the rescoring model reads
+    (``QUERY_REWRITES``), while ``--verify`` keeps the logged question."""
     from src.chunking.parent_child import expand_log, parent_map
     from src.eval.run_experiments import build_chunks, is_derived, load_dataset
 
@@ -279,13 +317,19 @@ def compare(
     if out_dir.exists() and any(out_dir.iterdir()):
         raise SystemExit(f"{out_dir} is not empty; pick another --out")
     (out_dir / tables.TABLES_DIR).mkdir(parents=True, exist_ok=True)
-    keep = load_test_documents(test_file)
+    if label in STATES[:2]:
+        raise SystemExit(f"--label must differ from {STATES[0]} and {STATES[1]}")
+    rewrite = QUERY_REWRITES[query_rewrite]
+    keep_all = load_test_documents(test_file)
     sources = {d: Path(p) for d, p in cmp["sources"].items() if not datasets or d in datasets}
 
     legal_score = make_score_fn(model, cmp["batch_size"], identity=True)
     collector = Collector(out_dir / tables.TABLES_DIR / "per_query.csv", cmp["metrics"])
     record: dict = {
-        "step": "O10",
+        "step": "O10" if query_rewrite == "none" else "A2 query template ablation",
+        "label": label,
+        "query_rewrite": query_rewrite,
+        "all_queries": all_queries,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "model": model,
         "training_run": _training_run(model),
@@ -329,17 +373,22 @@ def compare(
         child_logs: dict[tuple[str, str], list[runlog.QueryLog]] = {}
         queries_kept: set[tuple[str, str]] = set()
 
+        keep = None if all_queries else keep_all[dataset]
+
         def question_of(lg, _gold=gold):
             return _gold[(lg.dataset, lg.query_id)].question
+
+        def scored_question_of(lg):
+            return rewrite(question_of(lg))
 
         def emit(chunking: str, name: str, legal_logs: list[runlog.QueryLog], original_logs=None) -> None:
             if original_logs is None:
                 path = runlog.candidates_path(run_dir, dataset, chunking, name)
-                original_logs = select_logs(runlog.read_query_logs(path), keep[dataset], max_queries)
+                original_logs = select_logs(runlog.read_query_logs(path), keep, max_queries)
             original = runlog.LoggedFile(dataset, chunking, name, original_logs, [False, True])
             legal = runlog.LoggedFile(dataset, chunking, name, legal_logs, [True])
             runlog.write_query_logs(runlog.candidates_path(out_dir, dataset, chunking, name), legal.logs)
-            rows = three_state_rows(original, legal, gold, cmp["k_values"], cmp["budgets"])
+            rows = three_state_rows(original, legal, gold, cmp["k_values"], cmp["budgets"], label)
             collector.add(rows)
             queries_kept.update((lg.dataset, lg.query_id) for lg in legal.logs)
             source_info["files"][f"{chunking}__{name}"] = len(legal.logs)
@@ -364,7 +413,7 @@ def compare(
             originals: dict[str, list[runlog.QueryLog]] = {}
             for name in names:
                 path = runlog.candidates_path(run_dir, dataset, chunking, name)
-                logs = select_logs(runlog.read_query_logs(path), keep[dataset], max_queries)
+                logs = select_logs(runlog.read_query_logs(path), keep, max_queries)
                 for lg in logs:
                     check_text(lg, chunk_of)
                 originals[name] = logs
@@ -373,12 +422,12 @@ def compare(
                 source_info["verify_max_abs_diff"][chunking] = worst
                 log(f"{dataset} | {chunking}: rebuilt text reproduces MS MARCO scores (max diff {worst:.1e})")
             started = time.perf_counter()
-            scores = score_pairs(originals, question_of, text_of, legal_score, depth)
+            scores = score_pairs(originals, scored_question_of, text_of, legal_score, depth)
             seconds = time.perf_counter() - started
             log(f"{dataset} | {chunking}: {len(scores)} distinct pairs scored in {seconds:.0f} s")
             per_query_ms = 1000 * seconds / max(1, sum(map(len, originals.values())))
             for name, logs in originals.items():
-                legal_logs = [rescore_log(lg, question_of(lg), scores, depth, per_query_ms) for lg in logs]
+                legal_logs = [rescore_log(lg, scored_question_of(lg), scores, depth, per_query_ms) for lg in logs]
                 if chunking in children:
                     child_logs[(chunking, name)] = legal_logs
                 emit(chunking, name, legal_logs, logs)
@@ -403,7 +452,7 @@ def compare(
         "seed": seed,
         "alpha": stats.ALPHA,
         "holm_families": list(stats.HOLM_KEYS),
-        "rerank_values": list(STATES),
+        "rerank_values": [*STATES[:2], label],
         "metrics": cmp["metrics"],
     }
     (tdir / "stats_settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
@@ -456,9 +505,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", required=True, help="Trained legal reranker (directory or HF name)")
     parser.add_argument("--out", type=Path, required=True, help="New output directory, e.g. runs/o10-minilm-seed42")
     parser.add_argument("--datasets", nargs="+", default=None, help="Only these collections (default: all sources)")
-    parser.add_argument("--chunking", nargs="+", default=None, help="Only these chunkings (default: all)")
+    parser.add_argument("--chunking", "--chunkings", nargs="+", default=None, help="Only these chunkings (default: all)")
     parser.add_argument("--retrievers", nargs="+", default=None, help="Only these retrievers (default: all)")
-    parser.add_argument("--max-queries", type=int, default=None, help="Trial: first n test queries per file")
+    parser.add_argument("--max-queries", type=int, default=None, help="Trial: first n (test) queries per file")
+    parser.add_argument(
+        "--all-queries", action="store_true", help="Keep every query, not only the O9 test documents' (A2 ablation)"
+    )
+    parser.add_argument(
+        "--query-rewrite", choices=list(QUERY_REWRITES), default="none",
+        help="Question the rescoring model reads; cuad_details keeps only a CUAD question's Details text",
+    )
+    parser.add_argument("--label", default=STATES[2], help="Rerank value of the rescored state, e.g. msmarco_details")
     parser.add_argument("--verify", type=int, default=DEFAULT_VERIFY, help="Test queries per file to verify text on; 0 = off")
     parser.add_argument("--n-boot", type=int, default=stats.DEFAULT_N_BOOT)
     parser.add_argument("--n-perm", type=int, default=stats.DEFAULT_N_PERM)
@@ -470,6 +527,7 @@ def main(argv: list[str] | None = None) -> int:
     out = compare(
         config, test_file, args.model, args.out, args.chunking, args.retrievers, args.datasets,
         args.max_queries, args.verify, args.n_boot, args.n_perm, args.seed,
+        args.all_queries, args.query_rewrite, args.label,
     )
     log(f"Wrote {out}")
     return 0
