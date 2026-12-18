@@ -156,6 +156,7 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Rad 2 u Limitations kaže da granice nisu ručno proverene i da je to ostavljeno za dalji rad. `icist_2/paper2.pdf` treba ponovo prevesti u Overleaf-u.
   - U planu su izmenjeni struktura rada 2, tabela rizika rada 2, korak 3 u O8 i korak 4 u A3.
 - **`docs/updated_plan.pdf` se pravi izmenom originalnog PDF-a (18. 12. 2026),** da izgled ostane isti: tekst se menja u samim stranama, fontovima iz dokumenta. Skripte i slika grafa su u `implementacija/runs/updated_plan_tools/` (van gita; traže PyMuPDF), log je `runs/updated_plan.log`. Original `docs/plan_istrazivanja.pdf` se ne menja.
+  - Na grafu (strana 3) su zasenčeni urađeni koraci, stanje 18. 12. 2026: 0, O1, O2, O3, O4, O8 i O5. O5 je zasenčen jer je njegov uslov „Gotovo kada“ ispunjen runovima na celom skupu. I2 nije zasenčen, jer rad 2 nije poslat. Ista slika je i u `docs/graf_stanje.png`; pravi je `shade.py` iz istog foldera sa skriptama.
 - **O8, parser na LegalBench-RAG-u (17. 12. 2026):**
   - Svih 95 ContractNLI ugovora pišu odredbu po redu, bez praznih redova. Granica posle praznog reda tu ne postoji, pa 66 od 95 dokumenata nije imalo nijednu granicu i `struct_b` je vraćao ceo NDA.
   - Ispravka: dokument bez ijednog praznog reda počinje blok na svakom redu; višeslojni brojevi smeju da se završe zagradom („1.1)“). Menja se samo 92 ContractNLI dokumenta; CUAD i MAUD su identični, pa brojevi za CUAD iznad važe.
