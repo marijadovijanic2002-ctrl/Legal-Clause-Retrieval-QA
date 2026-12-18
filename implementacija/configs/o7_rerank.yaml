@@ -1,0 +1,95 @@
+# Plan step O7, newer reranker: configs/o7.yaml with BAAI/bge-reranker-v2-m3 in
+# place of MiniLM; everything else stays identical (tests/test_o7.py).
+# Run with --first-stage-from runs/o7-corpus (or runs/o7-doc): the first stage is
+# taken from those logs and only reranked, so both rerankers see the same
+# candidates. MiniLM vs BGE: python -m src.eval.reranker_compare.
+datasets:
+  - legalbenchrag
+  - cuad
+
+chunking:
+  - naive
+  - rcts
+  - struct_a
+  - struct_b
+  - struct_c
+
+retrievers:
+  # Paper 2's five, linked from its runs with --first-stage-from (same logs).
+  - bm25
+  - dense_generic
+  - dense_legalbert
+  - hybrid_generic
+  - hybrid_legalbert
+  # O7: newer embedders, alone and fused with BM25 like MPNet and LEGAL-BERT.
+  - dense_bge
+  - dense_e5
+  - dense_gte
+  - hybrid_bge
+  - hybrid_e5
+  - hybrid_gte
+
+rerank:
+  - false
+  - true
+
+k_values: [1, 5, 10]
+
+# Per-query logs (plan step O1): every query keeps its first-stage ranking
+# down to candidate_depth (top-20/50/100 candidate recall, step O4); the
+# cross-encoder rescores the top rerank_depth, 50 as in paper 1.
+candidate_depth: 100
+rerank_depth: 50
+seed: 42
+
+# Character budgets (plan step O2): passages in rank order until their
+# summed length reaches B, the last one cut to fit.
+budgets: [500, 2500, 5000]
+
+# Candidate recall (plan step O4): R_unique of the first-stage top n,
+# before reranking; n up to candidate_depth.
+candidate_depths: [20, 50, 100]
+
+models:
+  dense_generic: sentence-transformers/all-mpnet-base-v2
+  dense_legalbert: nlpaueb/legal-bert-base-uncased
+  # O7 embedders: base size, 768 dimensions, 512 tokens; prefixes as on the model cards.
+  dense_bge:  # MIT; CLS pooling; query instruction, passages as they are
+    name: BAAI/bge-base-en-v1.5
+    query_prefix: "Represent this sentence for searching relevant passages: "
+  dense_e5:  # MIT; mean pooling; "query: " / "passage: " on every input
+    name: intfloat/e5-base-v2
+    query_prefix: "query: "
+    passage_prefix: "passage: "
+  dense_gte: thenlper/gte-base  # MIT; mean pooling; no prefixes
+  # O7 reranker: Apache-2.0, 568M parameters (XLM-RoBERTa large); 512 tokens and
+  # float16 as on the model card (FlagReranker, use_fp16=True); raw logits.
+  reranker:
+    name: BAAI/bge-reranker-v2-m3
+    max_length: 512
+    dtype: float16
+
+chunk_params:
+  naive:
+    chunk_size: 500
+    chunk_overlap: 50
+  rcts:
+    chunk_size: 500
+    chunk_overlap: 50
+  struct_a:
+    max_len: 500
+    min_len: 100
+  struct_b:
+    min_len: 100
+  # Variant C, parent-child: retrieve struct_a clauses, return their struct_b
+  # provisions. Derived from the struct_a logs; no index of its own.
+  struct_c:
+    child: struct_a
+    parent: struct_b
+
+dev_subset:
+  max_docs: 10
+  max_queries_per_source: 5
+
+# results.csv is always written to runs/<run_id>/; results/results.csv stays paper 2's.
+output: null

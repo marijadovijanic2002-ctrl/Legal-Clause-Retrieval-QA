@@ -31,7 +31,7 @@ import json
 import os
 import time
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from src.chunking.naive import Chunk
@@ -112,19 +112,9 @@ def collect_query_log(
     first_stage = retriever.query(query.question, candidate_depth, doc_id)
     first_stage_ms = (time.perf_counter() - started) * 1000
 
-    rerank_rank: dict[int, int] = {}
-    rerank_scores: list[float] = []
-    rerank_ms = None
-    if rerank_fn is not None:
-        head = first_stage[:rerank_depth]
-        started = time.perf_counter()
-        if head:  # the cross-encoder is not called on an empty list
-            rerank_scores = [float(s) for s in rerank_fn(query.question, [sc.chunk.text for sc in head])]
-        rerank_ms = (time.perf_counter() - started) * 1000
-        if len(rerank_scores) != len(head):
-            raise ValueError(f"rerank_fn returned {len(rerank_scores)} scores for {len(head)} passages")
-        rerank_rank = {index: position for position, index in enumerate(rerank_order(rerank_scores), start=1)}
-
+    rerank_rank, rerank_scores, rerank_ms = _rerank(
+        query.question, [sc.chunk.text for sc in first_stage], rerank_fn, rerank_depth
+    )
     candidates = [
         Candidate(
             rank=index + 1,
@@ -147,6 +137,46 @@ def collect_query_log(
         first_stage_ms=first_stage_ms,
         rerank_ms=rerank_ms,
     )
+
+
+def _rerank(
+    question: str, texts: list[str], rerank_fn: RerankFn | None, rerank_depth: int
+) -> tuple[dict[int, int], list[float], float | None]:
+    """Rerank scores of the first ``rerank_depth`` texts (in first-stage
+    order), their 1-based rerank ranks by first-stage index, and the time."""
+    if rerank_fn is None:
+        return {}, [], None
+    head = texts[:rerank_depth]
+    rerank_scores: list[float] = []
+    started = time.perf_counter()
+    if head:  # the cross-encoder is not called on an empty list
+        rerank_scores = [float(s) for s in rerank_fn(question, head)]
+    rerank_ms = (time.perf_counter() - started) * 1000
+    if len(rerank_scores) != len(head):
+        raise ValueError(f"rerank_fn returned {len(rerank_scores)} scores for {len(head)} passages")
+    rerank_rank = {index: position for position, index in enumerate(rerank_order(rerank_scores), start=1)}
+    return rerank_rank, rerank_scores, rerank_ms
+
+
+def rerank_logged(
+    log: QueryLog, question: str, text_of: dict[str, str], rerank_fn: RerankFn | None, rerank_depth: int
+) -> QueryLog:
+    """The same query log with the rerank scores of another cross-encoder
+    (plan step O7): the first-stage candidates, scores and time are kept;
+    ``text_of`` maps chunk_id to the passage text the reranker reads."""
+    first_stage = sorted(log.candidates, key=lambda c: c.rank)
+    rerank_rank, rerank_scores, rerank_ms = _rerank(
+        question, [text_of[c.chunk_id] for c in first_stage], rerank_fn, rerank_depth
+    )
+    candidates = [
+        replace(
+            c,
+            rerank_rank=rerank_rank.get(index),
+            rerank_score=rerank_scores[index] if index in rerank_rank else None,
+        )
+        for index, c in enumerate(first_stage)
+    ]
+    return replace(log, candidates=candidates, rerank_ms=rerank_ms)
 
 
 # --- views ----------------------------------------------------------------

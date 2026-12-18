@@ -6,8 +6,10 @@
 #   bash scripts/run_linux.sh test    # unit tests and a GPU check
 #   bash scripts/run_linux.sh o1      # paper 1's grid on paper 1's sample, compared with paper 1 (O1)
 #   bash scripts/run_linux.sh paper2  # paper 2's grid on the full datasets: paper2-corpus, then paper2-doc
+#   bash scripts/run_linux.sh o7      # O7: newer embedders (o7-corpus, o7-doc), then the newer reranker
+#                                     # on their first stage (o7-corpus-rerank, o7-doc-rerank); about a day
 #
-# Each step can be repeated. "o1" and "paper2" continue an interrupted run (--resume) and
+# Each step can be repeated. "o1", "paper2" and "o7" continue an interrupted run (--resume) and
 # end with runs/archives/<run_id>-tables.tgz: the run's config, results and tables, small
 # enough to send back. The per-query logs stay in runs/<run_id>/candidates/.
 set -euo pipefail
@@ -78,8 +80,26 @@ EOF
       echo "Send back: $(pwd)/runs/archives/$RUN_ID-tables.tgz"
     done
     ;;
+  o7)
+    # Paper 2's logs are linked, not rerun (--first-stage-from); the rerank runs only rerank.
+    mkdir -p runs
+    for SCOPE in corpus document; do
+      BASE="o7-${SCOPE/document/doc}"
+      SOURCE="runs/paper2-corpus"
+      [ "$SCOPE" = document ] && SOURCE="runs/paper2-doc-fixed"
+      for STEP in "$BASE configs/o7.yaml $SOURCE" "$BASE-rerank configs/o7_rerank.yaml runs/$BASE"; do
+        read -r RUN_ID CONFIG FROM <<< "$STEP"
+        RESUME=()
+        [ -d "runs/$RUN_ID" ] && RESUME=(--resume)
+        "$PY" -m src.eval.run_experiments --config "$CONFIG" --retrieval-scope "$SCOPE" --first-stage-from "$FROM" \
+          --run-id "$RUN_ID" "${RESUME[@]}" 2>&1 | tee -a "runs/$RUN_ID.log"
+      done
+      [ -d "runs/$BASE-rerank/tables-rerankers" ] || "$PY" -m src.eval.reranker_compare "runs/$BASE" "runs/$BASE-rerank" \
+        --labels minilm bge --n-perm 100000 --out "runs/$BASE-rerank/tables-rerankers" 2>&1 | tee -a "runs/$BASE-rerank-compare.log"
+    done
+    ;;
   *)
-    sed -n '2,12p' "$0"
+    sed -n '2,14p' "$0"
     exit 2
     ;;
 esac

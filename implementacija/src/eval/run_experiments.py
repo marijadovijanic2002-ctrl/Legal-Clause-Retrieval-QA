@@ -13,6 +13,8 @@ decomposition of step O4 (``src/eval/rerank_effect.py``) are written to
 
 import argparse
 import json
+import os
+import shutil
 import sys
 import time
 from datetime import datetime, timezone
@@ -28,10 +30,12 @@ from src.chunking.structural import chunk_struct_a, chunk_struct_b
 from src.data import cuad_loader, legalbenchrag_loader
 from src.data.schema import Document, Query
 from src.eval import fragmentation, provenance, rerank_effect, runlog, stats, tables
+from src.retrieval.model_spec import model_spec
 
 CHUNKERS = {"naive": chunk_naive, "rcts": chunk_rcts, "struct_a": chunk_struct_a, "struct_b": chunk_struct_b}
 
-# Retriever -> the base indexes it is built from.
+# Retriever -> the base indexes it is built from. Any ``dense_<x>`` is an
+# embedder named in the config's models; ``hybrid_<x>`` fuses BM25 with it.
 RETRIEVER_PARTS = {
     "bm25": {"bm25"},
     "dense_generic": {"dense_generic"},
@@ -40,8 +44,20 @@ RETRIEVER_PARTS = {
     "hybrid_legalbert": {"bm25", "dense_legalbert"},
 }
 
+
+def retriever_parts(name: str) -> set[str]:
+    if name == "bm25" or name.startswith("dense_"):
+        return {name}
+    if name.startswith("hybrid_"):
+        return {"bm25", "dense_" + name.removeprefix("hybrid_")}
+    raise ValueError(f"Unknown retriever '{name}': expected bm25, dense_<model> or hybrid_<model>")
+
+
 # Changing any of these makes an existing run directory a different run.
-RESUME_KEYS = ["config", "subset", "documents", "seed", "candidate_depth", "rerank_depth", "retrieval_scope", "datasets", "gold_sha256"]
+RESUME_KEYS = [
+    "config", "subset", "documents", "seed", "candidate_depth", "rerank_depth", "retrieval_scope", "datasets",
+    "gold_sha256", "first_stage_from",
+]
 
 
 def load_dataset(name: str, dev_subset: dict | None) -> tuple[dict[str, Document], list[Query]]:
@@ -154,7 +170,7 @@ def build_base_retrievers(
     from src.retrieval.hybrid import HybridRetriever
 
     names = list(names or RETRIEVER_PARTS)
-    parts = set().union(*(RETRIEVER_PARTS[n] for n in names))
+    parts = set().union(*(retriever_parts(n) for n in names))
 
     def embed_fn(chunk: Chunk) -> str:
         return build_embedding_text(chunk, documents[chunk.doc_id])
@@ -163,14 +179,15 @@ def build_base_retrievers(
     if "bm25" in parts:
         built["bm25"] = BM25Retriever()
         built["bm25"].index(chunks)
-    for dense_name in ("dense_generic", "dense_legalbert"):
-        if dense_name in parts:
-            built[dense_name] = DenseRetriever(models[dense_name], embed_fn=embed_fn)
-            built[dense_name].index(chunks)
-    if "hybrid_generic" in names:
-        built["hybrid_generic"] = HybridRetriever(built["bm25"], built["dense_generic"])
-    if "hybrid_legalbert" in names:
-        built["hybrid_legalbert"] = HybridRetriever(built["bm25"], built["dense_legalbert"])
+    for dense_name in sorted(p for p in parts if p.startswith("dense_")):
+        spec = model_spec(models[dense_name])
+        built[dense_name] = DenseRetriever(
+            spec.name, embed_fn=embed_fn, query_prefix=spec.query_prefix, passage_prefix=spec.passage_prefix
+        )
+        built[dense_name].index(chunks)
+    for name in names:
+        if name.startswith("hybrid_"):
+            built[name] = HybridRetriever(built["bm25"], built["dense_" + name.removeprefix("hybrid_")])
     return {n: built[n] for n in names}
 
 
@@ -191,7 +208,95 @@ def collect_with_progress(label: str, queries: list[Query], collect, every: int 
 
 
 def model_revisions(models: dict) -> dict:
-    return {key: {"name": name, "revision": provenance.model_revision(name)} for key, name in models.items()}
+    """Name and cached revision of each model, plus any prefixes or length cap."""
+    out = {}
+    for key, entry in models.items():
+        spec = model_spec(entry)
+        out[key] = {"name": spec.name, "revision": provenance.model_revision(spec.name), **spec.options()}
+    return out
+
+
+def make_rerank_fn(entry: str | dict):
+    """question, passage texts -> cross-encoder scores, for runlog.
+
+    A bare model name loads exactly as in papers 1 and 2. A mapping
+    (``src.retrieval.model_spec``) passes on its length cap and precision,
+    and its reranker returns raw logits: the BGE rerankers otherwise apply
+    a sigmoid, which in float16 maps high logits to equal scores."""
+    from sentence_transformers import CrossEncoder
+
+    spec = model_spec(entry)
+    kwargs: dict = {}
+    if spec.options():
+        kwargs["activation_fn"] = _identity
+    if spec.max_length is not None:
+        kwargs["max_length"] = spec.max_length
+    if spec.dtype is not None:
+        import torch
+
+        kwargs["model_kwargs"] = {"dtype": getattr(torch, spec.dtype)}
+    cross_encoder = CrossEncoder(spec.name, **kwargs)
+
+    def rerank_fn(question: str, texts: list[str]):
+        # Same input as RerankingRetriever: the raw chunk text, no metadata header.
+        return cross_encoder.predict([(question, text) for text in texts])
+
+    return rerank_fn
+
+
+def _identity(logits):
+    return logits
+
+
+# --- reusing the first stage of another run (plan step O7) -----------------
+
+# What must match for a logged first stage to be the one this run would make.
+FIRST_STAGE_KEYS = ["gold_sha256", "candidate_depth", "retrieval_scope", "subset", "documents"]
+
+
+def check_first_stage_source(source_dir: Path, run_config: dict) -> dict:
+    """The source run's config, if its logs can stand for this run's first stage."""
+    if not (source_dir / runlog.RUN_CONFIG_FILE).exists():
+        raise SystemExit(f"--first-stage-from: {source_dir} is not a run directory")
+    source = runlog.read_run_config(source_dir)
+    source.setdefault("retrieval_scope", "corpus")
+    changed = [key for key in FIRST_STAGE_KEYS if source.get(key) != run_config.get(key)]
+    if changed:
+        raise SystemExit(f"--first-stage-from {source_dir}: {', '.join(changed)} differ from this run")
+    return source
+
+
+def reusable(source: dict, config: dict, chunking: str, retriever: str) -> bool:
+    """Whether the source logged this (chunking, retriever) with the same
+    chunker parameters and the same embedding models."""
+    src_config = source["config"]
+    if chunking not in src_config["chunking"] or retriever not in src_config["retrievers"]:
+        return False
+    if src_config["chunk_params"].get(chunking) != config["chunk_params"][chunking]:
+        return False
+    return all(
+        model_spec(src_config["models"][part]) == model_spec(config["models"][part])
+        for part in retriever_parts(retriever)
+        if part != "bm25"
+    )
+
+
+def same_reranker(source: dict, config: dict) -> bool:
+    src_config = source["config"]
+    return (
+        (True in src_config["rerank"]) == (True in config["rerank"])
+        and source.get("rerank_depth") == config.get("rerank_depth", runlog.DEFAULT_RERANK_DEPTH)
+        and model_spec(src_config["models"]["reranker"]) == model_spec(config["models"]["reranker"])
+    )
+
+
+def link_or_copy(source: Path, target: Path) -> None:
+    """A hard link: logs are only ever replaced, never written in place."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(source, target)
+    except OSError:
+        shutil.copyfile(source, target)
 
 
 def prepare_run_dir(run_dir: Path, run_config: dict, resume: bool) -> dict:
@@ -231,9 +336,16 @@ def run(
     command: list[str] | None = None,
     retrieval_scope: str = "corpus",
     documents_file: str | None = None,
+    first_stage_from: str | None = None,
 ) -> Path:
     """``documents_file``: JSON whose ``documents`` maps a dataset name to
-    the doc_ids to keep, such as the O9 test documents (splits/o9_test.json)."""
+    the doc_ids to keep, such as the O9 test documents (splits/o9_test.json).
+
+    ``first_stage_from``: another run directory on the same gold, sample and
+    scope (plan step O7). A (chunking, retriever) it logged with the same
+    chunker and embedding models is not retrieved again: its logs are
+    linked when the reranker is also the same, and otherwise only reranked
+    with this run's cross-encoder, so both runs rank the same candidates."""
     with open(config_path, encoding="utf-8") as f:
         config = yaml.safe_load(f)
     check_chunkings(config)
@@ -292,6 +404,7 @@ def run(
             "candidate_depth": candidate_depth,
             "rerank_depth": rerank_depth,
             "retrieval_scope": retrieval_scope,
+            "first_stage_from": first_stage_from,
             "datasets": {name: provenance.dataset_stats(docs, qs) for name, (docs, qs) in datasets.items()},
             "gold_sha256": provenance.sha256_lines(runlog.gold_lines(gold_queries)),
             "git": provenance.git_state(),
@@ -303,16 +416,11 @@ def run(
     runlog.write_run_config(run_dir, run_config)
     runlog.write_gold(run_dir / runlog.GOLD_FILE, gold_queries)
 
-    rerank_fn = None
-    if use_rerank:
-        from sentence_transformers import CrossEncoder
-
-        # Loaded once and shared by every (dataset, chunking, retriever).
-        cross_encoder = CrossEncoder(config["models"]["reranker"])
-
-        def rerank_fn(question: str, texts: list[str]):
-            # Same input as RerankingRetriever: the raw chunk text, no metadata header.
-            return cross_encoder.predict([(question, text) for text in texts])
+    source = None
+    if first_stage_from:
+        source = check_first_stage_source(Path(first_stage_from), run_config)
+    # Loaded once and shared by every (dataset, chunking, retriever).
+    rerank_fn = make_rerank_fn(config["models"]["reranker"]) if use_rerank else None
 
     fragmentation_rows = []
     for dataset_name, (documents, queries) in datasets.items():
@@ -331,26 +439,53 @@ def run(
                 print(f"{dataset_name} | {chunking_name}: already logged, skipping")
                 continue
 
+            reused: list[str] = []
             if is_derived(chunking_name, config):
                 spec = config["chunk_params"][chunking_name]
                 children = build_chunks(documents, spec["child"], config["chunk_params"][spec["child"]])
                 parent_of = parent_map(children, chunks)
                 make_logs = lambda name: derived_logs(run_dir, dataset_name, chunking_name, name, parent_of, config)  # noqa: E731
             else:
-                retrievers = build_base_retrievers(chunks, documents, config["models"], pending)
-                make_logs = lambda name: collect_with_progress(  # noqa: E731
-                    f"{dataset_name} | {chunking_name} | {name}",
-                    queries,
-                    lambda q: runlog.collect_query_log(
-                        retrievers[name], q, dataset_name, candidate_depth, rerank_fn, rerank_depth, retrieval_scope
-                    ),
-                )
+                reused = [n for n in pending if source and reusable(source, config, chunking_name, n)]
+                for name in reused:
+                    source_path = runlog.candidates_path(Path(first_stage_from), dataset_name, chunking_name, name)
+                    if not source_path.exists():
+                        raise SystemExit(f"--first-stage-from: {source_path} is missing")
+                to_build = [n for n in pending if n not in reused]
+                retrievers = build_base_retrievers(chunks, documents, config["models"], to_build) if to_build else {}
+
+                def make_logs(name, chunks=chunks, retrievers=retrievers, reused=reused):
+                    label = f"{dataset_name} | {chunking_name} | {name}"
+                    if name not in reused:
+                        return collect_with_progress(
+                            label,
+                            queries,
+                            lambda q: runlog.collect_query_log(
+                                retrievers[name], q, dataset_name, candidate_depth, rerank_fn, rerank_depth, retrieval_scope
+                            ),
+                        )
+                    source_logs = runlog.read_query_logs(
+                        runlog.candidates_path(Path(first_stage_from), dataset_name, chunking_name, name)
+                    )
+                    if [log.query_id for log in source_logs] != [q.query_id for q in queries]:
+                        raise SystemExit(f"--first-stage-from: {label} has other queries than this run")
+                    text_of = {c.chunk_id: c.text for c in chunks}
+                    question_of = {q.query_id: q.question for q in queries}
+                    return collect_with_progress(
+                        label + " (reranking the first stage of " + str(first_stage_from) + ")",
+                        source_logs,
+                        lambda log: runlog.rerank_logged(log, question_of[log.query_id], text_of, rerank_fn, rerank_depth),
+                    )
 
             for retriever_name in pending:
-                logs = make_logs(retriever_name)
-                runlog.write_query_logs(
-                    runlog.candidates_path(run_dir, dataset_name, chunking_name, retriever_name), logs
-                )
+                target = runlog.candidates_path(run_dir, dataset_name, chunking_name, retriever_name)
+                if retriever_name in reused and same_reranker(source, config):
+                    link_or_copy(runlog.candidates_path(Path(first_stage_from), dataset_name, chunking_name, retriever_name), target)
+                    print(f"{dataset_name} | {chunking_name} | {retriever_name}: linked from {first_stage_from}", flush=True)
+                    logs = runlog.read_query_logs(target)
+                else:
+                    logs = make_logs(retriever_name)
+                    runlog.write_query_logs(target, logs)
                 logged = runlog.LoggedFile(dataset_name, chunking_name, retriever_name, logs, config["rerank"])
                 _print_summary(logged, gold, k_values, budgets)
 
@@ -396,6 +531,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--documents", default=None, help="JSON with the doc_ids to keep per dataset, e.g. splits/o9_test.json (O9)"
     )
+    parser.add_argument(
+        "--first-stage-from",
+        default=None,
+        help="Run directory whose first-stage logs to reuse for retrievers with the same models, e.g. runs/paper2-corpus (O7)",
+    )
     args = parser.parse_args()
     run(
         args.config,
@@ -409,4 +549,5 @@ if __name__ == "__main__":
         command=sys.argv,
         retrieval_scope=args.retrieval_scope,
         documents_file=args.documents,
+        first_stage_from=args.first_stage_from,
     )

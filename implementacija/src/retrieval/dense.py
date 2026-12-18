@@ -10,8 +10,10 @@ from src.retrieval.index import FaissIndex
 
 # Models that are already trained as sentence embedders (asymmetric/siamese
 # objective) can be loaded directly. Plain encoder checkpoints like
-# LEGAL-BERT need an explicit mean-pooling head on top.
-NATIVE_SENTENCE_TRANSFORMER_PREFIXES = ("sentence-transformers/",)
+# LEGAL-BERT need an explicit mean-pooling head on top. The BGE, E5 and GTE
+# embedders (plan step O7) ship their own pooling (CLS for BGE, mean for E5
+# and GTE) and normalization in modules.json, so they load natively too.
+NATIVE_SENTENCE_TRANSFORMER_PREFIXES = ("sentence-transformers/", "BAAI/bge-", "intfloat/e5-", "thenlper/gte-")
 
 
 @lru_cache(maxsize=None)
@@ -34,17 +36,26 @@ def _load_model(model_name: str) -> SentenceTransformer:
 
 
 class DenseRetriever:
-    def __init__(self, model_name: str, embed_fn=None) -> None:
+    """``query_prefix`` and ``passage_prefix`` follow the model card, e.g.
+    "query: " and "passage: " for E5 or BGE's query instruction; the passage
+    prefix goes before the whole embedded text, metadata header included.
+    Both are empty for the models of paper 1, whose input is unchanged."""
+
+    def __init__(self, model_name: str, embed_fn=None, query_prefix: str = "", passage_prefix: str = "") -> None:
         self.model_name = model_name
         self._model = _load_model(model_name)
         self._embed_fn = embed_fn  # optional Chunk -> str override (e.g. metadata-enriched text)
+        self.query_prefix = query_prefix
+        self.passage_prefix = passage_prefix
         self._chunks: list[Chunk] = []
         self._index: FaissIndex | None = None
 
     def _texts(self, chunks: list[Chunk]) -> list[str]:
         if self._embed_fn is None:
-            return [chunk.text for chunk in chunks]
-        return [self._embed_fn(chunk) for chunk in chunks]
+            texts = [chunk.text for chunk in chunks]
+        else:
+            texts = [self._embed_fn(chunk) for chunk in chunks]
+        return [self.passage_prefix + text for text in texts] if self.passage_prefix else texts
 
     def index(self, chunks: list[Chunk]) -> None:
         if chunks is self._chunks:
@@ -62,7 +73,7 @@ class DenseRetriever:
             raise RuntimeError("DenseRetriever.index() must be called before query()")
 
         query_embedding = self._model.encode(
-            [question], normalize_embeddings=True, show_progress_bar=False
+            [self.query_prefix + question], normalize_embeddings=True, show_progress_bar=False
         )[0]
 
         # Over the whole index, then filtered to the document: the order is
