@@ -26,7 +26,7 @@ Poslednja provera: 18. 12. 2026.
 | A2 | Analiza po CUAD kategorijama | Janko i Matija | Izračunato; čeka pravno tumačenje |
 | O11 | Analiza grešaka | Janko i Matija | Uzorak spreman; čeka anotaciju uzroka |
 | A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | Nije počelo |
-| O12 | Novi srodni radovi | Janko i Dražen | Nije počelo |
+| O12 | Novi srodni radovi | Janko i Dražen | Nacrt gotov; tim proverava |
 | A5 | Pozicioniranje u AI and Law | Janko i Dražen | Nije počelo |
 | A6 | Vodič za praksu | Matija i Dražen | Čeka M |
 | A7 | Šta propust znači pravno | Janko i Dražen | Čeka A4, O11 |
@@ -153,9 +153,9 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [ ] 6. 2–3 komentara za rad.
 
 ### O12 · Novi srodni radovi
-- [ ] 1. Pretraga radova 2025–2026.
-- [ ] 2. Obavezni radovi iz plana (Legal-DC, LegalPincite, NORA 2026, PAKTON, arXiv 2508.13107).
-- [ ] 3. Beleška za svaki rad.
+- [x] 1. Pretraga radova 2025–2026: 25 proverenih radova u `docs/o12_srodni_radovi.md`, BibTeX u `docs/o12_refs.bib`.
+- [x] 2. Obavezni radovi: svih pet pronađeno; za NORA 2026 izabran jedini rad o ugovorima u zborniku (Biswas i Anish), proveriti da li je to traženi.
+- [x] 3. Beleška za svaki rad (šta radi, po čemu se razlikujemo).
 
 ### A5 · Pozicioniranje u AI and Law literaturi
 - [ ] 1. Radovi iz samog časopisa 2024–2026.
