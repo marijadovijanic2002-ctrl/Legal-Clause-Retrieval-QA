@@ -1,0 +1,2 @@
+1 (Fig. 1) - MPNet has the highest mean recall on both collections, followed by BM25 with MPNet. The two leading systems are closer on CUAD.
+2 (Fig. 2) - Reranking reduces recall for both MPNet systems and increases it for dense LEGAL-BERT in both collections. BM25 and its fusion with LEGAL-BERT gain on LegalBench-RAG and lose on CUAD.
