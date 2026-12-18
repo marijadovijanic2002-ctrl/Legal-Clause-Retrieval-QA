@@ -149,6 +149,7 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Statistika po dokumentu (bootstrap, 100.000 zamena znaka, Holm) računa se samo nad ovom mrežom.
   - Šta se promenilo u odnosu na uzorak: MPNet i dalje vodi ukupno, ali na CUAD-u vodi BM25+MPNet; rerank pomaže BM25, LEGAL-BERT i BM25+LEGAL-BERT na obe kolekcije, a oba MPNet sistema gube na LBR-u i dobijaju na CUAD-u; za CUAD recall najbolja konfiguracija je rerankovana na sve tri dubine; nema obrta između k = 5 i k = 10 na CUAD-u. RCTS i dalje smanjuje recall LEGAL-BERT-a (značajno) i podiže preciznost svim retrieverima.
   - `reference/paper1_reported.csv` i O1 i dalje važe za originalni uzorak. Rad 2 je usklađen: više ne kaže da rad 1 radi na uzorku. Dražen treba da pregleda.
+- **Radovi se međusobno ne citiraju (18. 12. 2026, po želji Matije).** Rad 2 više ne citira rad 1 (`paper1` je izbačen iz `refs.bib`, „earlier study“ je preformulisano), a rad 1 ne pominje rad 2. Oba rada stoje samostalno.
 - **O8, parser na LegalBench-RAG-u (17. 12. 2026):**
   - Svih 95 ContractNLI ugovora pišu odredbu po redu, bez praznih redova. Granica posle praznog reda tu ne postoji, pa 66 od 95 dokumenata nije imalo nijednu granicu i `struct_b` je vraćao ceo NDA.
   - Ispravka: dokument bez ijednog praznog reda počinje blok na svakom redu; višeslojni brojevi smeju da se završe zagradom („1.1)“). Menja se samo 92 ContractNLI dokumenta; CUAD i MAUD su identični, pa brojevi za CUAD iznad važe.
