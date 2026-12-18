@@ -12,6 +12,7 @@ decomposition of step O4 (``src/eval/rerank_effect.py``) are written to
 """
 
 import argparse
+import json
 import sys
 import time
 from datetime import datetime, timezone
@@ -40,7 +41,7 @@ RETRIEVER_PARTS = {
 }
 
 # Changing any of these makes an existing run directory a different run.
-RESUME_KEYS = ["config", "subset", "seed", "candidate_depth", "rerank_depth", "retrieval_scope", "datasets", "gold_sha256"]
+RESUME_KEYS = ["config", "subset", "documents", "seed", "candidate_depth", "rerank_depth", "retrieval_scope", "datasets", "gold_sha256"]
 
 
 def load_dataset(name: str, dev_subset: dict | None) -> tuple[dict[str, Document], list[Query]]:
@@ -76,6 +77,13 @@ def load_dataset(name: str, dev_subset: dict | None) -> tuple[dict[str, Document
         raise ValueError(f"Unknown dataset: {name}")
 
     return documents, queries
+
+
+def restrict(
+    documents: dict[str, Document], queries: list[Query], keep: set[str]
+) -> tuple[dict[str, Document], list[Query]]:
+    """Only the listed documents, and the queries whose gold document is one of them."""
+    return {d: doc for d, doc in documents.items() if d in keep}, [q for q in queries if q.doc_id in keep]
 
 
 def build_chunks(documents: dict[str, Document], chunking_name: str, chunk_params: dict) -> list[Chunk]:
@@ -222,7 +230,10 @@ def run(
     resume: bool = False,
     command: list[str] | None = None,
     retrieval_scope: str = "corpus",
+    documents_file: str | None = None,
 ) -> Path:
+    """``documents_file``: JSON whose ``documents`` maps a dataset name to
+    the doc_ids to keep, such as the O9 test documents (splits/o9_test.json)."""
     with open(config_path, encoding="utf-8") as f:
         config = yaml.safe_load(f)
     check_chunkings(config)
@@ -247,9 +258,14 @@ def run(
     seed = config.get("seed", 0)
     provenance.set_seeds(seed)
 
+    keep = None
+    if documents_file:
+        keep = json.loads(Path(documents_file).read_text(encoding="utf-8"))["documents"]
     datasets: dict[str, tuple[dict[str, Document], list[Query]]] = {}
     for dataset_name in config["datasets"]:
         documents, queries = load_dataset(dataset_name, dev_subset)
+        if keep is not None:
+            documents, queries = restrict(documents, queries, set(keep.get(dataset_name, [])))
         if not documents or not queries:
             print(f"Skipping '{dataset_name}': no data found (see README for download steps).")
             continue
@@ -269,6 +285,8 @@ def run(
             "config_path": str(config_path),
             "config": config,
             "subset": dev_subset,
+            "documents": documents_file
+            and {"file": documents_file, "sha256": provenance.sha256_lines([json.dumps(keep, sort_keys=True)])},
             "sampling": provenance.SAMPLING_RULE,
             "seed": seed,
             "candidate_depth": candidate_depth,
@@ -375,6 +393,9 @@ if __name__ == "__main__":
         default="corpus",
         help="corpus: rank every passage of the dataset (paper 1); document: only the query's gold document",
     )
+    parser.add_argument(
+        "--documents", default=None, help="JSON with the doc_ids to keep per dataset, e.g. splits/o9_test.json (O9)"
+    )
     args = parser.parse_args()
     run(
         args.config,
@@ -387,4 +408,5 @@ if __name__ == "__main__":
         resume=args.resume,
         command=sys.argv,
         retrieval_scope=args.retrieval_scope,
+        documents_file=args.documents,
     )

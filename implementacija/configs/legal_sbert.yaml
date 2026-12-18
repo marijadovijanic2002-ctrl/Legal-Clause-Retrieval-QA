@@ -1,0 +1,58 @@
+# Legal SBERT, 2x2 design (plan step O9): data split, training pairs, training.
+
+# What counts as an evaluation document (src/training/split.py).
+# split: test_fraction of the groups of LegalBench-RAG and CUAD, locked in
+# test_file on first use; Legal SBERT is evaluated on those documents only
+# (run_experiments --documents). Chosen by the team on 18. 12. 2026.
+# collections: all of LegalBench-RAG and CUAD; training rests on ContractNLI.
+held_out:
+  scope: split
+  test_fraction: 0.3
+  test_file: splits/o9_test.json
+
+split:
+  dev_fraction: 0.1
+  seed: 42
+  threshold: 0.5  # shared text that makes two documents one group
+
+# Variant A, the best splitter of paper 2 (team, 18. 12. 2026); same parameters as configs/experiments.yaml.
+chunking: struct_a
+chunk_params:
+  naive:
+    chunk_size: 500
+    chunk_overlap: 50
+  rcts:
+    chunk_size: 500
+    chunk_overlap: 50
+  struct_a:
+    max_len: 500
+    min_len: 100
+
+pairs:
+  positive_rule: span_coverage  # or passage_relevance
+  positive_threshold: 0.5
+  bm25_depth: 10
+  negatives_per_pair: 2
+
+output_dir: data/processed/legal_sbert
+
+# The untrained cells (a) and (c) need no training, only the base model.
+models:
+  b: bert-base-uncased
+  d: nlpaueb/legal-bert-base-uncased
+  e: sentence-transformers/all-mpnet-base-v2  # optional
+
+# Identical for every trained model.
+training:
+  seeds: [42, 43, 44]
+  epochs: 3
+  # A batch never repeats a question. ContractNLI has only 17, unevenly used:
+  # batches of 8 reach 99.9% of the pairs per epoch, batches of 16 only 71%.
+  batch_size: {collections: 8, split: 32}
+  learning_rate: 2.0e-5
+  warmup_fraction: 0.1
+  weight_decay: 0.01
+  max_seq_length: 256
+  evals_per_epoch: 4
+  dev_recall_k: 5  # at 10 even the untrained models reach 0.77
+  models_dir: models/legal_sbert

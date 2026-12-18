@@ -27,6 +27,11 @@ LIBRARIES = [
     "pyyaml",
 ]
 
+# LEGAL-BERT's main revision has only a pre-1.6 PyTorch checkpoint, which
+# current PyTorch refuses to load. This is Hugging Face's own safetensors
+# conversion of it (pull request 1 of the model); the weights are identical.
+PINNED_REVISIONS = {"nlpaueb/legal-bert-base-uncased": "418b58a010be042386a2ad50f350a9881ef3c578"}
+
 SAMPLING_RULE = (
     "Deterministic, no random draw. LegalBench-RAG: the first N tests of each "
     "source benchmark file, in file order; a test whose snippets span several "
@@ -66,7 +71,10 @@ def git_state(repo_dir: Path | str = ".") -> dict:
 
 def model_revision(model_name: str) -> str | None:
     """Commit hash of the locally cached Hugging Face snapshot, or None if
-    the model is not cached yet (call again after the models are loaded)."""
+    the model is not cached yet (call again after the models are loaded).
+    Pinned models are only ever loaded at their pinned revision."""
+    if model_name in PINNED_REVISIONS:
+        return PINNED_REVISIONS[model_name]
     try:
         from huggingface_hub import snapshot_download
 

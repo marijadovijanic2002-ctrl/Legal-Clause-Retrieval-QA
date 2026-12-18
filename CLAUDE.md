@@ -13,7 +13,7 @@ Studija pronalaženja pravnih dokaza na nivou karaktera (chunking, retrieveri, r
 - Do 1. 2. 2027 prioritet su koraci za rad 2 (O1–O4, O8). Korake za časopis ne počinji pre toga, osim ako se izričito traži.
 - Pre početka koraka proveri da su njegove zavisnosti gotove (tabela ispod).
 - Ne menjaj gold spanove, evaluacioni uzorak ni definicije metrika bez izričitog odobrenja.
-- Dokumenti iz evaluacionih kolekcija nikad ne ulaze u trening ni u izbor hiperparametara. Samostalni CUAD i CUAD deo LegalBench-RAG-a dele izvorne ugovore, pa se iz treninga isključuju oba.
+- Test dokumenti iz `splits/o9_test.json` nikad ne ulaze u trening ni u izbor hiperparametara. Samostalni CUAD i CUAD deo LegalBench-RAG-a dele izvorne ugovore, pa kopije istog ugovora uvek idu u isti deo podele.
 - Postojeće runove u `runs/` ne briši i ne prepisuj (runner to i odbija bez `--resume`).
 - Brojevi u tabelama i tekstu rada dolaze iz skripti nad `runs/`; nikad ih ne unosi ručno.
 - Samo lokalni modeli. Ne pokreći ništa što zove OpenAI ili drugi API sa modelima u oblaku (`src/generation`, `src/extraction`, `run_generation_eval`, QA u demo aplikaciji), niti koristi `OPENAI_API_KEY`. Retrieval i reranking već rade lokalno.
@@ -38,6 +38,8 @@ python -m src.eval.fragmentation --datasets cuad --chunking naive struct_a struc
 python -m src.chunking.boundary_review export|score --out annotations/boundaries     # O8.3 ručna provera granica
 python -m src.eval.paper1_tables --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed --sample runs/paper1-repro --n-perm 100000 --out runs/paper1-tables --latex-out ../icist_1/tables   # rad 1 na celom skupu
 python -m src.eval.readme                # README.md iz docs/README.template.md; brojevi iz numbers.tex oba rada
+python -m src.training.pairs             # O9: podela i parovi
+python -m src.training.train --model d --seed 42   # O9: trening
 python -m pytest                         # testovi; ne traže modele ni podatke
 ```
 
@@ -70,7 +72,7 @@ Okruženje: pravi runovi idu na Linux mašini sa RTX 5090, koju pokreće tim po 
 | O4 | Candidate recall pre reranka | Janko i Matija | O1 | Gotovo: tabele 4a i 4b rada 2 |
 | O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi; parser ispravljen za ContractNLI i proveren na LegalBench-RAG-u; O8.3 (ručna provera granica) prebačen u časopis, uz A3; runovi gotovi, rezultati u tabeli 3 rada 2 |
 | O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | Gotovo za rad 2: ceo skup, runovi `paper2-corpus` i `paper2-doc-fixed`; rezultati po pod-skupu u tabeli 6 rada (`src/eval/subsets.py`) |
-| O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
+| O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | Podela (opcija b), parovi i trening gotovi i probani; splitter A; čeka trening na GPU-u i evaluaciju (O9.7) |
 
 Ostali koraci za časopis (O6, O7, O10–O13, A1–A10) su u planu. Kritični put: O1 → O2 → O3 → O9 → O10 → A4.
 
@@ -176,3 +178,8 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Zip je u `implementacija/annotations/o8_3_provera_granica.zip`: 87 dokumenata (20 po pod-skupu, PrivacyQA svih 7), uputstvo na srpskom, `pregled.csv` za raspodelu i podešavanja za VS Code. Izvoz je napravljen sa `--seed 0` iz commita `0416f6d`.
   - Obim je oko 3.270 strana, od čega MAUD oko 2.290, a parser je postavio 12.146 oznaka. Ko radi proveru još nije određeno; radi se za časopis, ne za rad 2 (odluka iznad).
   - Vraćeni folder se ocenjuje sa `python -m src.chunking.boundary_review score --out <folder>/boundaries`, kada su svi fajlovi u `pregled.csv` označeni kao gotovi.
+- **O9, podaci za trening (odlučeno 18. 12. 2026, opcija b):** LegalBench-CUAD (462) je ceo podskup CUAD-a (510), pa pravilo „evaluacioni ugovori van treninga“ za cele kolekcije ne ostavlja ništa. Zato se kolekcije dele po grupi ugovora: 30% grupa je test za O9, zaključan u `splits/o9_test.json`; ostatak i ContractNLI idu u trening i dev.
+  - O9 modeli se evaluiraju samo na tim dokumentima (`--documents splits/o9_test.json`), pa se porede međusobno, ne sa tabelama rada 2.
+  - `splits/o9_test.json` se ne menja posle prvog treninga.
+- **O9, pozitivni pasusi iz varijante A** (tim, 18. 12. 2026), po pokrivenosti spana: daje par za 96% upita; pravilo „bar 50% pasusa je relevantno" samo za 82%, jer gubi kratke spanove.
+- **O9, pitanja se ponavljaju:** 41 CUAD pitanje i 17 ContractNLI hipoteza isti su u svim ugovorima. Podela po dokumentu sprečava curenje teksta, ne i pitanja; navesti u ograničenjima.
