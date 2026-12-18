@@ -66,7 +66,7 @@ Okruženje: pravi runovi idu na Linux mašini sa RTX 5090, koju pokreće tim po 
 | O3 | Statistika | Janko i Matija | O1, O2 | Gotovo: 100.000 permutacija za oba runa; provera zaključaka rada 1 u Odlukama (O3.6) |
 | O4 | Candidate recall pre reranka | Janko i Matija | O1 | Gotovo: tabele 4a i 4b rada 2 |
 | O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi; parser ispravljen za ContractNLI i proveren na LegalBench-RAG-u; zip za O8.3 spreman, recenzenti nisu određeni; runovi gotovi, rezultati u tabeli 3 rada 2 |
-| O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | Ceo skup, runovi `paper2-corpus` i `paper2-doc-fixed` gotovi; rezultati po pod-skupu još nisu u radu |
+| O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | Gotovo za rad 2: ceo skup, runovi `paper2-corpus` i `paper2-doc-fixed`; rezultati po pod-skupu u tabeli 6 rada (`src/eval/subsets.py`) |
 | O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | — |
 
 Ostali koraci za časopis (O6, O7, O10–O13, A1–A10) su u planu. Kritični put: O1 → O2 → O3 → O9 → O10 → A4.
@@ -137,6 +137,9 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - **Ne važi na CUAD-u:** rad 1 je za CUAD imao pad recall-a posle reranka za četiri od pet retrievera; na svih 510 ugovora u `document` scope-u rerank podiže recall za svih pet (R_unique pri k: +0,033 do +0,137), a najbolja konfiguracija je rerankovana na svih 6 dubina (k i budžet). Uzorak rada 1 za CUAD (15 upita iz jednog ugovora, korpus od 15 ugovora) je preuzak za zaključak o reranku. U radu 2 je ovo navedeno u Discussion.
   - **Delimično:** „RCTS smanjuje recall za LEGAL-BERT“ važi po smeru pri fiksnom k (LBR −0,002, CUAD −0,020 u R_k), ali ne pri jednakom budžetu (+0,002 i +0,006, nije značajno).
   - **Dupli kredit nije zanemarljiv za strukturne varijante:** fiksni prozori i RCTS se preklapaju, A, B i C ne. Od 600 poređenja splittera R_k i R_unique imaju suprotan znak u 7 (LBR) i 36 (CUAD) podešavanja, i u svim R_k daje prednost splitteru sa preklopom. Za poređenja iz rada 1 (rerank, RCTS prema fiksnim) razlike su u trećoj decimali, a rerank nikad ne menja znak.
+- **Rezultati po pod-skupu LegalBench-RAG-a (O5, 18. 12. 2026).** `python -m src.eval.subsets runs/paper2-corpus --n-perm 100000 --out-dir runs/paper2-corpus/tables-perm100k` piše `subsets_levels.csv` i `subsets_comparisons.csv` (log `runs/subsets-paper2-corpus.log`). Budžet 2.500, bez reranka za splittere; intervali i test po dokumentima pod-skupa; Holm po vrsti poređenja preko svih pod-skupova i retrievera. Samo za LegalBench-RAG u `corpus` scope-u, jer samostalni CUAD nema pod-skupove.
+  - A je bolja od fiksnih prozora za MPNet u sva četiri pod-skupa (značajno u tri; PrivacyQA ima 7 dokumenata i ne može da dostigne značajnost).
+  - Rerank smanjuje recall MPNet-a u svakom pod-skupu. Dobitak reranka za BM25, LEGAL-BERT i BM25+LEGAL-BERT značajan je samo na CUAD delu (4.042 od 6.889 upita); na ContractNLI i MAUD je blizu nule. Zaključak rada 1 da rerank pomaže tim retrieverima na LegalBench-RAG-u dolazi, dakle, od CUAD dela.
 - **O8, parser na LegalBench-RAG-u (17. 12. 2026):**
   - Svih 95 ContractNLI ugovora pišu odredbu po redu, bez praznih redova. Granica posle praznog reda tu ne postoji, pa 66 od 95 dokumenata nije imalo nijednu granicu i `struct_b` je vraćao ceo NDA.
   - Ispravka: dokument bez ijednog praznog reda počinje blok na svakom redu; višeslojni brojevi smeju da se završe zagradom („1.1)“). Menja se samo 92 ContractNLI dokumenta; CUAD i MAUD su identični, pa brojevi za CUAD iznad važe.

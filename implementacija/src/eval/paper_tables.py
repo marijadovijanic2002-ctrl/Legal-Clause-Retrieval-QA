@@ -268,6 +268,63 @@ def table5_compact(t5: pd.DataFrame) -> pd.DataFrame:
     return short(order(wide.reset_index(), dataset=list(DATASET_NAMES.values()), retriever=list(RETRIEVER_NAMES.values())))
 
 
+SOURCE_NAMES = {
+    "legalbenchrag_contractnli": "ContractNLI", "legalbenchrag_cuad": "CUAD part",
+    "legalbenchrag_maud": "MAUD", "legalbenchrag_privacy_qa": "PrivacyQA",
+}
+SOURCE_SLUGS = {
+    "legalbenchrag_contractnli": "contractnli", "legalbenchrag_cuad": "lbrcuad",
+    "legalbenchrag_maud": "maud", "legalbenchrag_privacy_qa": "privacyqa",
+}
+
+
+def read_subsets(run_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame] | None:
+    """subsets_comparisons and subsets_levels from ``src.eval.subsets``, if the run has them."""
+    folder = run_dir / STATS_DIR
+    if not (folder / "subsets_comparisons.csv").exists():
+        return None
+    return pd.read_csv(folder / "subsets_comparisons.csv"), pd.read_csv(folder / "subsets_levels.csv")
+
+
+def table6_subsets(comp: pd.DataFrame) -> pd.DataFrame:
+    """Per LegalBench-RAG sub-collection at the budget: A minus fixed windows
+    and reranking with A, per retriever (* when Holm p < .05)."""
+    rows = []
+    for source in SOURCE_NAMES:
+        part = comp[comp["source"] == source]
+        for label, sel in (
+            ("A $-$ F", (part["family"] == "chunking") & (part["variant"] == "struct_a")),
+            ("rerank", (part["family"] == "rerank") & (part["chunking"] == "struct_a")),
+        ):
+            cells = part[sel].set_index("retriever")
+            row = {"source": SOURCE_NAMES[source], "comparison": label}
+            for r in RETRIEVERS:
+                d, sig = cells.loc[r, "mean_diff"], cells.loc[r, "significant"]
+                row[RETRIEVER_NAMES[r]] = f"{d:+.3f}{'*' if str(sig) == 'True' else ''}"
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def subset_numbers(comp: pd.DataFrame, lv: pd.DataFrame) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for row in comp.to_dict("records"):
+        src, ret = SOURCE_SLUGS[row["source"]], SLUG[RETRIEVER_NAMES[row["retriever"]]]
+        what = SLUG[CHUNKING_NAMES[row["variant"]]] if row["family"] == "chunking" else f"rr{SLUG[CHUNKING_NAMES[row['chunking']]]}"
+        key = f"sub-{src}-{ret}-{what}"
+        out[f"{key}-diff"] = signed(row["mean_diff"])
+        out[f"{key}-ci"] = f"[{plain(row['ci_low'])}, {plain(row['ci_high'])}]"
+        out[f"subq-{src}"] = f"{row['n_queries']:,}"
+        out[f"subdocs-{src}"] = str(row["n_docs"])
+    for family, rows in comp.groupby("family"):
+        out[f"subsig-{family}"] = str(int(rows["significant"].astype(str).eq("True").sum()))
+        out[f"suball-{family}"] = str(len(rows))
+    for row in lv.to_dict("records"):
+        key = "-".join([SOURCE_SLUGS[row["source"]], SLUG[RETRIEVER_NAMES[row["retriever"]]],
+                        SLUG[CHUNKING_NAMES[row["chunking"]]], "rr" if str(row["rerank"]) == "True" else "first"])
+        out[f"sublv-{key}"] = plain(row["recall_unique"])
+    return out
+
+
 def figure1_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> str:
     import matplotlib
 
@@ -446,10 +503,15 @@ def main() -> None:
     outputs["table2_compact"] = table2_compact(outputs["table2_double_credit"])
     outputs["table4b_compact"] = table4b_compact(outputs["table4b_rerank"])
     outputs["table5_compact"] = table5_compact(outputs["table5_scope"])
+    subsets = read_subsets(runs[scope_of["legalbenchrag"]])
+    if subsets is not None:
+        outputs["table6_subsets"] = table6_subsets(subsets[0])
     for name, df in outputs.items():
         write(args.out, name, df)
         print(f"{name}: {len(df)} rows", flush=True)
     values = numbers(outputs, read_rows)
+    if subsets is not None:
+        values.update(subset_numbers(*subsets))
     write_numbers(args.out / "numbers.tex", values, scope_of)
     print(f"numbers.tex: {len(values)} values", flush=True)
     best = figure1_budget(read_rows, args.out, scope_of)
