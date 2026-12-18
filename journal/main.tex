@@ -12,8 +12,7 @@
 % Before submission (see checklist):
 %  - the template asks for ONE .tex file: flatten \input (e.g. latexpand) and
 %    upload figures and the .bbl/.bib separately;
-%  - main.tex has authors and declarations; main_blind.tex is the anonymised
-%    manuscript for reviewers (authors etc. also go to title_page.tex);
+%  - main.tex has authors and declarations (no separate blind version);
 %  - every number in the text comes from tables generated from runs/
 %    (src.eval.paper_tables); never type a result in by hand.
 
@@ -51,9 +50,8 @@
 \providecommand{\res}[1]{\@ifundefined{res@#1}{\textcolor{red}{??#1??}}{\@nameuse{res@#1}}}
 \makeatother
 
-% Double-anonymous review: main.tex shows authors and declarations;
-% main_blind.tex defines \blindmanuscript and inputs this file, which hides them
-% (the manuscript sent to reviewers).
+% main.tex shows authors and declarations. Defining \blindmanuscript before
+% \input{main} would hide them (not used, decided 18. 12. 2026).
 \newif\ifanonymous
 \ifdefined\blindmanuscript \anonymoustrue \else \anonymousfalse \fi
 

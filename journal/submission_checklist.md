@@ -46,7 +46,7 @@ Oznake: `[ ]` treba uraditi; `[x]` urađeno u `journal/`; **NIJE POTVRĐENO** zn
 ## 4. Recenzija i anonimizacija
 
 - [ ] **Recenzija je dvostruko anonimna**: „This journal follows a double-blind reviewing procedure.“ [U]
-  - Imena, afilijacije i e-adrese se uklanjaju iz rukopisa, slika, tabela, dodatnog materijala i metapodataka fajla [U][D]. `main.tex` ima autore i izjave; `main_blind.tex` je anonimna verzija za recenzente (autori i izjave se ne uključuju). Šalje se `main_blind`.
+  - Imena, afilijacije i e-adrese se uklanjaju iz rukopisa, slika, tabela, dodatnog materijala i metapodataka fajla [U][D]. `main.tex` ima autore i izjave. Posebna anonimna verzija se ne koristi (Matija, 18. 12. 2026).
   - Proveriti metapodatke PDF-a (Author, Title u `hyperref`/`pdfinfo`) i `.tex` komentare, jer na primer komentar u `authors.tex` imenuje autore.
 - [ ] **Sopstveni radovi** se citiraju u trećem licu: „use the third person when referring to your previously published work“ [D], i tako da ne otkriju autore [U]. ICIST radovi se ne citiraju (odluka iznad).
 - [ ] **Bez zahvalnica, izjava o doprinosu i finansiranja u rukopisu** [D]. Sve to ide na posebnu naslovnu stranu: `journal/title_page.tex`.
