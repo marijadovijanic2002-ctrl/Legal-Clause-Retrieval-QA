@@ -1,7 +1,7 @@
 """Tables and the figure for paper 2, read only from the runs' tables/.
 
     python -m src.eval.paper_tables --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed \\
-        --out ../paper/generated/main                   # main results
+        --out ../paper/generated/main --latex-out ../paper/rad2/generated   # main results, copied into the paper
     python -m src.eval.paper_tables ... --other-scope --out ../paper/generated/other   # each dataset's other scope
 
 Each dataset is read from the run of its main retrieval scope (decided
@@ -26,6 +26,7 @@ table, and figure1 as PNG and SVG. Nothing is typed in by hand.
 
 import argparse
 import re
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
@@ -414,6 +415,7 @@ def main() -> None:
     parser.add_argument("--budget", type=int, default=2500)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--stats-dir", default="tables-perm100k", help="Folder of each run holding stats_*.csv")
+    parser.add_argument("--latex-out", type=Path, help="Also copy the .tex files and the figure PDF here (the paper folder)")
     args = parser.parse_args()
     global STATS_DIR
     STATS_DIR = args.stats_dir
@@ -447,6 +449,12 @@ def main() -> None:
     best = figure1_budget(read_rows, args.out, scope_of)
     print(f"figure1_budget: {best}", flush=True)
     print(f"Wrote {args.out}", flush=True)
+    if args.latex_out:
+        args.latex_out.mkdir(parents=True, exist_ok=True)
+        files = sorted(args.out.glob("*.tex")) + [args.out / "figure1_budget.pdf"]
+        for path in files:
+            shutil.copy2(path, args.latex_out / path.name)
+        print(f"Copied {len(files)} LaTeX files to {args.latex_out}", flush=True)
 
 
 if __name__ == "__main__":

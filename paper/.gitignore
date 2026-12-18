@@ -7,3 +7,4 @@
 !llncsdoc.pdf
 !samplepaper.pdf
 !generated/**/*.pdf
+!rad2/generated/*.pdf
