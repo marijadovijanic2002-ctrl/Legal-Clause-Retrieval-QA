@@ -15,8 +15,8 @@ split:
   seed: 42
   threshold: 0.5  # shared text that makes two documents one group
 
-# Same splitter and parameters as configs/experiments.yaml.
-chunking: rcts
+# Variant A, the best splitter of paper 2 (team, 18. 12. 2026); same parameters as configs/experiments.yaml.
+chunking: struct_a
 chunk_params:
   naive:
     chunk_size: 500

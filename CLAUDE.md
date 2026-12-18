@@ -72,7 +72,7 @@ Okruženje: pravi runovi idu na Linux mašini sa RTX 5090, koju pokreće tim po 
 | O4 | Candidate recall pre reranka | Janko i Matija | O1 | Gotovo: tabele 4a i 4b rada 2 |
 | O8 | Chunking po strukturi (A obavezno, B i C ako stigne) | Matija | O1, O2 | A, B i C gotovi; parser ispravljen za ContractNLI i proveren na LegalBench-RAG-u; O8.3 (ručna provera granica) prebačen u časopis, uz A3; runovi gotovi, rezultati u tabeli 3 rada 2 |
 | O5 | Veći uzorak; za rad 2 samo rezultati po pod-skupu | Janko i Matija | O1 | Gotovo za rad 2: ceo skup, runovi `paper2-corpus` i `paper2-doc-fixed`; rezultati po pod-skupu u tabeli 6 rada (`src/eval/subsets.py`) |
-| O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | Podela (opcija b), parovi i trening gotovi i probani; čeka potvrdu splittera (A ili RCTS), trening na GPU-u i evaluaciju (O9.7) |
+| O9 | Legal SBERT, 2×2 (časopis) | Marija | O1, O3 | Podela (opcija b), parovi i trening gotovi i probani; splitter A; čeka trening na GPU-u i evaluaciju (O9.7) |
 
 Ostali koraci za časopis (O6, O7, O10–O13, A1–A10) su u planu. Kritični put: O1 → O2 → O3 → O9 → O10 → A4.
 
@@ -181,5 +181,5 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
 - **O9, podaci za trening (odlučeno 18. 12. 2026, opcija b):** LegalBench-CUAD (462) je ceo podskup CUAD-a (510), pa pravilo „evaluacioni ugovori van treninga“ za cele kolekcije ne ostavlja ništa. Zato se kolekcije dele po grupi ugovora: 30% grupa je test za O9, zaključan u `splits/o9_test.json`; ostatak i ContractNLI idu u trening i dev.
   - O9 modeli se evaluiraju samo na tim dokumentima (`--documents splits/o9_test.json`), pa se porede međusobno, ne sa tabelama rada 2.
   - `splits/o9_test.json` se ne menja posle prvog treninga.
-- **O9, pozitivan pasus po pokrivenosti spana:** daje par za 98% upita; pravilo „bar 50% pasusa je relevantno" samo za 80%, jer gubi kratke spanove.
+- **O9, pozitivni pasusi iz varijante A** (tim, 18. 12. 2026), po pokrivenosti spana: daje par za 96% upita; pravilo „bar 50% pasusa je relevantno" samo za 82%, jer gubi kratke spanove.
 - **O9, pitanja se ponavljaju:** 41 CUAD pitanje i 17 ContractNLI hipoteza isti su u svim ugovorima. Podela po dokumentu sprečava curenje teksta, ne i pitanja; navesti u ograničenjima.
