@@ -89,7 +89,7 @@ def reader(run_of: dict[str, Path]) -> Reader:
 # The files main.tex includes; only these are copied into the paper folder.
 PAPER_FILES = [
     "numbers.tex", "table1_fragmentation.tex", "table2_compact.tex", "table3_chunking.tex",
-    "table4a_candidates.tex", "table4b_compact.tex", "table5_compact.tex", "table6_subsets.tex", "figure1_budget.pdf",
+    "table4a_candidates.tex", "table5_compact.tex", "table6_subsets.tex", "figure1_budget.pdf", "figure2_rerank.pdf",
 ]
 
 SIGNED = re.compile(r"^[+-]\d+\.\d+\*?$")
@@ -325,6 +325,75 @@ def subset_numbers(comp: pd.DataFrame, lv: pd.DataFrame) -> dict[str, str]:
     return out
 
 
+def paper_style(plt) -> None:
+    """Figures are drawn at the LNCS text width (12.2 cm, 4.8 in) so that LaTeX
+    does not scale them and the 8 pt text stays 8 pt."""
+    plt.rcParams.update({
+        "font.size": 8, "axes.spines.top": False, "axes.spines.right": False,
+        "pdf.fonttype": 42, "svg.fonttype": "none",
+        # Nimbus Roman is URW's Times, the face of newtx in the paper; math in the same face.
+        "font.family": "serif", "font.serif": ["Nimbus Roman", "TeX Gyre Termes", "Times New Roman", "Liberation Serif"],
+        "mathtext.fontset": "custom", "mathtext.rm": "serif", "mathtext.it": "serif:italic",
+    })
+
+
+# Parts of the gold text after reranking at a budget; they sum to 1 per query mean.
+# missed_order contains lost, so lost is drawn as its own part and the rest of missed_order beside it.
+RERANK_PARTS = [
+    ("kept", "kept in the budget", "#257de0", None),
+    ("gained", "lifted into the budget", "#00b894", None),
+    ("lost", "pushed out of the budget", "#f47230", None),
+    ("order_rest", "in the top 50, below the cut", "#c9c9c9", None),
+    ("missed_candidates", "not in the top 50", "#ffffff", "////"),
+]
+
+
+def figure2_rerank(read_rows: Reader, out: Path, scope_of: dict[str, str], budget: int, chunking: str = "struct_a") -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    dec = read_rows("rerank_decomposition")
+    dec = dec[(dec["cut"] == "chars") & (dec["depth"] == budget) & (dec["chunking"] == chunking)].copy()
+    dec["kept"] = dec["recall_first"] - dec["lost"]
+    dec["order_rest"] = dec["missed_order"] - dec["lost"]
+    total = dec[[p for p, *_ in RERANK_PARTS]].sum(axis=1)
+    if not np.allclose(total, 1, atol=1e-6):
+        raise ValueError(f"rerank parts do not sum to 1: {total.min()}..{total.max()}")
+
+    paper_style(plt)
+    fig, axes = plt.subplots(1, len(DATASETS), figsize=(4.8, 2.3), sharey=True)
+    labels = [RETRIEVER_NAMES[r] for r in RETRIEVERS]
+    y = np.arange(len(RETRIEVERS))[::-1]
+    for ax, dataset in zip(axes, DATASETS):
+        rows = dec[dec["dataset"] == dataset].set_index("retriever").reindex(RETRIEVERS)
+        left = np.zeros(len(RETRIEVERS))
+        for part, label, color, hatch in RERANK_PARTS:
+            values = rows[part].to_numpy()
+            ax.barh(y, values, left=left, height=0.62, color=color, hatch=hatch, edgecolor="white" if hatch is None else "#8a8a8a",
+                    linewidth=0.6 if hatch is None else 0.4, label=label)
+            left += values
+        # Recall before and after reranking, at the right of each bar.
+        for yi, (_, r) in zip(y, rows.iterrows()):
+            ax.text(1.02, yi, f"{r['recall_first']:.2f}$\\to${r['recall_rerank']:.2f}", va="center", fontsize=7, clip_on=False)
+        ax.set_title(f"{DATASET_NAMES[dataset]} ({scope_of[dataset]} scope)", fontsize=8)
+        ax.set_xlim(0, 1)
+        ax.set_xticks([0, 0.5, 1])
+        ax.set_xlabel("share of gold text")
+        ax.tick_params(colors="#555555", length=2)
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", length=0)
+    axes[0].set_yticks(y, labels)
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, names, loc="lower center", ncol=3, frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0),
+               handlelength=1.4, columnspacing=1.2)
+    fig.tight_layout(rect=(0, 0.17, 0.96, 1), w_pad=3.2)
+    for ext in ("png", "svg", "pdf"):
+        fig.savefig(out / f"figure2_rerank.{ext}", dpi=600)
+    plt.close(fig)
+
+
 def figure1_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> str:
     import matplotlib
 
@@ -337,14 +406,7 @@ def figure1_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> st
     best = chars.groupby("retriever")["recall_unique"].mean().idxmax()
     data = chars[chars["retriever"] == best]
 
-    # Drawn at the LNCS text width (12.2 cm) so that LaTeX does not scale it and the 8 pt text stays 8 pt.
-    plt.rcParams.update({
-        "font.size": 8, "axes.spines.top": False, "axes.spines.right": False,
-        "pdf.fonttype": 42, "svg.fonttype": "none",
-        # Nimbus Roman is URW's Times, the face of newtx in the paper; math in the same face.
-        "font.family": "serif", "font.serif": ["Nimbus Roman", "TeX Gyre Termes", "Times New Roman", "Liberation Serif"],
-        "mathtext.fontset": "custom", "mathtext.rm": "serif", "mathtext.it": "serif:italic",
-    })
+    paper_style(plt)
     fig, axes = plt.subplots(1, len(DATASETS), figsize=(4.8, 2.4))
     for ax, dataset in zip(axes, DATASETS):
         for chunking in CHUNKINGS:
@@ -525,6 +587,8 @@ def main() -> None:
     print(f"numbers.tex: {len(values)} values", flush=True)
     best = figure1_budget(read_rows, args.out, scope_of)
     print(f"figure1_budget: {best}", flush=True)
+    figure2_rerank(read_rows, args.out, scope_of, args.budget)
+    print("figure2_rerank", flush=True)
     print(f"Wrote {args.out}", flush=True)
     if args.latex_out:
         args.latex_out.mkdir(parents=True, exist_ok=True)

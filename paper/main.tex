@@ -160,14 +160,14 @@ Table~\ref{tab:candidates} gives candidate recall before reranking. Since candid
 \input{tables/table4a_candidates.tex}
 \end{table}
 
-Table~\ref{tab:rerank} decomposes the effect of reranking at $B=2500$. On LegalBench-RAG the cross-encoder lowers MPNet's recall with A from \res{rr-lbr-mpnet-a-recallfirst} to \res{rr-lbr-mpnet-a-recallrerank}: it lifts \res{rr-lbr-mpnet-a-gained} of the gold text into the budget and pushes out \res{rr-lbr-mpnet-a-lost}. Of the text still missing, \res{rr-lbr-mpnet-a-missedcandidates} never reached the reranker and \res{rr-lbr-mpnet-a-missedorder} did but stayed below the cut. For LEGAL-BERT the reranker gains more than it loses, but \res{rr-lbr-legalbert-a-missedcandidates} of the gold text is not among its candidates. On CUAD in document scope the reranker improves every retriever, most of all LEGAL-BERT (\res{rr-cuad-legalbert-a-recallfirst} to \res{rr-cuad-legalbert-a-recallrerank} with A). With whole provisions the missing text shifts from candidates to order: for MPNet on LegalBench-RAG missed order rises to \res{rr-lbr-mpnet-b-missedorder} with B.
+Fig.~\ref{fig:rerank} decomposes the effect of reranking at $B=2500$. On LegalBench-RAG the cross-encoder lowers MPNet's recall with A from \res{rr-lbr-mpnet-a-recallfirst} to \res{rr-lbr-mpnet-a-recallrerank}: it lifts \res{rr-lbr-mpnet-a-gained} of the gold text into the budget and pushes out \res{rr-lbr-mpnet-a-lost}. Of the text still missing, \res{rr-lbr-mpnet-a-missedcandidates} never reached the reranker and \res{rr-lbr-mpnet-a-missedorder} did but stayed below the cut. For LEGAL-BERT the reranker gains more than it loses, but \res{rr-lbr-legalbert-a-missedcandidates} of the gold text is not among its candidates. On CUAD in document scope the reranker improves every retriever, most of all LEGAL-BERT (\res{rr-cuad-legalbert-a-recallfirst} to \res{rr-cuad-legalbert-a-recallrerank} with A). With whole provisions the missing text shifts from candidates to order: for MPNet on LegalBench-RAG missed order rises to \res{rr-lbr-mpnet-b-missedorder} with B.
 
-\begin{table}[t]
-\caption{Reranking decomposed at $B=2500$ for fixed windows and A: recall before (\emph{first}) and after reranking, gold text the reranker lifted into (\emph{gained}) or pushed out of (\emph{lost}) the budget, and missing text that was not among the top 50 candidates or was below the cut.}
-\label{tab:rerank}
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
-\input{tables/table4b_compact.tex}
-\end{table}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{tables/figure2_rerank.pdf}
+\caption{What reranking does to the gold text at $B=2500$ with clause passages (A). Each bar divides the gold text into what stays in the budget, what the cross-encoder lifts into it or pushes out of it, what stays in the top 50 below the cut, and what never reaches the reranker. Numbers give $\Runique$ before and after reranking.}
+\label{fig:rerank}
+\end{figure}
 
 \subsection{Corpus and Document Scope}\label{sec:scope}
 
