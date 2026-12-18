@@ -341,6 +341,9 @@ def figure1_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> st
     plt.rcParams.update({
         "font.size": 8, "axes.spines.top": False, "axes.spines.right": False,
         "pdf.fonttype": 42, "svg.fonttype": "none",
+        # Nimbus Roman is URW's Times, the face of newtx in the paper; math in the same face.
+        "font.family": "serif", "font.serif": ["Nimbus Roman", "TeX Gyre Termes", "Times New Roman", "Liberation Serif"],
+        "mathtext.fontset": "custom", "mathtext.rm": "serif", "mathtext.it": "serif:italic",
     })
     fig, axes = plt.subplots(1, len(DATASETS), figsize=(4.8, 2.4))
     for ax, dataset in zip(axes, DATASETS):
@@ -352,12 +355,12 @@ def figure1_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> st
             ax.plot(rows["depth"], rows["recall_unique"], color=color, marker=marker, markersize=4, linewidth=1.5,
                     label=CHUNKING_NAMES[chunking])
         ax.set_title(f"{DATASET_NAMES[dataset]} ({scope_of[dataset]} scope)", fontsize=8)
-        ax.set_xlabel("Character budget B")
+        ax.set_xlabel("Character budget $B$")
         ax.set_xticks(sorted(data["depth"].unique()))
         ax.set_ylim(bottom=0)
         ax.grid(axis="y", color="#e5e5e5", linewidth=0.6)
         ax.tick_params(colors="#555555")
-    axes[0].set_ylabel(r"$R_{unique}$ at budget B")
+    axes[0].set_ylabel(r"$R^{\mathrm{unique}}$ at budget $B$")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=len(labels),  # retriever named in the caption
                frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0))
