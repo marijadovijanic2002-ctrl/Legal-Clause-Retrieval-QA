@@ -17,7 +17,7 @@ Poslednja provera: 18. 12. 2026.
 | O8 | Chunking po strukturi | Matija | Gotovo za rad 2; korak 3 ide u časopis |
 | I2 | Rad 2 za ICIST 2027 | Janko, Matija i Dražen | Gotovo: `icist_2/` (`paper2.pdf`) |
 | O5 | Veći uzorak i pod-skupovi | Janko i Matija | Gotovo |
-| O6 | Standardne IR metrike | Janko i Matija | Izračunato; tabela za prilog nije napravljena |
+| O6 | Standardne IR metrike | Janko i Matija | Gotovo |
 | O7 | Moderni modeli | Janko i Matija | U toku: podrška za modele i smoke test |
 | O9 | Legal SBERT, 2×2 | Marija | U toku: trening 9 modela na GPU-u |
 | O10 | Pravni reranker | Janko i Matija | Čeka O9 |
@@ -65,7 +65,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### O4 · Candidate recall pre reranka
 - [x] 1. R_unique u top-20, top-50 i top-100 (`src/eval/tables.py`, dubina `candidates`).
 - [x] 2. Razlaganje na gained/lost i missed_candidates/missed_order (preformulisano, Odluke) (`src/eval/rerank_effect.py`).
-- [~] 3. LEGAL-BERT: deo dokaza koji reranker podiže sa ranga 11–50 je pokriven kolonom `gained`, ali nije izdvojen po rangu.
+- [x] 3. Dokaz koji reranker podiže sa ranga 11–50: `src/eval/rerank_lift.py`, `runs/rerank-lift/per_setting.csv`, tabela `runs/journal-tables/appendix_rerank_lift`.
 - [x] 4. Po splitteru, sa strukturnim varijantama: tabele 4a i 4b rada 2.
 
 ### O8 · Chunking po strukturi dokumenta
@@ -90,7 +90,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### O6 · Standardne IR metrike
 - [x] 1. Binarna i stepenovana relevantnost pasusa (`src/eval/ir_metrics.py`; idealni DCG iz svih pasusa gold dokumenta).
 - [x] 2. nDCG@10, MRR@10 i recall dokumenta @1/5/10: `runs/paper2-corpus/ir_metrics/`, `runs/paper2-doc-fixed/ir_metrics/`.
-- [ ] 3. Tabela u prilogu.
+- [x] 3. Tabela u prilogu: `runs/journal-tables/appendix_ir_metrics` (`src/eval/journal_tables.py`).
 
 ### O7 · Moderni modeli
 - [ ] 1. 2–3 embeddera iz porodica BGE, E5 i GTE (licenca, dužina ulaza, prefiksi).
@@ -135,7 +135,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 1. Rezultati po 41 kategoriji: `runs/paper2-doc-fixed/cuad_categories/` (`src/eval/cuad_categories.py`), B = 2500, Holm po kategorijama.
 - [x] 2. Kategorije sa malo upita: nijedna nema manje od 5 (najmanja Source Code Escrow, 13).
 - [ ] 3. Pravno tumačenje 5–6 kategorija.
-- [ ] 4. Puna tabela u prilogu.
+- [x] 4. Puna tabela u prilogu: `runs/journal-tables/appendix_cuad_categories`.
 
 ### O11 · Analiza grešaka
 - [-] Za rad 2: 10–15 primera gde strukturni chunking pomaže ili šteti; nije ušlo u gotov rad 2, primeri idu u časopis.
