@@ -1,0 +1,24 @@
+% Separate title page for double-anonymous review.
+% The journal: "A separate Title Page should be submitted, containing title,
+% author names, affiliations" and the corresponding author's contact details;
+% acknowledgements and the statements and declarations go here as well.
+% Build: pdflatex title_page
+\documentclass[pdflatex,sn-basic]{sn-jnl}
+\usepackage{xcolor}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+% Keep the title identical to main.tex.
+\title[TODO running title]{\todo{Title, identical to main.tex}}
+
+\input{sections/authors}
+
+\abstract{\todo{Same abstract as main.tex.}}
+\keywords{Legal information retrieval, Contract review, Text segmentation, Evaluation metrics, Passage reranking}
+
+\maketitle
+
+\input{sections/declarations}
+
+\end{document}

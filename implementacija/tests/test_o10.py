@@ -1,0 +1,176 @@
+"""Plan step O10: legal reranker training data and rescoring of logged candidates."""
+
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from src.chunking.naive import Chunk
+from src.data.schema import GoldSpan, Query
+from src.eval import rerank_compare as rc
+from src.eval.runlog import Candidate, LoggedFile, QueryLog
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+# --- training data -----------------------------------------------------------
+
+
+def _train_module():
+    pytest.importorskip("sentence_transformers")
+    from src.training import rerank_train
+
+    return rerank_train
+
+
+def test_strip_header_returns_the_raw_chunk_text():
+    from src.chunking.metadata import build_embedding_text
+    from src.data.schema import Document
+
+    rt = _train_module()
+    doc = Document("cuad/A.txt", "Intro.\n\nSection 1. Term.", "cuad", contract_type="License")
+    chunk = Chunk("cuad/A.txt::x::0", "cuad/A.txt", "Intro.\n\nSection 1. Term.", 0, 24)
+    assert rt.strip_header(build_embedding_text(chunk, doc)) == chunk.text
+    with pytest.raises(ValueError):
+        rt.strip_header("no header\n\ntext")
+
+
+def test_cross_pairs_labels_and_keeps_each_passage_once_per_query():
+    rt = _train_module()
+    h = "Document: d\n\n"
+    rows = [
+        {"query_id": "q1", "anchor": "Q?", "positive_id": "p1", "positive": h + "P1",
+         "negative_ids": ["n1", "n2"], "negatives": [h + "N1", h + "N2"]},
+        {"query_id": "q1", "anchor": "Q?", "positive_id": "p2", "positive": h + "P2",
+         "negative_ids": ["n1", "n2"], "negatives": [h + "N1", h + "N2"]},
+        {"query_id": "q2", "anchor": "Q?", "positive_id": "p3", "positive": h + "P3",
+         "negative_ids": ["n1", "n2"], "negatives": [h + "N1", h + "N2"]},
+    ]
+    cols = rt.cross_pairs(rows)
+    assert cols["passage"] == ["P1", "N1", "N2", "P2", "P3", "N1", "N2"]
+    assert cols["label"] == [1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0]
+    assert cols["question"] == ["Q?"] * 7
+
+
+def test_rerank_recall_orders_by_score_and_keeps_ties_in_first_stage_order():
+    rt = _train_module()
+    cands = [Chunk("a", "d", "", 0, 10), Chunk("b", "d", "", 10, 20)]
+    q = Query("q", "d", "?", [GoldSpan(10, 20)], "cuad")
+    assert rt.rerank_recall([cands], [[0.1, 0.9]], [q], k=1) == [1.0]
+    assert rt.rerank_recall([cands], [[0.5, 0.5]], [q], k=1) == [0.0]
+
+
+def test_dev_evaluator_reranks_bm25_candidates_in_the_dev_scope():
+    rt = _train_module()
+    chunks = [
+        Chunk("d1::0", "d1", "alpha term", 0, 10), Chunk("d1::1", "d1", "beta notice", 10, 21),
+        Chunk("d2::0", "d2", "alpha term", 0, 10), Chunk("d2::1", "d2", "beta notice", 10, 21),
+    ]
+    queries = [Query("q1", "d1", "beta notice alpha", [GoldSpan(0, 10)], "cuad")]
+    ev = rt.DevRerankRecall(queries, chunks, k=1, depth=10)
+    assert {c.doc_id for c in ev.candidates[0]} == {"d1"}  # CUAD ranks its own document only
+
+    class Model:
+        def predict(self, pairs, **kwargs):
+            return [1.0 if "alpha" in text else 0.0 for _, text in pairs]
+
+    assert ev(Model())[ev.primary_metric] == 1.0
+
+
+# --- rescoring logs ------------------------------------------------------------
+
+
+def _log(qid, doc, chunks, rerank_scores, dataset="cuad"):
+    cands = []
+    order = sorted(range(len(rerank_scores)), key=lambda i: -rerank_scores[i])
+    rank_of = {i: r for r, i in enumerate(order, start=1)}
+    for i, c in enumerate(chunks):
+        cands.append(Candidate(i + 1, c.chunk_id, c.doc_id, c.start_char, c.end_char, 1.0 - i / 10,
+                               rank_of.get(i), rerank_scores[i] if i < len(rerank_scores) else None))
+    return QueryLog(dataset, qid, "cuad", doc, cands, 1.0, 1.0)
+
+
+def _chunks(doc):
+    return [Chunk(f"{doc}::naive::{i}", doc, f"text {i}", i * 10, i * 10 + 10) for i in range(3)]
+
+
+def test_rescore_log_reranks_only_the_head_and_keeps_the_first_stage():
+    chunks = _chunks("d")
+    log = _log("q", "d", chunks, [0.9, 0.1])
+    scores = {("Q", chunks[0].chunk_id): 0.0, ("Q", chunks[1].chunk_id): 5.0}
+    new = rc.rescore_log(log, "Q", scores, depth=2)
+    assert [(c.rank, c.score) for c in new.candidates] == [(c.rank, c.score) for c in log.candidates]
+    assert [c.rerank_rank for c in new.candidates] == [2, 1, None]
+    assert [c.rerank_score for c in new.candidates] == [0.0, 5.0, None]
+
+
+def test_score_pairs_scores_each_question_passage_once():
+    chunks = _chunks("d")
+    logs = {"bm25": [_log("q", "d", chunks, [1, 2])], "dense": [_log("q", "d", chunks[::-1], [1, 2])]}
+    calls = []
+
+    def score_fn(pairs):
+        calls.append(list(pairs))
+        return [float(len(t)) for _, t in pairs]
+
+    scores = rc.score_pairs(logs, lambda lg: "Q", {c.chunk_id: c.text for c in chunks}, score_fn, depth=2)
+    assert len(calls) == 1 and len(calls[0]) == 3  # ::0, ::1 and ::2 once each
+    assert set(scores) == {("Q", c.chunk_id) for c in chunks}
+
+
+def test_select_logs_keeps_only_test_documents():
+    logs = [_log("q1", "train", _chunks("train"), [1]), _log("q2", "test", _chunks("test"), [1])]
+    assert [lg.query_id for lg in rc.select_logs(logs, {"test"})] == ["q2"]
+
+
+def test_check_text_refuses_candidates_that_are_not_the_rebuilt_chunks():
+    chunks = _chunks("d")
+    log = _log("q", "d", chunks, [1])
+    rc.check_text(log, {c.chunk_id: c for c in chunks})
+    shifted = {c.chunk_id: Chunk(c.chunk_id, c.doc_id, c.text, c.start_char + 1, c.end_char) for c in chunks}
+    with pytest.raises(SystemExit):
+        rc.check_text(log, shifted)
+
+
+def test_three_states_and_their_paired_comparisons():
+    chunks = _chunks("d1") + _chunks("d2")
+    gold = {
+        ("cuad", "q1"): Query("q1", "d1", "Q", [GoldSpan(10, 20)], "cuad"),
+        ("cuad", "q2"): Query("q2", "d2", "Q", [GoldSpan(0, 10)], "cuad"),
+    }
+    # MS MARCO puts the wrong passage first for q1; the legal reranker fixes it.
+    original = [_log("q1", "d1", chunks[:3], [0.9, 0.1, 0.0]), _log("q2", "d2", chunks[3:], [0.9, 0.1, 0.0])]
+    legal = [
+        rc.rescore_log(original[0], "Q", {("Q", c.chunk_id): float(c.chunk_id.endswith("::1")) for c in chunks[:3]}, 3),
+        rc.rescore_log(original[1], "Q", {("Q", c.chunk_id): float(c.chunk_id.endswith("::0")) for c in chunks[3:]}, 3),
+    ]
+    rows = rc.three_state_rows(
+        LoggedFile("cuad", "naive", "bm25", original, [False, True]),
+        LoggedFile("cuad", "naive", "bm25", legal, [True]),
+        gold, [1], [10],
+    )
+    assert {r["rerank"] for r in rows} == set(rc.STATES)
+    comps = rc.rerank_comparisons(rows, ["recall_unique"])
+    by_pair = {(c.baseline, c.variant, c.context["cut"]): c.diffs.tolist() for c in comps}
+    assert by_pair[("none", "msmarco", "k")] == [0.0, 0.0]
+    assert by_pair[("none", "legal", "k")] == [1.0, 0.0]
+    assert by_pair[("msmarco", "legal", "k")] == [1.0, 0.0]
+    results = rc.run_stats(comps, {"cuad": (["q1", "q2"], ["d1", "d2"])}, n_boot=50, n_perm=50, seed=0)
+    assert len(results["stats_comparisons"]) == len(comps)
+    assert all("p_holm" in r for r in results["stats_comparisons"] + results["stats_contrasts"])
+
+
+def test_config_points_at_the_o9_data_and_the_paper_2_runs():
+    config = yaml.safe_load((ROOT / "configs/legal_reranker.yaml").read_text(encoding="utf-8"))
+    pairs = yaml.safe_load((ROOT / config["pairs_config"]).read_text(encoding="utf-8"))
+    assert config["base_model"] == "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    assert pairs["held_out"]["test_file"] == "splits/o9_test.json"
+    assert config["compare"]["sources"] == {"legalbenchrag": "runs/paper2-corpus", "cuad": "runs/paper2-doc-fixed"}
+    assert config["compare"]["k_values"] == [1, 5, 10] and config["compare"]["budgets"] == [500, 2500, 5000]
+
+
+def test_load_test_documents(tmp_path):
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps({"documents": {"cuad": ["a", "b"], "legalbenchrag": ["c"]}}), encoding="utf-8")
+    assert rc.load_test_documents(path) == {"cuad": {"a", "b"}, "legalbenchrag": {"c"}}

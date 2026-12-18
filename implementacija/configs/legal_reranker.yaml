@@ -1,0 +1,40 @@
+# Legally adapted reranker (plan step O10).
+#
+# Training data: the O9 triplets as they are (configs/legal_sbert.yaml,
+# src/training/pairs.py): same split, positives and BM25 hard negatives.
+# Evaluated only on the O9 test documents (splits/o9_test.json).
+pairs_config: configs/legal_sbert.yaml
+
+base_model: cross-encoder/ms-marco-MiniLM-L-6-v2  # the reranker of papers 1 and 2
+
+training:
+  seeds: [42, 43, 44]
+  epochs: 3  # as O9
+  batch_size: 32
+  learning_rate: 2.0e-5
+  warmup_fraction: 0.1
+  weight_decay: 0.01
+  # 47,295 pairs after removing repeats, 20,923 positive (1 : 1.26), so the
+  # loss is not reweighted (BinaryCrossEntropyLoss, pos_weight none).
+  evals_per_epoch: 4
+  models_dir: models/legal_reranker
+
+# Checkpoint choice: mean R_unique@k over dev queries after reranking the
+# BM25 top rerank_depth of each, each query in the scope of train.py's
+# dev_scope (LegalBench-RAG ranks the whole dev corpus, the rest their own
+# document). Same dev documents and chunking (struct_a) as O9.
+dev:
+  first_stage: bm25
+  rerank_depth: 50
+  recall_k: 5
+
+# Rescoring paper 2's logs (src/eval/rerank_compare.py): each collection
+# from the run paper 2 reports it in.
+compare:
+  sources:
+    legalbenchrag: runs/paper2-corpus
+    cuad: runs/paper2-doc-fixed
+  k_values: [1, 5, 10]
+  budgets: [500, 2500, 5000]
+  metrics: [recall_unique, precision_unique]
+  batch_size: 256

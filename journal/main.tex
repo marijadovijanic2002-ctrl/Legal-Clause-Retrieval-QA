@@ -1,0 +1,172 @@
+% Journal article for Artificial Intelligence and Law (Springer Nature).
+% Extends two ICIST 2027 papers: "When Does Reranking Help?" (icist_1/) and
+% "Do Clause Boundaries Help?" (icist_2/). Plan: docs/updated_plan.pdf, pp. 11 and 16-25.
+% Submission requirements and their sources: journal/submission_checklist.md.
+%
+% Template: Springer Nature LaTeX template v3.1 (Dec 2024), sn-jnl.cls, unchanged,
+% original package in journal/sn-template/. The journal asks for author-year
+% citations ("Cite references in the text by name and year in parentheses"),
+% hence sn-basic, which is author-year by default.
+%
+% Build: pdflatex main && bibtex main && pdflatex main && pdflatex main
+%
+% Before submission (see checklist):
+%  - the template asks for ONE .tex file: flatten \input (e.g. latexpand) and
+%    upload figures and the .bbl/.bib separately;
+%  - keep \anonymoustrue for the reviewers' manuscript; authors, declarations
+%    and acknowledgements go to title_page.tex;
+%  - every number in the text comes from tables generated from runs/
+%    (src.eval.paper_tables); never type a result in by hand.
+
+%%\documentclass[referee,pdflatex,sn-basic]{sn-jnl}% double line spacing, if the editor asks
+\documentclass[pdflatex,sn-basic]{sn-jnl}
+
+\usepackage{graphicx}%
+\usepackage{multirow}%
+\usepackage{amsmath,amssymb,amsfonts}%
+\usepackage[title]{appendix}%
+\usepackage{xcolor}%
+\usepackage{booktabs}%
+
+% TODO markers for text that waits for results or decisions; none may remain at submission.
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\Runique}{R^{\mathrm{unique}}}
+% Numbers generated from runs/ (src.eval.paper_tables), as in icist_2/tables/numbers.tex.
+% \input{tables/numbers.tex}
+
+% Double-anonymous review: true for the manuscript sent to reviewers.
+\newif\ifanonymous
+\anonymoustrue
+
+\raggedbottom
+
+\begin{document}
+
+\title[TODO running title]{\todo{Title. Must name the legal problem, not only the IR technique (A5); e.g.\ evidence that keeps its qualifications: clause boundaries, rerankers and legal span types in contract retrieval}}
+
+\ifanonymous
+  % Authors, affiliations and e-mails are on the separate title page (title_page.tex).
+\else
+  \input{sections/authors}
+\fi
+
+\abstract{\todo{150--250 words (journal requirement), no undefined abbreviations and no citations. Legal problem first (a missed exception or condition changes the conclusion), then the three contributions and the main results with their numbers from the tables, then the practical recommendation. Write last.}}
+
+% 4 to 6 keywords (journal requirement). Taken from paper 2; TODO: final choice,
+% e.g. add "Legal expert evaluation" once A4 is done.
+\keywords{Legal information retrieval, Contract review, Text segmentation, Evaluation metrics, Passage reranking}
+
+\maketitle
+
+%% ---------------------------------------------------------------------------
+\section{Introduction}\label{sec:intro}
+% Plan: ~2 pages; A5.
+\todo{Open with the legal problem: an anti-assignment clause with an exception for affiliates; a passage that cuts off the exception reverses the answer. Then the three research questions and three contributions, aligned with the end of Section~\ref{sec:related}.}
+
+\todo{Relation to the conference papers, in the third person (double-anonymous review): this article extends \citet{icist1} and \citet{icist2}. State what is new (O5--O13, A1--A7) and that tables of the conference papers are not reproduced as such (A10 step 2).}
+
+%% ---------------------------------------------------------------------------
+\section{Related Work}\label{sec:related}
+% Plan: ~3 pages; O12, A5.
+\todo{O12: legal RAG, contract retrieval, chunking and (LLM) rerankers from 2025--2026, at least Legal-DC, LegalPincite, clause dependencies in contract RAG (NORA 2026), PAKTON and end-to-end RAG over LegalBench-RAG; one sentence each on how this work differs. Start from the related work of \citet{icist2}.}
+
+\todo{A5: papers from Artificial Intelligence and Law 2024--2026 (retrieval, contracts, RAG, chunking), COLIEE, JURIX and ICAIL; rule and exception as the structure retrieval must preserve. End with ``what is new'' in three points matching the contributions.}
+
+%% ---------------------------------------------------------------------------
+\section{Data and a Legal Typology of Target Spans}\label{sec:data}
+% Plan: ~3 pages; O5, A1.
+\subsection{Collections}
+\todo{O5: LegalBench-RAG (ContractNLI, CUAD part, MAUD, PrivacyQA) and standalone CUAD \citep{legalbenchrag,cuad,contractnli}; number of queries, documents and distractors per sub-collection (O5 step 4) from the tables; shared source contracts between the two collections; repeated question texts; licences.}
+
+\subsection{Typology of target spans}
+\todo{A1: types (obligation, prohibition or rule, exception, condition, definition, term or duration, cross-reference, other), sampling of 400--600 gold spans stratified by sub-collection and CUAD category, pilot, agreement with the legal expert (Cohen's kappa from A4). Guidelines in Appendix~\ref{app:typology}.}
+
+\todo{If an LLM pre-annotated spans (A1 step 5): name the model, state that it ran locally and that every label was checked by a person. The journal requires LLM use to be documented in the Methods section; AI-assisted copy editing need not be declared.}
+
+%% ---------------------------------------------------------------------------
+\section{Methods}\label{sec:methods}
+% Plan: ~4 pages; O7, O8, O9, O10, A3.
+\subsection{Splitters}
+\todo{Fixed windows, RCTS and the structure-aware variants A, B and C with the contract and policy parser, from \citet{icist2} (O8); manual boundary check on a sample (O8.3) with precision and recall, details in Appendix~\ref{app:boundaries}.}
+
+\subsection{Retrievers and rerankers}
+\todo{BM25, MPNet, mean-pooled LEGAL-BERT and their RRF hybrids (from the conference papers); newer embedders and a newer cross-encoder (O7: size, vector dimension, maximum input length, licence, time per query). All models run locally.}
+
+\subsection{Legal sentence encoder: a 2$\times$2 design}
+\todo{O9: document-level split that excludes every contract of both evaluation collections from training (standalone CUAD and the CUAD part of LegalBench-RAG share contracts); positive and hard-negative rule; models (a)--(d) and optional (e); identical hyperparameters; three seeds.}
+
+\subsection{Legally adapted reranker}
+\todo{O10: fine-tuned cross-encoder on the same pairs and split as O9; applied to the same top-50 candidate lists.}
+
+\subsection{Definitions and cross-references}
+\todo{A3: extraction of defined terms and references, expansion within the same character budget, precision and recall of the patterns on 20 contracts.}
+
+%% ---------------------------------------------------------------------------
+\section{Evaluation Protocol}\label{sec:protocol}
+% Plan: ~2 pages; O1, O2, O3.
+\todo{$R_k$ (with double credit) and $\Runique$, precision without duplicates, character budget rule (O2); corpus and document scope and why CUAD is reported in document scope; candidate recall and the gained/lost/missed decomposition (O4); paired document-level bootstrap and sign-flip tests with Holm correction, families defined in advance (O3); standard IR metrics in Appendix~\ref{app:ir} (O6).}
+
+%% ---------------------------------------------------------------------------
+\section{Results}\label{sec:results}
+% Plan: ~5 pages; O4, O6, A1, A2, O11 (and O5, O7, O9, O10, A3 results).
+\subsection{Overall results and sub-collections}
+\todo{O5 (per sub-collection, macro average and query weighting), O7 (does MPNet remain best; does the reranker still hurt a strong first stage).}
+\subsection{Legal pretraining versus similarity training}
+\todo{O9: 2$\times$2 table with intervals and one sentence on which factor explains the gap between MPNet and LEGAL-BERT.}
+\subsection{What the reranker receives}
+\todo{O4 candidate recall; O10: no rerank vs MS MARCO reranker vs legal reranker per first stage.}
+\subsection{Coverage by span type and clause category}
+\todo{A1: $\Runique$ and precision per span type (figure ``recall by span type''); test whether rerankers and fixed windows lose exceptions and conditions more often than rules. A2: CUAD categories with legal interpretation of at least five; categories with fewer than five queries flagged; full table in Appendix~\ref{app:cuad}. A3: with and without expansion.}
+\subsection{Error analysis}
+\todo{O11: causes of demotion and of misses, shares, linked to span types; 2--3 short examples with their position in the contract.}
+
+%% ---------------------------------------------------------------------------
+\section{Expert Assessment}\label{sec:expert}
+% Plan: ~2 pages; A4.
+\todo{A4: agreement on the typology (kappa); usability of the top-5 passages for 50--100 queries and 2--3 configurations, blinded and in random order; scale 1--3; mean per configuration with intervals; Spearman correlation with $\Runique$; 2--3 quoted comments.}
+
+%% ---------------------------------------------------------------------------
+\section{Discussion: Legal Consequences and a Guide for Practice}\label{sec:discussion}
+% Plan: ~3 pages; A6, A7.
+\todo{A7: table of 5--8 typical misses (span type, example, legal consequence), confirmed by the legal expert.}
+
+\todo{A6: recommendation table (passage budget $\times$ document type $\rightarrow$ configuration, with intervals), rules for when not to add a reranker (O3, O10), evaluation order: sentence encoder, fusion at the same depth, reranker, structure-aware chunking and definitions. Only from results in this article.}
+
+%% ---------------------------------------------------------------------------
+\input{sections/limitations}
+
+%% ---------------------------------------------------------------------------
+\section{Conclusion}\label{sec:conclusion}
+% Plan: ~1 page.
+\todo{Answers to the three research questions.}
+
+%% ---------------------------------------------------------------------------
+\backmatter
+
+\ifanonymous
+  % Declarations and acknowledgements are on the separate title page
+  % (title_page.tex) and in the submission interface; they must not be in
+  % the anonymised manuscript.
+\else
+  \input{sections/declarations}
+\fi
+
+\begin{appendices}
+
+\section{Span-type annotation guidelines}\label{app:typology}
+\todo{A1 guidelines with one example per type.}
+
+\section{Manual check of parser boundaries}\label{app:boundaries}
+\todo{O8.3: sample, instructions, precision and recall of boundaries per sub-collection.}
+
+\section{Standard IR metrics}\label{app:ir}
+\todo{O6: nDCG@10, MRR@10 and document-level recall for the main configurations; mention in the text only if they change a conclusion.}
+
+\section{Results per CUAD category}\label{app:cuad}
+\todo{A2: full table.}
+
+\end{appendices}
+
+\bibliography{refs}
+
+\end{document}

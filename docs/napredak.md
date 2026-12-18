@@ -21,7 +21,7 @@ Poslednja provera: 18. 12. 2026.
 | O7 | Moderni modeli | Janko i Matija | U toku: podrška za modele i smoke test |
 | O9 | Legal SBERT, 2×2 | Marija | U toku: trening 9 modela na GPU-u |
 | O10 | Pravni reranker | Janko i Matija | Čeka O9 |
-| A3 | Definicije i upućivanja | Janko i Matija | Kod gotov; pun run u toku |
+| A3 | Definicije i upućivanja | Janko i Matija | Pun run i statistika gotovi; dobitak je artefakt preambule, čeka odluku o stop-listi |
 | A1 | Pravna tipologija spanova | Janko i Matija | Šema, uzorak i alati gotovi; čeka anotatore |
 | A2 | Analiza po CUAD kategorijama | Janko i Matija | Izračunato; čeka pravno tumačenje |
 | O11 | Analiza grešaka | Janko i Matija | Uzorak spreman; čeka anotaciju uzroka |
@@ -118,7 +118,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### A3 · Definisani pojmovi i unakrsna upućivanja
 - [x] 1. Ekstrakcija definisanih pojmova (`src/chunking/definitions.py`): CUAD 13.292 pojma, medijana 15 po ugovoru (`runs/a3-extraction/cuad_stats_v2.csv`).
 - [x] 2. Upućivanja: 79% razrešeno na unit parsera (Section 83%, Article 87%, Exhibit 60%).
-- [~] 3. Proširenje (`src/eval/expansion.py`): kod gotov, smoke na 200 CUAD upita; pun run u toku (`runs/a3-expansion-*.log`).
+- [~] 3. Proširenje (`src/eval/expansion.py`): pun run na oba skupa (`runs/<id>/expansion/`), statistika `src/eval/expansion_stats.py` (`effects.csv`, `category_effects.csv`). Dobitak na CUAD-u dolazi samo iz 4 kategorije preambule; u ostalima i na LBR-u definicije smanjuju R_unique. Čeka odluku tima o stop-listi pa ponovni run.
 - [ ] 4. Ručna provera na 20 ugovora (uz O8.3).
 - [ ] 5. Promena R_unique ukupno i po tipu spana iz A1.
 
