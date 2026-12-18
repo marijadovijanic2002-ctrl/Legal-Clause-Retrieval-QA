@@ -21,14 +21,14 @@ In the paper:
 - table2_compact: rerank and fixed->RCTS differences under R_k and R_unique at depth k (RQ1)
 - figure2_budget: R_unique against the character budget per splitter, one retriever, no rerank (RQ1, RQ2)
 - table3_chunking: each splitter minus fixed windows at budget B, no rerank, * for Holm p < .05 (RQ2)
-- table4a_candidates: candidate recall (R_unique of the first-stage top 20/50/100) (RQ3)
-- figure3_rerank: rerank decomposition at budget B with variant A (RQ3)
+- figure3_candidates: candidate recall (R_unique of the first-stage top 20/50/100) (RQ3)
+- figure4_rerank: rerank decomposition at budget B with variant A (RQ3)
 - table5_compact: R_unique at budget B in both scopes, fixed windows and A
 - table6_subsets: LegalBench-RAG per source, A minus fixed and rerank with A, with Holm stars (O5)
 - numbers.tex: every number the paper's text quotes, as \\res{key}
 
 Only in runs/paper-tables/: the full tables they are cut from (table1_fragmentation,
-table2_double_credit, table3_chunking_intervals, table4b_rerank, table5_scope, ...).
+table2_double_credit, table3_chunking_intervals, table4a_candidates, table4b_rerank, table5_scope, ...).
 """
 
 import argparse
@@ -94,10 +94,17 @@ def reader(run_of: dict[str, Path]) -> Reader:
 
 
 # The files main.tex includes; only these are copied into the paper folder.
-PAPER_FILES = [
-    "numbers.tex", "figure1_fragmentation.pdf", "table2_compact.tex", "table3_chunking.tex",
-    "table4a_candidates.tex", "table5_compact.tex", "table6_subsets.tex", "figure2_budget.pdf", "figure3_rerank.pdf",
-]
+PAPER_FILES = {  # file here -> name in the paper folder, numbered as in the paper
+    "numbers.tex": "numbers.tex",
+    "figure1_fragmentation.pdf": "figure1_fragmentation.pdf",
+    "table2_compact.tex": "table1_double_credit.tex",
+    "figure2_budget.pdf": "figure2_budget.pdf",
+    "table3_chunking.tex": "table2_chunking.tex",
+    "figure3_candidates.pdf": "figure3_candidates.pdf",
+    "figure4_rerank.pdf": "figure4_rerank.pdf",
+    "table5_compact.tex": "table3_scope.tex",
+    "table6_subsets.tex": "table4_subsets.tex",
+}
 
 SIGNED = re.compile(r"^[+-]\d+\.\d+\*?$")
 
@@ -355,7 +362,7 @@ RERANK_PARTS = [
 ]
 
 
-def figure3_rerank(read_rows: Reader, out: Path, scope_of: dict[str, str], budget: int, chunking: str = "struct_a") -> None:
+def figure4_rerank(read_rows: Reader, out: Path, scope_of: dict[str, str], budget: int, chunking: str = "struct_a") -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -397,7 +404,7 @@ def figure3_rerank(read_rows: Reader, out: Path, scope_of: dict[str, str], budge
                handlelength=1.4, columnspacing=1.2)
     fig.tight_layout(rect=(0, 0.17, 0.96, 1), w_pad=3.2)
     for ext in ("png", "svg", "pdf"):
-        fig.savefig(out / f"figure3_rerank.{ext}", dpi=600)
+        fig.savefig(out / f"figure4_rerank.{ext}", dpi=600)
     plt.close(fig)
 
 
@@ -447,6 +454,45 @@ def figure1_fragmentation(read_rows: Reader, out: Path) -> None:
     fig.tight_layout(rect=(0, 0.07, 1, 1), w_pad=1.5)
     for ext in ("png", "svg", "pdf"):
         fig.savefig(out / f"figure1_fragmentation.{ext}", dpi=600)
+    plt.close(fig)
+
+
+def figure3_candidates(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> None:
+    """Candidate recall (R_unique of the first-stage top n, no rerank): a marker
+    at n = 50, the pool the reranker sees, and a line from n = 20 to n = 100."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    summary = read_rows("summary")
+    cand = summary[(summary["cut"] == "candidates") & (~summary["rerank"])].set_index(["dataset", "retriever", "chunking", "depth"])
+    paper_style(plt)
+    fig, axes = plt.subplots(1, len(DATASETS), figsize=(4.8, 2.6), sharey=True)
+    y = np.arange(len(RETRIEVERS))[::-1].astype(float)
+    offsets = np.linspace(0.28, -0.28, len(CHUNKINGS))
+    for ax, dataset in zip(axes, DATASETS):
+        for yi in y:
+            ax.axhline(yi, color="#eeeeee", linewidth=0.6, zorder=0)
+        for chunking, dy in zip(CHUNKINGS, offsets):
+            color, marker = SERIES[chunking]
+            at = {n: np.array([cand.loc[(dataset, r, chunking, n), "recall_unique"] for r in RETRIEVERS]) for n in (20, 50, 100)}
+            ax.hlines(y + dy, at[20], at[100], color=color, linewidth=1.1, alpha=0.7, zorder=2)
+            ax.scatter(at[50], y + dy, color=color, marker=marker, s=16, zorder=3, edgecolor="white", linewidth=0.4,
+                       label=CHUNKING_NAMES[chunking])
+        ax.set_title(f"{DATASET_NAMES[dataset]} ({scope_of[dataset]} scope)", fontsize=8)
+        ax.set_xlim(0, 1)
+        ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
+        ax.set_xlabel(r"$R^{\mathrm{unique}}$ of the first-stage top $n$")
+        ax.tick_params(colors="#555555", length=2)
+        ax.tick_params(axis="y", length=0)
+        ax.spines["left"].set_visible(False)
+    axes[0].set_yticks(y, [RETRIEVER_NAMES[r] for r in RETRIEVERS])
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, names, loc="lower center", ncol=len(names), frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0))
+    fig.tight_layout(rect=(0, 0.07, 1, 1), w_pad=1.5)
+    for ext in ("png", "svg", "pdf"):
+        fig.savefig(out / f"figure3_candidates.{ext}", dpi=600)
     plt.close(fig)
 
 
@@ -646,16 +692,18 @@ def main() -> None:
     print(f"numbers.tex: {len(values)} values", flush=True)
     best = figure2_budget(read_rows, args.out, scope_of)
     print(f"figure2_budget: {best}", flush=True)
-    figure3_rerank(read_rows, args.out, scope_of, args.budget)
+    figure4_rerank(read_rows, args.out, scope_of, args.budget)
     figure1_fragmentation(read_rows, args.out)
     print("figure1_fragmentation", flush=True)
-    print("figure3_rerank", flush=True)
+    print("figure4_rerank", flush=True)
+    figure3_candidates(read_rows, args.out, scope_of)
+    print("figure3_candidates", flush=True)
     print(f"Wrote {args.out}", flush=True)
     if args.latex_out:
         args.latex_out.mkdir(parents=True, exist_ok=True)
-        files = [args.out / name for name in PAPER_FILES if (args.out / name).exists()]
-        for path in files:
-            shutil.copy2(path, args.latex_out / path.name)
+        files = {name: target for name, target in PAPER_FILES.items() if (args.out / name).exists()}
+        for name, target in files.items():
+            shutil.copy2(args.out / name, args.latex_out / target)
         print(f"Copied {len(files)} LaTeX files to {args.latex_out}", flush=True)
 
 

@@ -126,7 +126,7 @@ Table~\ref{tab:double-credit} repeats the two comparisons of the earlier study, 
 \caption{Mean paired difference in recall at $k \in \{1,5,10\}$ for reranking (on minus off, over fixed windows and RCTS) and for RCTS minus fixed windows, under $R_k$ and $\Runique$; \emph{flips} counts settings at depth $k$ whose sign differs between the two measures. LegalBench-RAG in corpus scope, CUAD in document scope.}
 \label{tab:double-credit}
 \centering\scriptsize\setlength{\tabcolsep}{4pt}
-\input{tables/table2_compact.tex}
+\input{tables/table1_double_credit.tex}
 \end{table}
 
 The number of passages matters more than double counting. At $k=10$ the best configuration on LegalBench-RAG is \res{best-lbr-k-10} ($\Runique = \res{bestval-lbr-k-10}$), and MPNet with B reaches \res{ru-lbr-mpnet-b-first-k10} against \res{ru-lbr-mpnet-a-first-k10} with A. Both long-passage variants simply return more text. At an equal budget the order reverses (Fig.~\ref{fig:budget}): the best configuration at every budget is \res{best-lbr-chars-2500}, and at $B=2500$ MPNet reaches \res{ru-lbr-mpnet-a-first-chars2500} with A, \res{ru-lbr-mpnet-b-first-chars2500} with B and \res{ru-lbr-mpnet-c-first-chars2500} with C. On CUAD the pattern is the same: C leads at depth $k$ (\res{best-cuad-k-10}) and A at every budget (\res{best-cuad-chars-2500}). A comparison at fixed $k$ therefore favours whichever splitter has the longest passages.
@@ -146,25 +146,25 @@ Table~\ref{tab:chunking} compares each splitter with fixed windows at $B=2500$. 
 \caption{Each splitter minus fixed windows in $\Runique$ at budget $B=2500$, without reranking. * marks Holm-adjusted $p<0.05$ (document-level sign-flip test, 100,000 permutations).}
 \label{tab:chunking}
 \centering\footnotesize
-\input{tables/table3_chunking.tex}
+\input{tables/table2_chunking.tex}
 \end{table}
 
 \subsection{What the Reranker Receives (RQ3)}
 
-Table~\ref{tab:candidates} gives candidate recall before reranking. Since candidates are counted in passages, longer passages hold more gold text: MPNet's top 100 on LegalBench-RAG covers \res{cand-lbr-mpnet-fixed-100} with fixed windows, \res{cand-lbr-mpnet-a-100} with A, \res{cand-lbr-mpnet-b-100} with B and \res{cand-lbr-mpnet-c-100} with C. A has the same candidate recall as fixed windows on LegalBench-RAG and slightly lower on CUAD (\res{cand-cuad-mpnet-a-100} against \res{cand-cuad-mpnet-fixed-100}). LEGAL-BERT finds little in corpus scope (\res{cand-lbr-legalbert-fixed-100} with fixed windows), and its recall rises most when the search is restricted to the right document (Section~\ref{sec:scope}).
+Fig.~\ref{fig:candidates} shows candidate recall before reranking. Since candidates are counted in passages, longer passages hold more gold text: MPNet's top 100 on LegalBench-RAG covers \res{cand-lbr-mpnet-fixed-100} with fixed windows, \res{cand-lbr-mpnet-a-100} with A, \res{cand-lbr-mpnet-b-100} with B and \res{cand-lbr-mpnet-c-100} with C. A has the same candidate recall as fixed windows on LegalBench-RAG and slightly lower on CUAD (\res{cand-cuad-mpnet-a-100} against \res{cand-cuad-mpnet-fixed-100}). LEGAL-BERT finds little in corpus scope (\res{cand-lbr-legalbert-fixed-100} with fixed windows), and its recall rises most when the search is restricted to the right document (Section~\ref{sec:scope}).
 
-\begin{table}[t]
-\caption{Candidate recall: $\Runique$ of the first-stage top $n \in \{20, 50, 100\}$ before reranking.}
-\label{tab:candidates}
-\centering\scriptsize\setlength{\tabcolsep}{4pt}
-\input{tables/table4a_candidates.tex}
-\end{table}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{tables/figure3_candidates.pdf}
+\caption{Candidate recall before reranking: $\Runique$ of the first-stage top 50, the list the reranker rescores (markers), and the range from the top 20 to the top 100 (lines).}
+\label{fig:candidates}
+\end{figure}
 
 Fig.~\ref{fig:rerank} decomposes the effect of reranking at $B=2500$. On LegalBench-RAG the cross-encoder lowers MPNet's recall with A from \res{rr-lbr-mpnet-a-recallfirst} to \res{rr-lbr-mpnet-a-recallrerank}: it lifts \res{rr-lbr-mpnet-a-gained} of the gold text into the budget and pushes out \res{rr-lbr-mpnet-a-lost}. Of the text still missing, \res{rr-lbr-mpnet-a-missedcandidates} never reached the reranker and \res{rr-lbr-mpnet-a-missedorder} did but stayed below the cut. For LEGAL-BERT the reranker gains more than it loses, but \res{rr-lbr-legalbert-a-missedcandidates} of the gold text is not among its candidates. On CUAD in document scope the reranker improves every retriever, most of all LEGAL-BERT (\res{rr-cuad-legalbert-a-recallfirst} to \res{rr-cuad-legalbert-a-recallrerank} with A). With whole provisions the missing text shifts from candidates to order: for MPNet on LegalBench-RAG missed order rises to \res{rr-lbr-mpnet-b-missedorder} with B.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\textwidth]{tables/figure3_rerank.pdf}
+\includegraphics[width=\textwidth]{tables/figure4_rerank.pdf}
 \caption{What reranking does to the gold text at $B=2500$ with clause passages (A). Each bar divides the gold text into what stays in the budget, what the cross-encoder lifts into it or pushes out of it, what stays in the top 50 below the cut, and what never reaches the reranker. Numbers give $\Runique$ before and after reranking.}
 \label{fig:rerank}
 \end{figure}
@@ -177,7 +177,7 @@ Table~\ref{tab:scope} shows both scopes. Restricting the search to the query's d
 \caption{$\Runique$ at $B=2500$ without reranking in corpus (\emph{cor}) and document (\emph{doc}) scope, for fixed windows and A.}
 \label{tab:scope}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
-\input{tables/table5_compact.tex}
+\input{tables/table3_scope.tex}
 \end{table}
 
 \subsection{Results per Sub-collection}
@@ -190,7 +190,7 @@ Reranking lowers MPNet recall in every source, most on ContractNLI (\res{sub-con
 \caption{LegalBench-RAG per source in corpus scope, $\Runique$ at $B=2500$: A minus fixed windows (A $-$ F) without reranking, and reranking on minus off with A. Queries/documents: ContractNLI \res{subq-contractnli}/\res{subdocs-contractnli}, CUAD part \res{subq-lbrcuad}/\res{subdocs-lbrcuad}, MAUD \res{subq-maud}/\res{subdocs-maud}, PrivacyQA \res{subq-privacyqa}/\res{subdocs-privacyqa}. * marks Holm-adjusted $p<0.05$ within each kind of comparison (document-level sign-flip test, 100,000 permutations; exact for PrivacyQA).}
 \label{tab:subsets}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
-\input{tables/table6_subsets.tex}
+\input{tables/table4_subsets.tex}
 \end{table}
 
 \section{Discussion and Limitations}
