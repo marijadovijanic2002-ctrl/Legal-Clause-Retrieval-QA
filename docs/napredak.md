@@ -197,3 +197,5 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [ ] 3. Predlog recenzenata.
 - [ ] 4. Interna recenzija i odobrenje koautora.
 - [ ] 5. Slanje i tabela odgovora recenzentima.
+
+- [x] A2, ablacija šablona CUAD upita: `runs/a2-template-ablation/` (vidi Odluke u CLAUDE.md).
