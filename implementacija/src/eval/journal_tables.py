@@ -30,8 +30,9 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   ``expansion/{effects,category_effects}.csv``).
 - appendix_expansion_categories: A3 effect per CUAD category, mean over the
   30 settings, with the number of settings where it is significant.
-- appendix_dataset_counts: queries and documents per source
-  (``dataset_counts.csv`` of the corpus run).
+- appendix_dataset_counts: queries and documents per source, and with
+  ``dataset_counts_lengths.csv`` of the corpus run (else ``dataset_counts.csv``)
+  distractors per query in each scope and mean document and span length.
 - results_legal_reranker, appendix_legal_reranker(_dev), o10_rows.csv: O10,
   the legal reranker (one run per training seed, ``runs/o10-minilm-seed*``,
   held-out documents of splits/o9_test.json) against no reranking and the
@@ -42,6 +43,13 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   significant after Holm (per-seed intervals and Holm from each run's
   ``tables/stats_comparisons.csv``); dev R_unique@5 per seed from
   ``training_run.json``.
+- zero coverage (src.eval.zero_coverage, --zero-coverage): share of queries
+  with R_unique = 0 for the recommended configuration of each collection.
+- appendix_subsets_budgets: per LegalBench-RAG source at B = 500, 2500 and
+  5000, A minus fixed windows and reranking with A per first stage
+  (src.eval.subsets --budget, one folder per budget, --subsets-budgets).
+- appendix_question_clusters: main comparisons at B = 2500 with intervals
+  resampling documents, question clusters and both (src.eval.question_clusters).
 - text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
   A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
   and pairs (splits/o9_test.json, runs/o9-pairs.log), and the O9 encoders'
@@ -241,13 +249,26 @@ def lift_numbers(path: Path) -> Numbers:
 
 # --- dataset counts ----------------------------------------------------------
 
+COUNT_LENGTH_COLUMNS = {  # dataset_counts column -> table header (only if the file has lengths)
+    "corpus_distractors": "distractors (corpus)", "document_distractors": "distractors (document)",
+    "mean_doc_chars": "doc. chars", "mean_span_chars": "span chars",
+}
+
+
 def counts_table(counts: pd.DataFrame) -> pd.DataFrame:
+    """Queries and documents per source; with a lengths file (dataset_counts --out
+    ..._lengths.csv) also distractor documents per query in each scope and the mean
+    document and gold span length in characters."""
+    lengths = "mean_doc_chars" in counts.columns
     rows = []
     for row in counts.to_dict("records"):
         s = SOURCE_SLUG.get((row["dataset"], row["source"]))
         if s is not None:
-            rows.append({"source": SOURCE_NAMES[s], "queries": int(row["n_queries"]),
-                         "documents": int(row["n_documents"])})
+            out = {"source": SOURCE_NAMES[s], "queries": int(row["n_queries"]),
+                   "documents": int(row["n_documents"])}
+            if lengths:
+                out.update({h: int(round(row[c])) for c, h in COUNT_LENGTH_COLUMNS.items()})
+            rows.append(out)
     order = [SOURCE_NAMES[s] for s in ("contractnli", "lbrcuad", "maud", "privacyqa", "lbr", "cuad")]
     return pd.DataFrame(rows).set_index("source").loc[order].reset_index()
 
@@ -260,6 +281,14 @@ def counts_numbers(counts: pd.DataFrame) -> Numbers:
             continue
         n.add(f"n-queries-{s}", f"{int(row['n_queries']):,}", f"queries in {SOURCE_NAMES[s]}")
         n.add(f"n-docs-{s}", f"{int(row['n_documents']):,}", f"documents in {SOURCE_NAMES[s]}")
+        if "mean_doc_chars" in row:
+            for scope in ("corpus", "document"):
+                n.add(f"n-distractors-{s}-{scope}", f"{int(row[f'{scope}_distractors']):,}",
+                      f"distractor documents per query of {SOURCE_NAMES[s]} in {scope} scope")
+            n.add(f"doc-chars-{s}", f"{int(round(row['mean_doc_chars'])):,}",
+                  f"mean document length (characters) in {SOURCE_NAMES[s]}")
+            n.add(f"span-chars-{s}", f"{int(round(row['mean_span_chars'])):,}",
+                  f"mean gold span length (characters, each span once per query) in {SOURCE_NAMES[s]}")
     return n
 
 
@@ -1339,6 +1368,190 @@ def write_aligned(out: Path, name: str, df: pd.DataFrame, align: str) -> None:
     (out / f"{name}.tex").write_text(tex, encoding="utf-8")
 
 
+# --- zero coverage, sources across budgets, question clusters ---------------------
+
+# Recommended configuration per collection (discussion, tab:disc-guide): chunking, retriever, rerank.
+RECOMMENDED = {"legalbenchrag": ("struct_a", "dense_generic", False), "cuad": ("struct_a", "hybrid_generic", True)}
+ZERO_FILES = {"legalbenchrag": "legalbenchrag-corpus.csv", "cuad": "cuad-document.csv"}
+SUBSET_BUDGETS = (500, 2500, 5000)
+SUBSET_SLUG = {"legalbenchrag_contractnli": "contractnli", "legalbenchrag_cuad": "lbrcuad",
+               "legalbenchrag_maud": "maud", "legalbenchrag_privacy_qa": "privacyqa"}
+WEAK_FIRST_STAGES = ("bm25", "dense_legalbert", "hybrid_legalbert")
+
+
+def pct(v: float) -> str:
+    return f"{100 * v:.0f}\\%"
+
+
+def zero_numbers(zero_dir: Path) -> Numbers:
+    """Share of queries with R_unique = 0 for the recommended configuration of each
+    collection (src.eval.zero_coverage), at each budget and per LBR source at B = 2500."""
+    n = Numbers()
+    for dataset, (chunking, retriever, rerank) in RECOMMENDED.items():
+        df = pd.read_csv(zero_dir / ZERO_FILES[dataset])
+        df["rerank"] = df["rerank"].astype(str) == "True"
+        ds = DS_SLUG[dataset]
+        name = f"{CHUNKING_NAMES[chunking]}, {RETRIEVER_NAMES[retriever]}{' + rerank' if rerank else ''}"
+        rec = df[(df["chunking"] == chunking) & (df["retriever"] == retriever) & (df["rerank"] == rerank)]
+        for row in rec.to_dict("records"):
+            budget = int(row["depth"])
+            if row["source"] == "all":
+                suffix = "" if budget == BUDGET else f"-b{budget}"
+                n.add(f"zero-{ds}-rec{suffix}", pct(row["share_zero"]),
+                      f"{DATASET_NAMES[dataset]}: share of queries with R_unique = 0, recommended ({name}), B = {budget}")
+                n.add(f"zero-{ds}-rec-n{suffix}", f"{int(row['n_zero']):,}",
+                      f"{DATASET_NAMES[dataset]}: queries with R_unique = 0, recommended ({name}), B = {budget}")
+            elif budget == BUDGET and row["source"] in SUBSET_SLUG:
+                n.add(f"zero-{ds}-rec-{SUBSET_SLUG[row['source']]}", pct(row["share_zero"]),
+                      f"{row['source']}: share of queries with R_unique = 0, recommended ({name}), B = {BUDGET}")
+        best = df[(df["source"] == "all") & (df["depth"] == BUDGET)]
+        n.add(f"zero-{ds}-min", pct(best["share_zero"].min()),
+              f"{DATASET_NAMES[dataset]}: smallest share of queries with R_unique = 0 over all configurations, B = {BUDGET}")
+    return n
+
+
+def read_subset_budgets(folder: Path) -> pd.DataFrame | None:
+    parts = []
+    for budget in SUBSET_BUDGETS:
+        path = folder / f"b{budget}" / "subsets_comparisons.csv"
+        if not path.exists():
+            return None
+        parts.append(pd.read_csv(path).assign(budget=budget))
+    df = pd.concat(parts, ignore_index=True)
+    df["significant"] = as_bool(df["significant"])
+    df["chunking"] = df["chunking"].fillna("")
+    return df
+
+
+def subset_budget_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """A - Fixed (first stage) and reranking with fixed windows and with A, per source and budget."""
+    split = df[(df["family"] == "chunking") & (df["variant"] == "struct_a")].assign(effect="a")
+    rr = df[df["family"] == "rerank"].copy()
+    rr["effect"] = "rr-" + rr["chunking"].map(CHUNK_SLUG)
+    return pd.concat([split, rr], ignore_index=True)
+
+
+def subset_budget_table(rows: pd.DataFrame) -> pd.DataFrame:
+    out = []
+    for (source, budget), g in rows.groupby(["source", "budget"]):
+        row = {"source": SOURCE_NAMES[SUBSET_SLUG[source]], "B": int(budget)}
+        for effect, label in (("a", "A$-$F"), ("rr-a", "RR")):
+            for r in g[g["effect"] == effect].to_dict("records"):
+                row[f"{label} {RETRIEVER_NAMES[r['retriever']]}"] = star(r["mean_diff"], r["significant"]).replace("-", "$-$")
+        out.append(row)
+    order = [SOURCE_NAMES[s] for s in SUBSET_SLUG.values()]
+    t = pd.DataFrame(out)
+    t["_o"] = t["source"].map(order.index)
+    return t.sort_values(["_o", "B"]).drop(columns="_o").reset_index(drop=True)
+
+
+def subset_budget_numbers(rows: pd.DataFrame) -> Numbers:
+    n = Numbers()
+    for r in rows.to_dict("records"):
+        key = f"sbud-{SUBSET_SLUG[r['source']]}-{RETR_SLUG[r['retriever']]}-{r['effect']}-b{int(r['budget'])}"
+        n.add(f"{key}-diff", signed(r["mean_diff"]), f"O5 per source, {r['effect']}, R_unique at B = {r['budget']}")
+        n.add(f"{key}-sig", "yes" if r["significant"] else "no", "significant after Holm (within budget and kind)")
+
+    def summary(prefix: str, sel: pd.DataFrame, meaning: str) -> None:
+        n.add(f"{prefix}-min", signed(sel["mean_diff"].min()), f"{meaning}: smallest")
+        n.add(f"{prefix}-max", signed(sel["mean_diff"].max()), f"{meaning}: largest")
+        n.add(f"{prefix}-n", str(len(sel)), f"{meaning}: settings (sources x budgets [x splitters])")
+        n.add(f"{prefix}-npos", str(int((sel["mean_diff"] > 0).sum())), f"{meaning}: positive")
+        n.add(f"{prefix}-nneg", str(int((sel["mean_diff"] < 0).sum())), f"{meaning}: negative")
+        n.add(f"{prefix}-nsigpos", str(int((sel["significant"] & (sel["mean_diff"] > 0)).sum())),
+              f"{meaning}: significantly positive")
+        n.add(f"{prefix}-nsigneg", str(int((sel["significant"] & (sel["mean_diff"] < 0)).sum())),
+              f"{meaning}: significantly negative")
+
+    for retriever in RETRIEVERS:
+        r = rows[rows["retriever"] == retriever]
+        summary(f"sbud-{RETR_SLUG[retriever]}-a", r[r["effect"] == "a"],
+                f"A - Fixed, {retriever}, over LBR sources and B in 500/2500/5000")
+        summary(f"sbud-{RETR_SLUG[retriever]}-rr", r[r["effect"] != "a"],
+                f"rerank, {retriever}, Fixed and A, over LBR sources and B in 500/2500/5000")
+        summary(f"sbud-{RETR_SLUG[retriever]}-rra", r[r["effect"] == "rr-a"],
+                f"rerank with A, {retriever}, over LBR sources and B in 500/2500/5000")
+    weak = rows[rows["retriever"].isin(WEAK_FIRST_STAGES) & (rows["effect"] != "a")]
+    summary("sbud-weak-rr-lbrcuad", weak[weak["source"] == "legalbenchrag_cuad"],
+            "rerank after BM25, LEGAL-BERT, BM25+LEGAL-BERT on the CUAD part of LBR")
+    summary("sbud-weak-rr-other", weak[weak["source"] != "legalbenchrag_cuad"],
+            "rerank after BM25, LEGAL-BERT, BM25+LEGAL-BERT on ContractNLI, MAUD and PrivacyQA")
+    return n
+
+
+QC_SCHEMES = {"main": "documents", "question": "questions", "twoway": "crossed"}
+
+
+def qc_effect(r: dict) -> str:
+    if r["family"] == "chunking":
+        return "a-" + ("rerank" if str(r["rerank"]) == "True" else "first")
+    return "rr-" + CHUNK_SLUG[r["chunking"]]
+
+
+def qc_rows(folder: Path) -> pd.DataFrame:
+    df = pd.read_csv(folder / "comparisons.csv")
+    df["chunking"] = df["chunking"].fillna("")
+    for c in [c for c in df.columns if c.endswith("_significant") or c.endswith("_excludes_zero")]:
+        df[c] = as_bool(df[c])
+    df["effect"] = [qc_effect(r) for r in df.to_dict("records")]
+    return df
+
+
+def qc_table(df: pd.DataFrame) -> pd.DataFrame:
+    labels = {"a-first": "A $-$ Fixed", "a-rerank": "A $-$ Fixed, reranked", "rr-fixed": "rerank, Fixed",
+              "rr-a": "rerank, A"}
+    out = []
+    for r in df.to_dict("records"):
+        row = {"collection": DATASET_NAMES[r["dataset"]], "comparison": labels[r["effect"]],
+               "first stage": RETRIEVER_NAMES[r["retriever"]], "diff": signed(r["mean_diff"])}
+        for scheme, label in QC_SCHEMES.items():
+            mark = "*" if r[f"{scheme}_significant"] else ""
+            row[label] = ci(r[f"{scheme}_ci_low"], r[f"{scheme}_ci_high"]) + mark
+        out.append(row)
+    t = pd.DataFrame(out)
+    t["_d"] = t["collection"].map([DATASET_NAMES[d] for d in MAIN_SCOPE].index)
+    t["_c"] = t["comparison"].map(list(labels.values()).index)
+    t["_r"] = t["first stage"].map([RETRIEVER_NAMES[r] for r in RETRIEVERS].index)
+    return t.sort_values(["_d", "_c", "_r"]).drop(columns=["_d", "_c", "_r"]).reset_index(drop=True)
+
+
+def qc_numbers(df: pd.DataFrame, clusters: pd.DataFrame) -> Numbers:
+    n = Numbers()
+    for dataset in MAIN_SCOPE:
+        n.add(f"qc-nclusters-{DS_SLUG[dataset]}", str(int((clusters["dataset"] == dataset).sum())),
+              f"question clusters (distinct question texts without the document reference) in {DATASET_NAMES[dataset]}")
+    for source, s in SUBSET_SLUG.items():
+        n.add(f"qc-nclusters-{s}", str(int((clusters["source"] == source).sum())), f"question clusters in {source}")
+    n.add("qc-n", str(len(df)), "question-cluster sensitivity: comparisons (2 collections x 5 first stages x 4)")
+    main_sig = df[df["main_significant"]]
+    n.add("qc-n-main-sig", str(len(main_sig)), "comparisons significant in the main document-level analysis")
+    for scheme in ("question", "twoway"):
+        kept = main_sig[main_sig[f"{scheme}_significant"]]
+        n.add(f"qc-n-{scheme}-sig", str(len(kept)), f"of these, still significant after Holm resampling by {scheme}")
+        n.add(f"qc-n-{scheme}-lost", str(len(main_sig) - len(kept)), f"of these, not significant resampling by {scheme}")
+        n.add(f"qc-n-{scheme}-ci-zero", str(int((~main_sig[f"{scheme}_excludes_zero"]).sum())),
+              f"of these, {scheme} 95% interval contains zero (no correction)")
+        opposite = ((df[f"{scheme}_ci_high"] < 0) & (df["mean_diff"] > 0)) | ((df[f"{scheme}_ci_low"] > 0) & (df["mean_diff"] < 0))
+        n.add(f"qc-n-{scheme}-opposite", str(int(opposite.sum())), f"{scheme} interval on the other side of zero than the mean")
+        n.add(f"qc-n-{scheme}-gained", str(int((~df["main_significant"] & df[f"{scheme}_significant"]).sum())),
+              f"not significant in the main analysis but significant resampling by {scheme}")
+        for dataset in MAIN_SCOPE:
+            for effect in ("a", "rr"):
+                sel = main_sig[(main_sig["dataset"] == dataset) & main_sig["effect"].str.startswith(effect + "-")]
+                key = f"qc-{DS_SLUG[dataset]}-{effect}"
+                n.add(f"{key}-n-main-sig", str(len(sel)), f"{dataset} {effect}: significant in the main analysis")
+                n.add(f"{key}-n-{scheme}-sig", str(int(sel[f"{scheme}_significant"].sum())),
+                      f"{dataset} {effect}: of these, significant resampling by {scheme}")
+    for r in df.to_dict("records"):
+        key = f"qc-{DS_SLUG[r['dataset']]}-{RETR_SLUG[r['retriever']]}-{r['effect']}"
+        n.add(f"{key}-diff", signed(r["mean_diff"]), "question-cluster sensitivity: mean difference, R_unique, B = 2500")
+        for scheme in ("main", "doc", "question", "twoway"):
+            n.add(f"{key}-{scheme}-ci", ci(r[f"{scheme}_ci_low"], r[f"{scheme}_ci_high"]), f"95% interval, {scheme}")
+        for scheme in ("question", "twoway"):
+            n.add(f"{key}-{scheme}-p", plain(r[f"{scheme}_p_holm"]), f"Holm-adjusted p, {scheme}")
+    return n
+
+
 # --- output ------------------------------------------------------------------
 
 def write_numbers(path: Path, numbers: Numbers) -> None:
@@ -1374,6 +1587,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sample", type=Path, default=Path("runs/paper1-repro"),
                         help="75-query sample run of the first conference study (only for the sample-vs-full comparison)")
     parser.add_argument("--lawyer-log", type=Path, default=Path("runs/a2-lawyer-word-check.log"))
+    parser.add_argument("--dataset-counts", type=Path, default=None,
+                        help="Default: <corpus>/dataset_counts_lengths.csv if present, else <corpus>/dataset_counts.csv")
     parser.add_argument("--stats-dir", default="tables-perm100k", help="Folder of each main run with stats_* (100k permutations)")
     parser.add_argument("--n-boot", type=int, default=10_000)
     parser.add_argument("--n-perm", type=int, default=10_000)
@@ -1383,6 +1598,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--latex-out", type=Path, help="Also copy the .tex tables and numbers.tex here (journal/tables)")
     parser.add_argument("--o10", type=Path, nargs="*", default=None,
                         help="O10 runs, one per training seed (default: runs/o10-minilm-seed*)")
+    parser.add_argument("--zero-coverage", type=Path, default=Path("runs/zero-coverage"),
+                        help="src.eval.zero_coverage outputs (legalbenchrag-corpus.csv, cuad-document.csv)")
+    parser.add_argument("--subsets-budgets", type=Path, default=None,
+                        help="src.eval.subsets per budget in b500/, b2500/, b5000/ "
+                             "(default: <corpus>/tables-perm100k-subsets-budgets)")
+    parser.add_argument("--question-clusters", type=Path, default=Path("runs/question-clusters"),
+                        help="src.eval.question_clusters output")
     parser.add_argument("--a1-dir", type=Path, default=Path("annotations/a1"))
     parser.add_argument("--a3-stats", type=Path, default=Path("runs/a3-extraction/cuad_stats_v2.csv"))
     parser.add_argument("--o9-split", type=Path, default=Path("splits/o9_test.json"))
@@ -1409,7 +1631,10 @@ def main(argv: list[str] | None = None) -> int:
         tables["appendix_rerank_lift"] = lift
         numbers.update(lift_numbers(args.lift))
 
-    counts = pd.read_csv(args.corpus / "dataset_counts.csv")
+    counts_path = args.dataset_counts or next(
+        p for p in (args.corpus / "dataset_counts_lengths.csv", args.corpus / "dataset_counts.csv") if p.exists())
+    log(f"journal_tables: dataset counts from {counts_path}")
+    counts = pd.read_csv(counts_path)
     tables["appendix_dataset_counts"] = counts_table(counts)
     numbers.update(counts_numbers(counts))
 
@@ -1464,6 +1689,31 @@ def main(argv: list[str] | None = None) -> int:
                         "appendix_legal_reranker": "lllrrrrr"})
         numbers.update(o10_numbers(rows, by_seed))
         log(f"journal_tables: O10 seeds {list(by_seed)}: {len(rows)} rows")
+    zero_dir = args.zero_coverage
+    if all((zero_dir / f).exists() for f in ZERO_FILES.values()):
+        numbers.update(zero_numbers(zero_dir))
+        log(f"journal_tables: zero coverage from {zero_dir}")
+    else:
+        log(f"journal_tables: {zero_dir} incomplete, zero-coverage keys skipped")
+    sb_dir = args.subsets_budgets or args.corpus / "tables-perm100k-subsets-budgets"
+    sb = read_subset_budgets(sb_dir)
+    if sb is not None:
+        sb_rows = subset_budget_rows(sb)
+        tables["appendix_subsets_budgets"] = subset_budget_table(sb_rows)
+        aligned["appendix_subsets_budgets"] = "lr" + "r" * (tables["appendix_subsets_budgets"].shape[1] - 2)
+        numbers.update(subset_budget_numbers(sb_rows))
+        log(f"journal_tables: sources x budgets from {sb_dir}: {len(sb_rows)} comparisons")
+    else:
+        log(f"journal_tables: {sb_dir} incomplete, sources x budgets skipped")
+    qc_dir = args.question_clusters
+    if (qc_dir / "comparisons.csv").exists():
+        qc = qc_rows(qc_dir)
+        tables["appendix_question_clusters"] = qc_table(qc)
+        aligned["appendix_question_clusters"] = "lllrlll"
+        numbers.update(qc_numbers(qc, pd.read_csv(qc_dir / "clusters.csv")))
+        log(f"journal_tables: question clusters from {qc_dir}: {len(qc)} comparisons")
+    else:
+        log(f"journal_tables: {qc_dir} missing, question-cluster keys skipped")
     numbers.update(a1_numbers(args.a1_dir))
     numbers.update(a3_numbers(args.a3_stats))
     numbers.update(o9_numbers(args.o9_split, args.o9_pairs_log))

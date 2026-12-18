@@ -8,7 +8,11 @@
 
 \subsection{What a missed span means legally}\label{sec:disc-legal}
 
-\todo{A7: Table of 5--8 typical misses (span type, short example with its position in the contract, configuration that misses it, legal consequence of the miss, e.g.\ an exception for affiliates in an anti-assignment clause, a condition precedent, a carve-out from a liability cap, a definition that narrows a term, a cross-referenced notice period), confirmed by the legal expert (A4).}
+Character coverage counts every gold character alike, but a reviewer does not lose the same thing with each of them. A clause usually states a rule and then qualifies it, with an exception, a condition, a carve-out or a reference to another provision, and the qualification often comes last, where a passage boundary or the budget is most likely to cut it. Such a miss lowers $\Runique$ only by the length of the qualification, while the reviewer who reads the returned text sees a complete-looking rule and has no sign that anything is missing. Table~\ref{tab:disc-misses} shows examples from the logged runs at $B = 2500$ in which a configuration returns most of a gold span but not a single character of its qualification. The examples were found with simple lexical cues and chosen to cover different kinds of qualification, preferring those missed by fixed windows with reranking; they illustrate what a miss can mean, not how often each kind occurs, which is the question of Section~\ref{sec:res-types}. In each case the missing words change what the clause allows or requires: an assignment ban that in fact permits transfers to affiliates, a waiver of damages that does not reach gross negligence, a termination right that is conditional on paying a fee, a definition of material adverse effect that excludes general changes in law, and a renewal that either party may end on notice. A reader who relies on the returned passage could, in each case, reach a conclusion the contract does not support, with no reason to doubt it.
+
+\input{tables/discussion_misses}
+
+\todo{A4: confirm the consequences in Table~\ref{tab:disc-misses} with the legal expert; replace or drop examples the expert does not accept.}
 
 \todo{Link to Section~\ref{sec:res-types}: whether qualifications are lost more often than general rules, and for which configurations; whether expert ratings (Section~\ref{sec:expert}) follow $\Runique$.}
 
@@ -60,6 +64,7 @@ First stage & A sentence encoder trained for similarity (MPNet), alone; fusion w
 General reranker after a strong first stage & Do not add it. & MS MARCO after MPNet: \res{rrb-lbr-mpnet-max} to \res{rrb-lbr-mpnet-min}, in every source (Tables~\ref{tab:res-rerank}, \ref{tab:res-subsets}); the loss is entirely order (Fig.~\ref{fig:res-decomposition}). \\
 General reranker after a weak first stage & Expect a small gain at most, and only on commercial contracts; give it a deep list. It cannot repair a missed document. & Gain at most \res{rrb-lbr-max}; BM25 on MAUD \res{sub-maud-bm25-rra-diff}; \res{rr-lbr-legalbert-a-missedcandidates} of the gold text never reaches the reranker after LEGAL-BERT; \res{lift-legalbert-share-min}--\res{lift-legalbert-share-max} of its reranked coverage comes from ranks 11--50 (App.~\ref{app:lift}). \\
 Legal reranker & Use after BM25 or the BM25+MPNet fusion, not after MPNet alone. & Legal $-$ none (held-out documents): BM25 \res{o10-lbr-bm25-ln-b2500-min} to \res{o10-lbr-bm25-ln-b2500-max}, BM25+MPNet \res{o10-lbr-hybmpnet-ln-b2500-min} to \res{o10-lbr-hybmpnet-ln-b2500-max}, MPNet \res{o10-lbr-mpnet-ln-b2500-max} to \res{o10-lbr-mpnet-ln-b2500-min} (Table~\ref{tab:res-legal-reranker}). \\
+Source and budget & Split with A and leave out the general reranker after MPNet in every source and from $B = 500$ to $B = 5000$; after a weak first stage the reranker pays off significantly only on the commercial contracts of the CUAD part. & A $-$ Fixed for MPNet: \res{sbud-mpnet-a-min} to \res{sbud-mpnet-a-max} over 4 sources $\times$ 3 budgets, significant in \res{sbud-mpnet-a-nsigpos} of \res{sbud-mpnet-a-n} (all but PrivacyQA, \res{n-docs-privacyqa} documents); reranking with A after MPNet \res{sbud-mpnet-rra-min} to \res{sbud-mpnet-rra-max}, significantly negative in \res{sbud-mpnet-rra-nsigneg} of \res{sbud-mpnet-rra-n}; after BM25, LEGAL-BERT or BM25+LEGAL-BERT significantly positive in \res{sbud-weak-rr-lbrcuad-nsigpos} of \res{sbud-weak-rr-lbrcuad-n} settings on the CUAD part and \res{sbud-weak-rr-other-nsigpos} of \res{sbud-weak-rr-other-n} on ContractNLI, MAUD and PrivacyQA (App.~\ref{app:subsets-budgets}). \\
 \midrule
 \multicolumn{3}{@{}l}{\emph{Review of an identified contract (standalone CUAD)}} \\
 Configuration & Fuse BM25 with MPNet and rerank. & Best at all \res{bestrerank-cuad} depths (Table~\ref{tab:res-best}); reranking helps in all \res{rrb-cuad-npos} settings, \res{rrb-cuad-min} to \res{rrb-cuad-max} (Table~\ref{tab:res-rerank}). \\
@@ -77,7 +82,6 @@ Newer models & \todo{O7: BGE, E5, GTE and bge-reranker-v2-m3.} & \\
 Legal encoders & \todo{O9: whether a legally trained encoder should replace MPNet, per scope.} & \\
 Qualifications & \todo{A1: configurations that lose exceptions and conditions.} & \\
 Expert & \todo{A4: whether the recommended configurations give usable passages.} & \\
-Document type & \todo{Per source of LegalBench-RAG at $B \in \{500, 2500, 5000\}$; src.eval.subsets gives $B = 2500$ only.} & \\
 \bottomrule
 \end{tabular}
 \end{table}

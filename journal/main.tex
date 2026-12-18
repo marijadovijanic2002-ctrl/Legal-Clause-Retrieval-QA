@@ -150,6 +150,28 @@ Table~\ref{tab:app-scope} gives $\Runique$ at $B = 2500$ before reranking in bot
 \input{tables/appendix_splitter_intervals}
 \end{table}
 
+\section{Results per source across budgets}\label{app:subsets-budgets}
+
+Table~\ref{tab:app-subsets-budgets} repeats the per-source analysis of LegalBench-RAG (Table~\ref{tab:res-subsets}) at $B = 500$, 2500 and 5000: A minus fixed windows without reranking (A$-$F) and the effect of reranking with A (RR), per first stage. Intervals and tests use the documents of each source, and Holm runs, at each budget, over all sources and first stages of a kind of comparison.
+
+\begin{table}[htbp]
+\caption{LegalBench-RAG per source and budget, $\Runique$: A minus fixed windows without reranking (A$-$F) and reranking with A minus no reranking (RR), per first stage (* significant after Holm, sign-flip test over the documents of the source, 100{,}000 permutations).}
+\label{tab:app-subsets-budgets}
+\centering\scriptsize
+\resizebox{\textwidth}{!}{\input{tables/appendix_subsets_budgets}}
+\end{table}
+
+\section{Sensitivity to repeated questions}\label{app:question-clusters}
+
+Table~\ref{tab:app-question-clusters} gives, for the main comparisons at $B = 2500$, the 95\% interval of the main analysis (documents resampled), with question clusters resampled, and with documents and question clusters resampled together (crossed bootstrap); the definitions are in Section~\ref{sec:statistics}.
+
+\begin{table}[htbp]
+\caption{Main comparisons at $B = 2500$ ($\Runique$): mean paired difference and 95\% bootstrap intervals resampling documents (main analysis), question clusters, and both (crossed); * significant after Holm (documents: as in the main tables; questions: sign-flip test over question clusters; crossed: bootstrap $p$-value; for these two, Holm over the 20 comparisons of each kind).}
+\label{tab:app-question-clusters}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\input{tables/appendix_question_clusters}
+\end{table}
+
 \section{Standard IR metrics}\label{app:ir}
 
 Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the right document in the top 10 (O6). Neither measure corrects for overlap, and at a fixed depth both favour long passages: B or C has the highest graded nDCG@10 in \res{irtop-lbr-long} of \res{irtop-lbr-n} settings on LegalBench-RAG and \res{irtop-cuad-long} of \res{irtop-cuad-n} on CUAD, while at an equal character budget A is ahead (Section~\ref{sec:res-overall}). They therefore do not change a conclusion about splitters. Document recall explains the weakness of LEGAL-BERT in corpus scope: BM25 places the right contract of a LegalBench-RAG question in its top 10 in \res{irdoc-lbr-bm25-min}--\res{irdoc-lbr-bm25-max} of the queries and MPNet in \res{irdoc-lbr-mpnet-min}--\res{irdoc-lbr-mpnet-max}, but LEGAL-BERT only in \res{irdoc-lbr-legalbert-min}--\res{irdoc-lbr-legalbert-max} (range over splitters). In document scope document recall is one by construction. The full table with binary nDCG and MRR is in the repository (\texttt{appendix\_ir\_metrics}).

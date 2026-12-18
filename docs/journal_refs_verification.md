@@ -2,7 +2,7 @@
 
 Provereno 18. 12. 2026. Za svaki ključ: izvor koji je otvoren i šta je potvrđeno. „Crossref“ znači `https://api.crossref.org/works/<DOI>` (ili `https://doi.org/<DOI>` sa `Accept: application/x-bibtex`); „OpenAlex“ znači `https://api.openalex.org/works/https://doi.org/<DOI>` (sažetak iz `abstract_inverted_index`). Unosi iz ACL Anthology-ja prate njihov `.bib`, a NeurIPS unosi `.bib` sa proceedings.neurips.cc. Unosi iz O12 (2025–2026) provereni su ranije, vidi [o12_srodni_radovi.md](o12_srodni_radovi.md).
 
-Provera ključeva: svi `\cite*` ključevi iz `journal/**/*.tex` postoje u `journal/refs.bib` (75 unosa, bez duplikata; nekorišćen je samo `qu2024`, zamenjen sa `qu2025semantic`). Probni bibtex sa `sn-basic.bst` prolazi bez upozorenja.
+Provera ključeva: svi `\cite*` ključevi iz `journal/**/*.tex` postoje u `journal/refs.bib` (97 unosa posle druge A5 runde, bez duplikata; nekorišćen je samo `qu2024`, zamenjen sa `qu2025semantic`). Probni bibtex sa `sn-basic.bst` (`\nocite{*}`, natbib) prolazi bez upozorenja; ceo `main.tex` se lokalno ne prevodi (nema `cuted.sty`).
 
 ## Skupovi podataka
 
@@ -63,9 +63,43 @@ Kandidati su nađeni Crossref pretragom sa `filter=issn:1572-8382` (pojmovi retr
 | `wiggers2024lererag` | https://ebooks.iospress.nl/doi/10.3233/FAIA241284, Crossref (sažetak) | JURIX 2024, FAIA 395, str. 404–406; proširuje okvir relevantnosti van Opijnen i Santos na RAG |
 | `wehnert2024hybrid` | https://ebooks.iospress.nl/doi/10.3233/FAIA241245, Crossref (sažetak) | JURIX 2024, FAIA 395, str. 191–203; graf znanja japanskog Građanskog zakonika + tekst za COLIEE zadatak 3 |
 | JURIX 2024 urednici | https://ebooks.iospress.nl/volume/legal-knowledge-and-information-systems-jurix-2024-the-thirty-seventh-annual-conference-brno-czech-republic-11-13-december-2024 | Savelka, Harasta, Novotná, Míšek; FAIA 395, 2024 |
+| JURIX 2025 urednici | Crossref 10.3233/FAIA416; https://ebooks.iospress.nl/doi/10.3233/FAIA251618 (FAIA 416) | Markovich, Di Caro, Rapp, Schifanella; FAIA 416, 2025 |
+| JURIX 2026 urednici | https://ebooks.iospress.nl/volume/legal-knowledge-and-information-systems-jurix-2026-the-thirty-ninth-annual-conference-toulouse-france-8-10-december-2026 | Westermann, Mailly; FAIA 436, 2026 |
+
+### Druga A5 runda (18. 12. 2026)
+
+Kandidati iz Crossref pretrage (`filter=issn:1572-8382`, od 2024) i OpenAlex pretrage po izvoru (ICAIL `S4306419144`, FAIA `S4210201731`, 2023–2026). Metapodaci iz Crossref-a (`api.crossref.org/works/<DOI>`), strane JURIX radova iz `citation_firstpage`/`citation_lastpage` na ebooks.iospress.nl; sažeci iz OpenAlex-a, a gde ih tamo nema sa Springer stranice (WebFetch) ili arXiv-a.
+
+| Ključ | Provereno na | Potvrđeno (iz sažetka) |
+| --- | --- | --- |
+| `mori2025` (ispravka) | Crossref 10.1145/3769126.3769205, OpenAlex (sažetak) | Bio je citiran kao arXiv:2506.12895; recenzirana verzija je ICAIL 2025, str. 114–128. Pretraga pasusa iz presuda CJEU; BM25 jak osnovni model, fino podešen gusti model ga pretiče |
+| `sovrano2025discolqa` | Crossref, OpenAlex (sažetak) | AI&Law 33(2):323–359, 2025 (online 10. 1. 2024); zero-shot QA nad propisima EU; pretraga samo nad elementarnim jedinicama diskursa (EDU) daje najbolje F1, NDCG i MRR; skup Q4EU |
+| `vandijck2026annotation` | Crossref, OpenAlex (sažetak) | AI&Law 34(1):191–226, 2026 (online 12. 11. 2024); anotacija odredbi EU propisa (Definitions, References, IF-THEN, Exceptions, Scope, Hierarchy, Deontic Clauses, uloge); slaganje zavisi od zadatka i načina merenja i raste posle revizije |
+| `sheik2025sbd` | Crossref; Springer stranica (WebFetch) | AI&Law 33(2):519–549, 2025 (online 14. 3. 2024); detekcija granica rečenica u engleskim pravnim tekstovima, hibrid CNN + CRF, bolji od CRF osnove i otvorenih biblioteka |
+| `khoja2026contractcheck` | Crossref, OpenAlex (sažetak) | AI&Law 34(3):881–922, 2026 (online 13. 5. 2025); ContractCheck: preduslovi klauzula ugovora o kupoprodaji udela kodirani u FOL, SMT solver nalazi sukobljene klauzule |
+| `colombo2025legissearch` | Crossref, OpenAlex (sažetak) | AI&Law, online 6. 10. 2025, bez volumena; relevantna pravila mogu biti skrivena u članovima do kojih se stiže preko citata i upućivanja; property graph italijanskih zakona + LLM + embeddinzi |
+| `olsen2026pincite` | Crossref; Springer stranica (WebFetch) | AI&Law, online 7. 1. 2026, bez volumena; preporuka na nivou pasusa (pincite) umesto celih presuda, sudska praksa CJEU, model na embeddinzima |
+| `bakker2025semantic` | Crossref, OpenAlex (sažetak) | AI&Law, online 24. 3. 2025, bez volumena; 2.335 rečenica sa pravnim semantičkim ulogama (Flint); fino podešeni domenski modeli bolji od promptovanih LLM-ova |
+| `benchcapon1992isomorphism` | Crossref; Springer stranica (WebFetch) | AI&Law 1(1):65–86, 1992; izomorfizam: jasno preslikavanje između baze znanja i izvornih pravnih tekstova |
+| `prakken2015lawlogic` | Crossref (metapodaci); preprint sa stranice autora https://webspace.science.uu.nl/~prakk101/pubs/ReviewLogicAndLawRevised.pdf (sažetak i odeljak „Exceptions and hierarchies“, deo o teretu dokazivanja) | Artificial Intelligence 227:214–245, 2015; odvajanje opštih pravila i izuzetaka kao često strukturno obeležje propisa i prvi razlog za nemonotonu logiku u AI&Law; izuzetak kao uslov „unless exception“ ili kao prioritet; teret dokazivanja za izuzetke se razlikuje |
+| `sergot1986bna` | Crossref (sa kratkim sažetkom); navedeno i u Prakken i Sartor 2015 | CACM 29(5):370–386, 1986; formalizacija British Nationality Act kao logičkog programa |
+| `governatori2005ruleml` | Crossref (sa sažetkom) | IJCIS 14(2–3):181–216, 2005; praćenje izvršenja ugovora traži logički opis deontičkih i defeasible aspekata pravnog jezika; proširenje RuleML-a |
+| `sisodiya2023paragraph` | Crossref, OpenAlex (sažetak) | ICAIL 2023, str. 452–456; informacija na nivou pasusa bolje razlikuje presude od osnove na nivou dokumenta (indijski Vrhovni sud) |
+| `brugger2023multilegalsbd` | Crossref (naslov + podnaslov), OpenAlex (sažetak) | ICAIL 2023, str. 42–51; MultiLegalSBD, 130.000 rečenica na 6 jezika; postojeći SBD modeli slabi na pravnim podacima |
+| `servantez2023olg` | Crossref, OpenAlex (sažetak) | ICAIL 2023, str. 267–276; Obligation Logic Graph: obaveze i zavisnosti među njima iz odredbi ugovora; skup Contract-OLG (1.876 odredbi) |
+| `panarelli2025unfair` | Crossref, OpenAlex (sažetak) | ICAIL 2025, str. 139–149; promptovani LLM-ovi prema fino podešenim BERT modelima za nepravične klauzule u uslovima korišćenja |
+| `mumford2025goldilocks` | Crossref, OpenAlex (sažetak) | ICAIL 2025, str. 434–438; za izdvajanje konteksta citata u presudama ESLJP postoji „Goldilocks“ prozor na nivou pasusa |
+| `garneau2024pincites` | Crossref, OpenAlex (sažetak); ebooks.iospress.nl (strane) | JURIX 2024, FAIA 395, str. 282–287; pretraga citiranih pasusa CJEU, mreža citata na nivou predmeta + tekst na nivou pasusa |
+| `ecobichon2025exceptions` | Crossref, OpenAlex (sažetak); ebooks.iospress.nl (strane) | JURIX 2025, FAIA 416, str. 392–394; prioritizovana default logika za pravna pravila i izuzetke, alat za praktičare |
+| `zilli2025definitions` | Crossref, OpenAlex (sažetak); ebooks.iospress.nl (strane) | JURIX 2025, FAIA 416, str. 251–262; pronalaženje i generisanje zakonskih definicija (EU, Italija), RAG uz hijerarhiju izvora |
+| `dequeiroz2026graph` | Crossref, OpenAlex (sažetak); ebooks.iospress.nl (strane) | JURIX 2026, FAIA 436, str. 157–168; razdvaja doprinos grafa pretrazi i generisanju; graf podiže Hits@10 dokaza, ne i kvalitet odgovora jakog generatora (korekcija za višestruka poređenja) |
+| `vishnuprabha2026semantic` | Crossref, OpenAlex (sažetak); ebooks.iospress.nl (strane i imena autora) | JURIX 2026, FAIA 436, str. 722–733; prednost BM25 nad fino podešenim bi-enkoderom zavisi od leksičkog preklopa i veličine skupa kandidata; hibrid jednak ili bolji; upareni testovi |
+| `mohanty2026dlkg` | Crossref, OpenAlex (sažetak); ebooks.iospress.nl (strane) | JURIX 2026, FAIA 436, str. 494–506; sloj tipizovanih upućivanja između propisa u grafu znanja ne daje merljiv dobitak na nemačkoj pretrazi propisa, sloj citata iz presuda daje |
 
 ## Nije provereno ili nije uključeno
 
 - Volumen i strane za `li2026berttsr`, `alshehri2026ukstatute` i `li2026legalmalr` još ne postoje (online first); dopuniti pre slanja.
 - Governatori i dr. 2018 (AI&Law 26:377–409, pametni ugovori) je pročitan, ali nije uključen: sažetak je o jezicima za pametne ugovore, a ne o pravilu i izuzetku.
 - COLIEE pregledi u The Review of Socionetwork Strategies (2021, 2023, 2025) postoje (Crossref), ali su citirani ICAIL pregledi.
+- Volumen i strane za `colombo2025legissearch`, `olsen2026pincite` i `bakker2025semantic` još ne postoje (online first); dopuniti pre slanja.
+- Pročitani, ali neuključeni (druga runda): Thenmozhi i dr. 2025 (graf znanja, indijsko pravo), Mentzingen i dr. 2025 (presedani, ADA embeddinzi), Do i dr. 2025 (R2GQA, vijetnamski propisi), Dal Pont i dr. ICAIL 2025 (obaveze u GDPR/DSA/AI Act), Libal i dr. ICAIL 2025 (anotacije za tumačenje zakona), Darji i dr. ICAIL 2023 (nemačka upućivanja), Nguyen i Satoh JURIX 2024 (ConsRAG), de Martim JURIX 2025/2026 (SAT-Graph RAG, Probability Isolation), Gordon, Prakken i Walton 2007 (Carneades; sažetak nije bio dostupan, ScienceDirect 403).

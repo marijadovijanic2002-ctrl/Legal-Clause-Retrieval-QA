@@ -27,7 +27,7 @@ Poslednja provera: 18. 12. 2026.
 | O11 | Analiza grešaka | Janko i Matija | Uzorak spreman; čeka anotaciju uzroka |
 | A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | Nije počelo |
 | O12 | Novi srodni radovi | Janko i Dražen | Nacrt gotov; tim proverava |
-| A5 | Pozicioniranje u AI and Law | Janko i Dražen | Nije počelo |
+| A5 | Pozicioniranje u AI and Law | Janko i Dražen | Skoro gotovo: 1–3 urađeni, 4 čeka konačne rezultate |
 | A6 | Vodič za praksu | Matija i Dražen | Nacrt iz gotovih rezultata (tabela `tab:disc-guide`); redovi za O7, O9, A1, A4 čekaju |
 | A7 | Šta propust znači pravno | Janko i Dražen | Čeka A4, O11 |
 | A8 | Ograničenja i etika | Matija i Dražen | Nije počelo |
@@ -158,10 +158,10 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 3. Beleška za svaki rad (šta radi, po čemu se razlikujemo).
 
 ### A5 · Pozicioniranje u AI and Law literaturi
-- [ ] 1. Radovi iz samog časopisa 2024–2026.
-- [ ] 2. COLIEE, JURIX, ICAIL.
-- [ ] 3. Veza sa pravnim zaključivanjem.
-- [ ] 4. Tri doprinosa na kraju odeljka 2.
+- [x] 1. Radovi iz samog časopisa 2024–2026: 12 radova iz AI and Law 2024–2026 (7 novih u drugoj rundi, uz klasične Bench-Capon i Coenen 1992 i Prakken i Sartor 1996) u `journal/sections/related_work.tex`; provera u `docs/journal_refs_verification.md` (odeljak A5).
+- [x] 2. COLIEE, JURIX, ICAIL: COLIEE 2023 i 2025, ICAIL 2017–2025 (8 radova, `mori2025` prebačen sa arXiv-a na ICAIL 2025) i JURIX 2024–2026 (9 radova); isti fajlovi.
+- [x] 3. Veza sa pravnim zaključivanjem: novi pododeljak „Rules, exceptions and qualifications in legal reasoning“ (`sec:related-reasoning`): pravilo i izuzetak, prioriteti, teret dokazivanja, defeasible i deontički opis ugovora, anotacija definicija, upućivanja i izuzetaka.
+- [~] 4. Tri doprinosa na kraju odeljka 2: „What is new“ sada imenuje najbliže radove i razliku za svaki doprinos; uskladiti sa konačnim rezultatima (TODO u tekstu), uvod nije menjan jer se doprinosi poklapaju.
 
 ### A6 · Vodič za praksu
 - [~] 1. Tabela preporuka: nacrt `journal/sections/discussion.tex` (`tab:disc-guide`), samo iz gotovih rezultata; redovi za O7, O9, A1, A4 i tip dokumenta pri tri budžeta su TODO.
@@ -169,12 +169,12 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [~] 3. Redosled evaluacije: isti odeljak; koraci za O7/O9 i A3 su TODO.
 
 ### A7 · Šta propust znači pravno
-- [ ] 1. Tabela 5–8 propusta i posledica.
+- [~] 1. Tabela 5–8 propusta i posledica: `python -m src.eval.miss_examples --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed --out runs/a7-miss-examples --latex-out ../journal/tables/discussion_misses.tex` (log `runs/a7-miss-examples.log`); 7 primera (izbor po leksičkim znacima, ilustracija, ne A1 tipologija) u `journal/tables/discussion_misses.tex`, uvod u `journal/sections/discussion.tex` (odeljak 8.1). Kolona posledica je čitanje autora; čeka pravnika (A4, korak 2).
 - [ ] 2. Provera sa pravnikom.
 
 ### A8 · Ograničenja i etika
-- [ ] 1. Ograničenja (jezik, uzorak, poverljivost, lažna sigurnost).
-- [ ] 2. Sistem nije pravni savet; ne meri se tačnost odgovora.
+- [x] 1. Ograničenja (jezik, uzorak, poverljivost, lažna sigurnost): `journal/sections/limitations.tex`. Udeo upita sa R_unique = 0 kod preporučene konfiguracije: `python -m src.eval.zero_coverage` → `runs/zero-coverage/` (log `runs/zero-coverage.log`). Osetljivost na ponovljena pitanja: `python -m src.eval.question_clusters` → `runs/question-clusters/` (log `runs/question-clusters.log`), u `methods.tex` i prilogu `app:question-clusters`; na CUAD-u rerank posle MPNet i BM25+MPNet više nije značajan (CLAUDE.md, Odluke). Distraktori i dužine: `python -m src.eval.dataset_counts --out ...` → `runs/paper2-corpus/dataset_counts_lengths.csv`. Po izvoru pri B ∈ {500, 2500, 5000}: `runs/paper2-corpus/tables-perm100k-subsets-budgets/`, prilog `app:subsets-budgets`. Tabele i ključevi: `runs/journal-tables-v7`.
+- [x] 2. Sistem nije pravni savet; ne meri se tačnost odgovora: `journal/sections/limitations.tex` (Not legal advice, What is not measured).
 
 ### O13 · Reproduktivnost
 - [ ] 1. Javni repozitorijum sa runovima i skriptama.

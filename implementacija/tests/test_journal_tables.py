@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -128,6 +129,23 @@ def test_counts_and_numbers_file(tmp_path):
     assert r"\providecommand{\res}[1]" in text and r"\@namedef{res@n-queries-maud}{1,676}" in text
     jt.write_keys(tmp_path / "keys.md", n)
     assert "| `n-docs-privacyqa` | 7 | documents in PrivacyQA |" in (tmp_path / "keys.md").read_text()
+
+
+def test_counts_with_lengths():
+    counts = pd.DataFrame([
+        {"dataset": "legalbenchrag", "source": "all", "n_queries": 6889, "n_documents": 714, "corpus_distractors": 713,
+         "document_distractors": 0, "mean_doc_chars": 111630.6, "mean_span_chars": 466.7},
+        {"dataset": "cuad", "source": "all", "n_queries": 6702, "n_documents": 510, "corpus_distractors": 509,
+         "document_distractors": 0, "mean_doc_chars": 52563.0, "mean_span_chars": 262.0},
+    ] + [{"dataset": "legalbenchrag", "source": s, "n_queries": 1, "n_documents": 1, "corpus_distractors": 713,
+          "document_distractors": 0, "mean_doc_chars": 10.0, "mean_span_chars": 5.0}
+         for s in ("legalbenchrag_contractnli", "legalbenchrag_cuad", "legalbenchrag_maud", "legalbenchrag_privacy_qa")])
+    table = jt.counts_table(counts)
+    assert list(table.columns) == ["source", "queries", "documents", "distractors (corpus)", "distractors (document)",
+                                   "doc. chars", "span chars"]
+    n = jt.counts_numbers(counts)
+    assert n.values["n-distractors-lbr-corpus"] == "713" and n.values["n-distractors-cuad-document"] == "0"
+    assert n.values["doc-chars-lbr"] == "111,631" and n.values["span-chars-cuad"] == "262"
 
 
 def test_numbers_reject_conflicting_keys():
@@ -431,3 +449,70 @@ def test_o9_dev_numbers_use_completed_runs_only(tmp_path):
     with pytest.raises(ValueError):
         jt.o9_dev_numbers(tmp_path, logged.append)
     assert jt.o9_dev_numbers(tmp_path / "missing", logged.append).values["o9-dev-nseeds-done"] == "0"
+
+
+def test_zero_numbers(tmp_path):
+    for dataset, (chunking, retriever, rerank) in jt.RECOMMENDED.items():
+        rows = [{"dataset": dataset, "source": src, "chunking": c, "retriever": retriever, "rerank": rr,
+                 "depth": b, "n_queries": 100, "n_zero": nz, "share_zero": nz / 100, "mean_recall_unique": 0.3}
+                for src in ("all", "legalbenchrag_maud") for b in (500, 2500)
+                for c, rr, nz in ((chunking, rerank, 40 if b == 2500 else 60), ("naive", not rerank, 30))]
+        pd.DataFrame(rows).to_csv(tmp_path / jt.ZERO_FILES[dataset], index=False)
+    n = jt.zero_numbers(tmp_path)
+    assert n.values["zero-lbr-rec"] == "40\\%" and n.values["zero-lbr-rec-b500"] == "60\\%"
+    assert n.values["zero-cuad-rec-n"] == "40" and n.values["zero-lbr-rec-maud"] == "40\\%"
+    assert n.values["zero-cuad-min"] == "30\\%"
+
+
+def test_subset_budget_rows_table_numbers():
+    recs = []
+    for b in jt.SUBSET_BUDGETS:
+        for source in jt.SUBSET_SLUG:
+            for retriever in jt.RETRIEVERS:
+                recs.append({"family": "chunking", "source": source, "retriever": retriever, "chunking": np.nan,
+                             "baseline": "naive", "variant": "struct_a", "mean_diff": 0.05, "significant": "True",
+                             "budget": b})
+                for c in ("naive", "struct_a"):
+                    d = 0.02 if source == "legalbenchrag_cuad" else -0.01
+                    recs.append({"family": "rerank", "source": source, "retriever": retriever, "chunking": c,
+                                 "baseline": False, "variant": True, "mean_diff": d,
+                                 "significant": str(source == "legalbenchrag_cuad"), "budget": b})
+    df = pd.DataFrame(recs)
+    df["significant"] = jt.as_bool(df["significant"])
+    df["chunking"] = df["chunking"].fillna("")
+    rows = jt.subset_budget_rows(df)
+    t = jt.subset_budget_table(rows)
+    assert len(t) == 12 and list(t["source"])[:3] == ["ContractNLI"] * 3 and list(t["B"])[:3] == [500, 2500, 5000]
+    assert t.iloc[0]["A$-$F MPNet"] == "+0.050*" and t.iloc[0]["RR MPNet"] == "$-$0.010"
+    n = jt.subset_budget_numbers(rows)
+    assert n.values["sbud-mpnet-a-nsigpos"] == "12" and n.values["sbud-weak-rr-lbrcuad-nsigpos"] == "18"
+    assert n.values["sbud-weak-rr-other-nsigpos"] == "0" and n.values["sbud-maud-bm25-rr-a-b500-diff"] == "$-$0.010"
+
+
+def test_question_cluster_table_and_numbers(tmp_path):
+    recs = []
+    for dataset in ("legalbenchrag", "cuad"):
+        for retriever in jt.RETRIEVERS:
+            for fam, chunking, rerank in (("chunking", "", False), ("chunking", "", True), ("rerank", "naive", ""),
+                                          ("rerank", "struct_a", "")):
+                r = {"dataset": dataset, "family": fam, "retriever": retriever, "chunking": chunking,
+                     "rerank": rerank, "mean_diff": 0.05}
+                lost = dataset == "cuad" and fam == "rerank"
+                for s in ("main", "doc", "question", "twoway"):
+                    q = s in ("question", "twoway") and lost
+                    r.update({f"{s}_ci_low": -0.01 if q else 0.01, f"{s}_ci_high": 0.1, f"{s}_significant": not q,
+                              f"{s}_excludes_zero": not q})
+                    if s != "main":
+                        r[f"{s}_p_holm"] = 0.5 if q else 0.001
+                recs.append(r)
+    pd.DataFrame(recs).to_csv(tmp_path / "comparisons.csv", index=False)
+    clusters = pd.DataFrame({"dataset": ["cuad"] * 41 + ["legalbenchrag"] * 17,
+                             "source": ["cuad"] * 41 + ["legalbenchrag_contractnli"] * 17})
+    df = jt.qc_rows(tmp_path)
+    t = jt.qc_table(df)
+    assert len(t) == 40 and t.iloc[0]["comparison"] == "A $-$ Fixed" and t.iloc[0]["questions"].endswith("*")
+    n = jt.qc_numbers(df, clusters)
+    assert n.values["qc-nclusters-cuad"] == "41" and n.values["qc-nclusters-contractnli"] == "17"
+    assert n.values["qc-n-main-sig"] == "40" and n.values["qc-n-question-lost"] == "10"
+    assert n.values["qc-cuad-rr-n-question-sig"] == "0" and n.values["qc-lbr-a-n-twoway-sig"] == "10"
+    assert n.values["qc-cuad-mpnet-rr-a-question-ci"] == "[$-$0.010, 0.100]"
