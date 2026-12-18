@@ -114,11 +114,88 @@
 \section{Manual check of parser boundaries}\label{app:boundaries}
 \todo{O8.3: sample, instructions, precision and recall of boundaries per sub-collection.}
 
+\section{Results in the other retrieval scope}\label{app:scope}
+
+Table~\ref{tab:app-scope} gives $\Runique$ at $B = 2500$ before reranking in both scopes for fixed windows and A. LegalBench-RAG is reported in corpus scope in the main text and standalone CUAD in document scope (Section~\ref{sec:collections}). In corpus scope every standalone CUAD query of a category has the same text and the same ranking over \res{docs-cuad} contracts, so its corpus-scope scores measure chance rather than retrieval.
+
+\begin{table}[htbp]
+\caption{$\Runique$ at $B = 2500$, first stage, in corpus (cor) and document (doc) scope, for fixed windows and A.}
+\label{tab:app-scope}
+\centering\footnotesize
+\input{tables/appendix_scope}
+\end{table}
+
+\section{Splitter comparisons with intervals}\label{app:intervals}
+
+\begin{table}[htbp]
+\caption{Each splitter minus fixed windows, $\Runique$ at $B = 2500$, first stage: mean paired difference (* significant after Holm), 95\% document-level bootstrap interval and Holm-adjusted $p$-value (sign-flip test with 100{,}000 permutations).}
+\label{tab:app-intervals}
+\centering\scriptsize
+\input{tables/appendix_splitter_intervals}
+\end{table}
+
 \section{Standard IR metrics}\label{app:ir}
-\todo{O6: nDCG@10, MRR@10 and document-level recall for the main configurations; mention in the text only if they change a conclusion.}
+
+Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the right document in the top 10 (O6). Neither measure corrects for overlap, and at a fixed depth both favour long passages: B or C has the highest graded nDCG@10 in \res{irtop-lbr-long} of \res{irtop-lbr-n} settings on LegalBench-RAG and \res{irtop-cuad-long} of \res{irtop-cuad-n} on CUAD, while at an equal character budget A is ahead (Section~\ref{sec:res-overall}). They therefore do not change a conclusion about splitters. Document recall explains the weakness of LEGAL-BERT in corpus scope: BM25 places the right contract of a LegalBench-RAG question in its top 10 in \res{irdoc-lbr-bm25-min}--\res{irdoc-lbr-bm25-max} of the queries and MPNet in \res{irdoc-lbr-mpnet-min}--\res{irdoc-lbr-mpnet-max}, but LEGAL-BERT only in \res{irdoc-lbr-legalbert-min}--\res{irdoc-lbr-legalbert-max} (range over splitters). In document scope document recall is one by construction. The full table with binary nDCG and MRR is in the repository (\texttt{appendix\_ir\_metrics}).
+
+\begin{table}[htbp]
+\caption{Graded nDCG@10 per splitter (columns Fixed to C) and recall of the right document in the top 10 for fixed windows (docR F) and A (docR A), per first stage, with and without reranking.}
+\label{tab:app-ir}
+\centering\scriptsize\setlength{\tabcolsep}{3.5pt}
+\input{tables/appendix_ir_compact}
+\end{table}
+
+\section{Reranker lift from deep candidates}\label{app:lift}
+
+\begin{table}[htbp]
+\caption{Share of reranked $\Runique$ covered only by passages whose first-stage rank was 11 to 50, per collection, splitter and first stage, at $k = 5$, $k = 10$ and $B = 2500$.}
+\label{tab:app-lift}
+\centering\footnotesize
+\input{tables/appendix_rerank_lift_compact}
+\end{table}
 
 \section{Results per CUAD category}\label{app:cuad}
-\todo{A2: full table.}
+
+Table~\ref{tab:app-cuad} gives, per CUAD category, the mean effect of reranking with fixed windows and with A and the mean effect of A against fixed windows, each over the five first stages, with the number of first stages where the effect is significantly positive and negative. Intervals and tests use only the contracts of the category, and Holm's correction runs over the 41 categories of each comparison. Table~\ref{tab:app-template-categories} gives the same for the query-template ablation of Section~\ref{sec:res-template}, over the ten settings of fixed windows and A with five first stages.
+
+\begin{table}[p]
+\caption{Per CUAD category, $\Runique$ at $B = 2500$: mean effect over five first stages (significantly positive / negative first stages in parentheses).}
+\label{tab:app-cuad}
+\centering\scriptsize
+\input{tables/appendix_cuad_categories_compact}
+\end{table}
+
+\begin{table}[p]
+\caption{Query-template ablation per CUAD category, $\Runique$ at $B = 2500$: mean over ten settings of reranking with the original question and with the ``Details'' part only (each against the first stage), and of the difference between the two (significantly positive / negative settings in parentheses).}
+\label{tab:app-template-categories}
+\centering\scriptsize\setlength{\tabcolsep}{2.5pt}
+\input{tables/appendix_template_categories_compact}
+\end{table}
+
+\section{Definitions and cross-references}\label{app:expansion}
+
+Tables~\ref{tab:app-expansion-cuad} and~\ref{tab:app-expansion-lbr} give the effect of adding definitions, referenced provisions or both on $\Runique$ at $B = 2500$ per setting; for CUAD also the query-weighted effect of definitions without the four preamble categories. Table~\ref{tab:app-expansion-categories} gives the effect per CUAD category. The run is preliminary (Section~\ref{sec:expansion}). \todo{Replace with the final A3 run.}
+
+\begin{table}[p]
+\caption{Expansion on standalone CUAD: definitions (defs), referenced provisions (refs) or both, minus no expansion, $\Runique$ at $B = 2500$.}
+\label{tab:app-expansion-cuad}
+\centering\scriptsize
+\input{tables/appendix_expansion_cuad}
+\end{table}
+
+\begin{table}[p]
+\caption{Expansion on LegalBench-RAG, as in Table~\ref{tab:app-expansion-cuad}.}
+\label{tab:app-expansion-lbr}
+\centering\scriptsize
+\input{tables/appendix_expansion_lbr}
+\end{table}
+
+\begin{table}[p]
+\caption{Expansion per CUAD category: mean effect over 30 settings (significantly positive / negative settings in parentheses); $^\dagger$ marks the four categories whose gold span lies in the preamble.}
+\label{tab:app-expansion-categories}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\input{tables/appendix_expansion_categories_compact}
+\end{table}
 
 \end{appendices}
 

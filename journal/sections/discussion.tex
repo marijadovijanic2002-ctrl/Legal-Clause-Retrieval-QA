@@ -1,5 +1,6 @@
-% Section 8: Discussion (plan: ~3 pages; A6, A7). Structured skeleton; only
-% results reported in this article may be used (A6).
+% Section 8: Discussion (plan: ~3 pages; A6, A7). Only results reported in this
+% article may be used (A6); every number is a \res{key} from tables/numbers.tex.
+% Parts that wait for A4, A7, O7, O9 and O10 are \todo.
 
 \section{Discussion: Legal Consequences and a Guide for Practice}\label{sec:discussion}
 
@@ -11,15 +12,28 @@
 
 \subsection{When the reranker helps, and why the question matters}\label{sec:disc-rerank}
 
-\todo{Discuss: the reranking effect depends on the first stage and on the collection (O3, O7, O10); its losses on CUAD come largely from the fixed question template (Section~\ref{sec:res-template}); a small sample reversed the CUAD conclusion (Section~\ref{sec:res-overall}); what the legal reranker changes. Implication: test a reranker against its own first stage on the full collection and with the questions users actually ask.}
+Whether the MS MARCO reranker helps depends on three things that a single benchmark number hides. The first is the first stage. On LegalBench-RAG, where questions name their contract and the first stage must find it among \res{docs-lbr} documents, reranking lowers the coverage of MPNet with every splitter and, with A, in every source, and raises that of BM25 and LEGAL-BERT, whose candidate lists contain little gold text to begin with (Section~\ref{sec:res-reranker}). The reranker cannot repair a first stage that misses the document, and it can damage one that finds it: for MPNet the loss is entirely a matter of order within the same top 50. The second is the collection and its size. On all \res{docs-cuad} contracts of CUAD in document scope reranking helps every first stage, while a sample whose CUAD queries came from one contract pointed the other way for \res{p1sample-rerank-cuad-nneg} of five retrievers (Section~\ref{sec:res-overall}); on LegalBench-RAG the gains for BM25 and LEGAL-BERT come from its CUAD part and vanish on ContractNLI and MAUD. A conclusion about rerankers in legal retrieval is therefore a conclusion about a first stage, a collection and a scope, and should be tested on the full collection rather than on a convenient sample.
+
+The third is the wording of the question. CUAD asks every question in the same template, ending with ``that should be reviewed by a lawyer''. Removing that sentence from the reranker's input alone raises its coverage in every setting and turns a loss into a gain in \res{tmplcat-losstogain} of \res{tmplcat-n} categories (Section~\ref{sec:res-template}). A general-purpose cross-encoder takes the request as a topic and prefers passages about lawyers, fees and disputes, which in a contract are typically boilerplate on governing law, arbitration and remedies, over the commercial clause the reviewer asked for. For a deployment this means that the reranker should see the substantive part of a request, and that a benchmark built from templated questions measures the template as well as the retriever. The categories that lose with either wording, price restrictions, most-favoured-nation clauses, change of control, revenue sharing and volume restrictions, are those in which the relevant clause is described by its commercial effect rather than by a recognisable phrase; they are the natural targets for a legally adapted reranker. \todo{O10: what the legal reranker and bge-reranker-v2-m3 change, especially for MPNet on LegalBench-RAG and for these categories. O7: whether a stronger first stage still loses with the reranker.}
+
+Implication: test a reranker against its own first stage, on the full collection, and with the questions users actually ask; report where its gain comes from (Figure~\ref{fig:res-decomposition}) rather than only its mean effect.
 
 \subsection{Structure, budget and context}\label{sec:disc-structure}
 
-\todo{Discuss: clause passages at an equal budget versus provisions and parent--child passages; why expansion with generic definitions spends the budget (Section~\ref{sec:res-types}); what a better expansion would need (term-specific definitions, stop-list, budget share).}
+Clause boundaries help when the comparison is fair. At an equal character budget, passages that follow the clauses of the parser (A) never cover significantly less gold text than fixed windows, cover significantly more for every first stage on CUAD and for the MPNet systems on LegalBench-RAG (Section~\ref{sec:res-overall}), and hold more gold text in the same number of candidate characters (Table~\ref{tab:res-candidates}). Larger units do not help in the same way. Whole provisions (B) keep almost every gold span intact (Figure~\ref{fig:res-fragmentation}) but spend the budget on the text around it, and the parent--child variant C stays below A even when its window is centred on the retrieved clause. Counted per passage, B and C look best, by candidate recall and by nDCG (Appendix~\ref{app:ir}); counted per character, they do not. The choice of measure therefore decides the comparison, and only distinct coverage at an equal budget corresponds to what a reader or a language model receives. Double credit adds to this: $R_k$ favours overlapping windows in every splitter comparison where it disagrees with $\Runique$ (Table~\ref{tab:res-double}).
+
+Adding context by rule did not help in the form tested. Definitions raise coverage on CUAD only because the definitions of ``Agreement'' and ``Party'' sit in the preamble, where four categories have their gold spans; elsewhere they lower coverage, and on LegalBench-RAG they never help (Section~\ref{sec:res-types}). Referenced provisions never raise coverage significantly and lower it significantly in \res{a3-cuad-refs-nneg} of \res{a3-cuad-refs-n} settings on CUAD. Both additions displace ranked passages within a fixed budget, so an addition must be more useful than the passage it displaces. A better expansion would add only definitions of terms that are specific to the clause, skip the generic terms of the agreement, and limit the share of the budget that additions may take; whether it then helps for definition and cross-reference spans is a question for the span-type analysis. \todo{A3: final rule for generic terms and the per-span-type result (A1).}
 
 \subsection{A guide for practice}\label{sec:disc-guide}
 
 \todo{A6, only from results in this article:
-Table: passage budget ($B \in \{500, 2500, 5000\}$) $\times$ document type (NDA, commercial contract, merger agreement, privacy policy) $\rightarrow$ recommended splitter, first stage and reranker, with $\Runique$ and interval.
-Rules for when not to add a reranker (O3, O10, Section~\ref{sec:res-template}).
-Order of evaluation for a new deployment: sentence encoder, fusion at the same depth, reranker, structure-aware chunking, definitions.}
+Table: passage budget ($B \in \{500, 2500, 5000\}$) $\times$ document type (NDA, commercial contract, merger agreement, privacy policy) $\rightarrow$ recommended splitter, first stage and reranker, with $\Runique$ and interval. Needs per-source levels at all three budgets (src.eval.subsets gives $B = 2500$ only) and the O7/O9/O10 models.}
+
+Provisional rules from the results so far:
+\begin{enumerate}
+\item Split at clause boundaries, with passages of the same length as the baseline (A). It is never significantly worse than fixed windows and often better, in every source of LegalBench-RAG and every CUAD category.
+\item Compare splitters at an equal character budget and with distinct coverage; passage counts and $R_k$ favour long or overlapping passages.
+\item Do not add the MS MARCO reranker to a first stage that already finds the right passages (MPNet on LegalBench-RAG), and do not expect it to repair a first stage that misses the document. Give it a deep candidate list and the substantive part of the request, not a fixed template.
+\item Do not add generic definitions or whole referenced provisions to retrieved passages within a fixed budget.
+\end{enumerate}
+\todo{Order of evaluation for a new deployment (sentence encoder, fusion at the same depth, reranker, structure-aware chunking, definitions), once O7, O9 and O10 are in.}

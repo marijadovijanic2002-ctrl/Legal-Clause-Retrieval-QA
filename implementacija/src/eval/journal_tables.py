@@ -1,7 +1,7 @@
 """Appendix tables and text numbers for the journal article, read only from run outputs.
 
     python -m src.eval.journal_tables --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed \\
-        --out runs/journal-tables-v2 --latex-out ../journal/tables
+        --out runs/journal-tables-v3 --latex-out ../journal/tables
 
 Each dataset comes from its main scope (LegalBench-RAG: corpus, CUAD:
 document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
@@ -33,6 +33,24 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
 - appendix_dataset_counts: queries and documents per source
   (``dataset_counts.csv`` of the corpus run).
 
+Main results (journal v3; each dataset from its main-scope run, stats_* from
+--stats-dir, i.e. 100,000 permutations):
+
+- results_best: best configuration by R_unique per dataset and depth, with
+  P_unique and whether R_k picks the same one.
+- results_double_credit, results_splitters, results_subsets,
+  appendix_splitter_intervals, appendix_scope: the second conference study's
+  tables rebuilt with paper_tables (nothing is written to icist_2/).
+- results_rerank: reranking effect on R_unique at B = 2500 per retriever and
+  splitter; results_candidate_budget: candidate recall of the first-stage
+  top 100 cut to 10,000 characters, splitter minus fixed windows.
+- appendix_ir_compact: graded nDCG@10 per splitter and document recall@10.
+- figures (PDF, single column of sn-jnl): figure_splitters and
+  figure_rerank_effect (differences with 95% intervals; filled = significant
+  after Holm), figure_budget (MPNet), figure_candidates,
+  figure_rerank_decomposition, figure_fragmentation and
+  figure_template_categories (A2, per category with and without the template).
+
 numbers.tex defines \\res{key} like icist_2/tables/numbers.tex; keys.md lists
 every key with its value and meaning. An existing, non-empty output folder is
 refused unless --overwrite is given (runs/ is never overwritten by default).
@@ -50,6 +68,7 @@ import numpy as np
 import pandas as pd
 
 from src.eval import cuad_categories as cc
+from src.eval import paper_tables as pt
 from src.eval.paper_tables import CHUNKING_NAMES, DATASET_NAMES, RETRIEVER_NAMES, plain, signed, write
 
 MAIN_SCOPE = {"legalbenchrag": "corpus", "cuad": "document"}
@@ -164,6 +183,8 @@ def category_table(doc_run: Path) -> pd.DataFrame:
 def category_numbers(table: pd.DataFrame) -> Numbers:
     n = Numbers()
     n.add("a2-ncats", str(len(table)), "A2: number of CUAD categories")
+    n.add("a2-min-category-queries", str(int(table["queries"].min())), "A2: queries in the smallest CUAD category")
+    n.add("a2-max-category-queries", str(int(table["queries"].max())), "A2: queries in the largest CUAD category")
     for name, key in (("rerank Fixed", "rrfixed"), ("rerank A", "rra"), ("A - Fixed", "afixed")):
         n.add(f"a2-{key}-negcats", str(int((table[f"{name} sig-"] > 0).sum())),
               f"A2: categories where '{name}' (R_unique, B=2500) is significantly negative for >=1 retriever")
@@ -326,6 +347,11 @@ def template_category_table(effects: pd.DataFrame) -> pd.DataFrame:
 def template_category_numbers(table: pd.DataFrame) -> Numbers:
     n = Numbers()
     n.add("tmplcat-n", str(len(table)), "A2 template: CUAD categories")
+    x, y = table[TEMPLATE_COMPARISONS["orig"][2]], table[TEMPLATE_COMPARISONS["details"][2]]
+    n.add("tmplcat-losstogain", str(int(((x < 0) & (y > 0)).sum())),
+          "A2 template: categories whose mean reranking effect is negative with the original question and positive with Details only")
+    n.add("tmplcat-gaintoloss", str(int(((x > 0) & (y < 0)).sum())),
+          "A2 template: categories whose mean reranking effect is positive with the original question and negative with Details only")
     for key, (_, _, label) in TEMPLATE_COMPARISONS.items():
         n.add(f"tmplcat-{key}-negcats", str(int((table[f"{label} sig-"] > 0).sum())),
               f"A2 template: categories where '{label}' is significantly negative in >=1 of 10 settings (Holm over categories)")
@@ -448,7 +474,488 @@ def expansion_category_numbers(table: pd.DataFrame) -> Numbers:
         for row in table.to_dict("records"):
             n.add(f"a3cat-{slug(row['category'])}-{mode}", signed(row[mode]),
                   f"A3: {row['category']}, mean {mode} effect over 30 settings (R_unique, B=2500)")
+        pre = table[table["category"].isin(PREAMBLE_CATEGORIES)][mode]
+        if len(pre):
+            n.add(f"a3cat-preamble-{mode}-min", signed(pre.min()), f"A3: smallest mean {mode} effect over the preamble categories")
+            n.add(f"a3cat-preamble-{mode}-max", signed(pre.max()), f"A3: largest mean {mode} effect over the preamble categories")
+        rest = table[~table["category"].isin(PREAMBLE_CATEGORIES)]
+        n.add(f"a3cat-rest-{mode}-poscats", str(int((rest[f"{mode} sig+"] > 0).sum())),
+              f"A3: non-preamble categories where {mode} is significantly positive in >=1 setting")
     return n
+
+
+# --- main results (journal v3) -------------------------------------------------
+# The tables of icist_2 are rebuilt with paper_tables' functions from the same
+# runs (nothing is written to icist_2/); the journal's own tables and figures
+# follow. Figures are drawn at the single-column text width of sn-jnl (31pc).
+
+JOURNAL_WIDTH = 5.1  # inches; sn-jnl single column: 31pc = 5.15 in
+SPLITTER_VARIANTS = ["rcts", "struct_a", "struct_b", "struct_c"]
+DEPTH_LABEL = {"k": "k = {}", "chars": "B = {}", "candidates": "n = {}"}
+
+
+def main_reader(runs: dict[str, Path], stats_dir: str) -> pt.Reader:
+    """Each dataset from its main-scope run; stats_* from ``stats_dir`` (100k permutations)."""
+    pt.STATS_DIR = stats_dir
+    return pt.reader({d: runs[s] for d, s in MAIN_SCOPE.items()})
+
+
+def config_name(best: str) -> str:
+    chunking, retriever, rerank = best.split("/")
+    return f"{CHUNKING_NAMES[chunking]}, {RETRIEVER_NAMES[retriever]}{' + rerank' if rerank == 'rerank' else ''}"
+
+
+def best_table(best: pd.DataFrame) -> pd.DataFrame:
+    """Best configuration by R_unique per dataset and depth (k and budget), and whether R_k picks the same."""
+    best = best[best["cut"].isin(["k", "chars"])]
+    rows = []
+    for ds in pt.DATASETS:
+        for row in best[best["dataset"] == ds].to_dict("records"):
+            rows.append({"dataset": pt.SHORT_NAMES[ds], "depth": DEPTH_LABEL[row["cut"]].format(row["depth"]),
+                         "configuration": config_name(row["best"]), r"$\Runique$": row["recall_unique"],
+                         r"$P^{\mathrm{unique}}$": row["precision_unique"],
+                         r"$R_k$ same": "yes" if str(row["same_best"]) == "True" else "no"})
+    return pd.DataFrame(rows)
+
+
+def best_numbers(best: pd.DataFrame) -> Numbers:
+    n = Numbers()
+    best = best[best["cut"].isin(["k", "chars"])]
+    for ds, rows in best.groupby("dataset"):
+        d = DS_SLUG[ds]
+        for row in rows.to_dict("records"):
+            n.add(f"bestpu-{d}-{row['cut']}-{row['depth']}", plain(row["precision_unique"]),
+                  "best configuration by R_unique: its P_unique")
+        n.add(f"bestsame-{d}", str(int(rows["same_best"].astype(str).eq("True").sum())),
+              "depths at which R_k picks the same best configuration as R_unique")
+        n.add(f"bestfirstmpnet-{d}", str(int(rows["best"].str.contains("/dense_generic/").sum())),
+              "depths at which the best configuration uses MPNet alone")
+    return n
+
+
+def effect_rows(stats: pd.DataFrame, family: str, budget: int = BUDGET, metric: str = "recall_unique") -> pd.DataFrame:
+    """stats_comparisons rows of one family at B = budget (splitters: against fixed windows, first stage)."""
+    s = stats[(stats["family"] == family) & (stats["cut"] == "chars") & (stats["depth"] == budget)
+              & (stats["metric"] == metric)].copy()
+    if family == "chunking":
+        s = s[(s["baseline"] == "naive") & (s["rerank"].astype(str) == "False")]
+    s["significant"] = as_bool(s["significant"])
+    return s
+
+
+def rerank_table(stats: pd.DataFrame, budget: int = BUDGET) -> pd.DataFrame:
+    """Reranking effect on R_unique at B = budget per dataset, retriever and splitter (* = Holm p < .05)."""
+    s = effect_rows(stats, "rerank", budget)
+    rows = []
+    for ds in pt.DATASETS:
+        for r in RETRIEVERS:
+            row = {"dataset": pt.SHORT_NAMES[ds], "retriever": RETRIEVER_NAMES[r]}
+            for c in CHUNKINGS:
+                x = s[(s["dataset"] == ds) & (s["retriever"] == r) & (s["chunking"] == c)]
+                row[CHUNKING_NAMES[c]] = star(float(x["mean_diff"].iloc[0]), bool(x["significant"].iloc[0])) if len(x) else "--"
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def effect_numbers(stats: pd.DataFrame, budget: int = BUDGET) -> Numbers:
+    """rrb-{ds}-{ret}-{chunk}-diff/ci (reranking) and spb-{ds}-{ret}-{variant}-diff/ci (splitter minus fixed),
+    with counts of significant gains and losses per dataset (and per splitter variant)."""
+    n = Numbers()
+    for family, prefix, col in (("rerank", "rrb", "chunking"), ("chunking", "spb", "variant")):
+        s = effect_rows(stats, family, budget)
+        what = "reranking effect" if family == "rerank" else "splitter minus fixed windows (first stage)"
+        for row in s.to_dict("records"):
+            key = f"{prefix}-{DS_SLUG[row['dataset']]}-{RETR_SLUG[row['retriever']]}-{CHUNK_SLUG[row[col]]}"
+            n.add(f"{key}-diff", signed(row["mean_diff"]), f"{what}, R_unique B={budget}, mean paired difference")
+            n.add(f"{key}-ci", ci(row["ci_low"], row["ci_high"]), f"{what}: 95% doc bootstrap CI")
+            n.add(f"{key}-better", f"{int(row['n_better']):,}", f"{what}: queries that improve")
+            n.add(f"{key}-worse", f"{int(row['n_worse']):,}", f"{what}: queries that worsen")
+        groups = [("dataset",), ("dataset", "retriever"), ("dataset", col)]
+        for g in groups:
+            for keys, rows in s.groupby(list(g)):
+                keys = keys if isinstance(keys, tuple) else (keys,)
+                parts = [DS_SLUG[keys[0]]] + [RETR_SLUG.get(k, CHUNK_SLUG.get(k, k)) for k in keys[1:]]
+                key = f"{prefix}-" + "-".join(parts)
+                n.add(f"{key}-npos", str(int((rows["significant"] & (rows["mean_diff"] > 0)).sum())),
+                      f"{what}: significant gains (Holm), B={budget}, over {'/'.join(g)}")
+                n.add(f"{key}-nneg", str(int((rows["significant"] & (rows["mean_diff"] < 0)).sum())),
+                      f"{what}: significant losses (Holm), B={budget}")
+                n.add(f"{key}-n", str(len(rows)), f"{what}: comparisons")
+                n.add(f"{key}-min", signed(rows["mean_diff"].min()), f"{what}: smallest mean difference")
+                n.add(f"{key}-max", signed(rows["mean_diff"].max()), f"{what}: largest mean difference")
+    return n
+
+
+def rerank_k_numbers(t2: pd.DataFrame) -> Numbers:
+    """Reranking effect at fixed k on the grid of the first conference study (fixed windows and RCTS,
+    k = 1, 5, 10), from paper_tables' table2_double_credit: range over retrievers and count of negatives."""
+    n = Numbers()
+    rr = t2[(t2["family"] == "rerank") & (t2["cut"] == "k")]
+    for ds, rows in rr.groupby("dataset"):
+        d = pt.SLUG[ds]
+        for col, m in (("diff_R_unique", "ru"), ("diff_R", "r")):
+            n.add(f"rrk-{d}-{m}-min", signed(rows[col].min()), f"reranking at k (fixed, RCTS; k=1,5,10): smallest mean over retrievers ({col})")
+            n.add(f"rrk-{d}-{m}-max", signed(rows[col].max()), f"reranking at k: largest mean over retrievers ({col})")
+            n.add(f"rrk-{d}-{m}-nneg", str(int((rows[col] < 0).sum())), f"reranking at k: retrievers with a negative mean ({col})")
+    return n
+
+
+def sample_rerank_numbers(sample_summary: pd.DataFrame) -> Numbers:
+    """The 75-query sample of the first conference study (runs/paper1-repro): number of retrievers whose
+    mean R_k over fixed windows, RCTS and k = 1, 5, 10 falls after reranking."""
+    n = Numbers()
+    s = sample_summary[(sample_summary["cut"] == "k") & sample_summary["depth"].isin([1, 5, 10])
+                       & sample_summary["chunking"].isin(["naive", "rcts"])]
+    s = s.assign(rerank=s["rerank"].astype(str) == "True")
+    wide = s.groupby(["dataset", "retriever", "rerank"])["recall"].mean().unstack("rerank")
+    diff = wide[True] - wide[False]
+    for ds, d in diff.groupby(level="dataset"):
+        n.add(f"p1sample-rerank-{DS_SLUG[ds]}-nneg", str(int((d < 0).sum())),
+              "75-query sample: retrievers whose mean R_k (fixed, RCTS; k=1,5,10) falls after reranking")
+        n.add(f"p1sample-queries-{DS_SLUG[ds]}", str(int(s[s["dataset"] == ds]["n_queries"].iloc[0])),
+              "75-query sample: queries of this dataset")
+    return n
+
+
+def candidate_budget_table(runs_of: dict[str, Path], stats_dir: str, budget: int = 10_000) -> pd.DataFrame | None:
+    """Candidate recall at a candidate budget: each splitter minus fixed windows, first-stage top 100 cut to
+    ``budget`` characters (* = Holm p < .05), from src.eval.candidate_budget."""
+    rows = []
+    for ds, run in runs_of.items():
+        path = run / stats_dir / "candidate_budget_comparisons.csv"
+        if not path.exists():
+            return None
+        c = pd.read_csv(path)
+        c = c[(c["dataset"] == ds) & (c["budget"] == budget) & (c["baseline"] == "naive")]
+        lv = pd.read_csv(run / stats_dir / "candidate_budget_levels.csv")
+        lv = lv[(lv["dataset"] == ds) & (lv["budget"] == budget) & (lv["chunking"] == "naive")].set_index("retriever")
+        for r in RETRIEVERS:
+            row = {"dataset": pt.SHORT_NAMES[ds], "retriever": RETRIEVER_NAMES[r], "Fixed": float(lv.loc[r, "recall_unique"])}
+            for v in SPLITTER_VARIANTS:
+                x = c[(c["retriever"] == r) & (c["variant"] == v)]
+                row[f"{CHUNKING_NAMES[v]} $-$ F"] = star(float(x["mean_diff"].iloc[0]), str(x["significant"].iloc[0]) == "True") if len(x) else "--"
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def lift_range_numbers(path: Path) -> Numbers:
+    """Range of the lifted share of reranked R_unique over datasets, splitters (fixed, A) and cuts
+    (k = 5, 10 and B = 2500), per retriever: lift-{ret}-share-min/max."""
+    n = Numbers()
+    if not path.exists():
+        return n
+    df = pd.read_csv(path)
+    df = df[df["chunking"].isin(["naive", "struct_a"])
+            & (((df["cut"] == "k") & df["depth"].isin([5, 10])) | ((df["cut"] == "chars") & (df["depth"] == BUDGET)))]
+    for r, rows in df.groupby("retriever"):
+        share = rows["lifted_share_of_recall"]
+        n.add(f"lift-{RETR_SLUG[r]}-share-min", f"{100 * share.min():.0f}\\%", "O4.3: smallest lifted share (datasets x fixed/A x k=5,10,B=2500)")
+        n.add(f"lift-{RETR_SLUG[r]}-share-max", f"{100 * share.max():.0f}\\%", "O4.3: largest lifted share")
+    return n
+
+
+LAWYER_LINE = re.compile(r"^(\w+) (\w+) (\w+): .*first stage ([0-9.]+), reranked ([0-9.]+)")
+
+
+def lawyer_word_numbers(path: Path) -> Numbers:
+    """A2: share of top-5 passages with attorney/counsel/lawyer/legal fees/arbitrat/injunct before and after
+    reranking (runs/a2-lawyer-word-check.log), range over the logged settings, in percent."""
+    n = Numbers()
+    if not path.exists():
+        return n
+    first, rr = [], []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = LAWYER_LINE.match(line)
+        if m:
+            first.append(float(m.group(4)))
+            rr.append(float(m.group(5)))
+    if not first:
+        return n
+    for name, vals in (("first", first), ("rerank", rr)):
+        n.add(f"a2-lawyerword-{name}-min", f"{100 * min(vals):.0f}\\%", f"A2: lawyer-word share of top-5 passages ({name}), smallest")
+        n.add(f"a2-lawyerword-{name}-max", f"{100 * max(vals):.0f}\\%", f"A2: lawyer-word share of top-5 passages ({name}), largest")
+    n.add("a2-lawyerword-n", str(len(first)), "A2: settings in the lawyer-word check (CUAD; fixed, A x BM25, MPNet, LEGAL-BERT)")
+    return n
+
+
+IR_COLUMNS = [("ndcg_graded", "nDCG"), ("doc_recall_10", "doc R@10")]
+
+
+def ir_compact_table(runs: dict[str, Path]) -> pd.DataFrame:
+    """nDCG@10 (graded) per splitter and document recall@10 for fixed windows and A, per dataset,
+    retriever and rerank: the appendix version of appendix_ir_metrics."""
+    s = main_rows(runs, "ir_metrics/summary.csv")
+    s["rerank"] = s["rerank"].astype(str) == "True"
+    rows = []
+    for ds in pt.DATASETS:
+        for r in RETRIEVERS:
+            for rr in (False, True):
+                part = s[(s["dataset"] == ds) & (s["retriever"] == r) & (s["rerank"] == rr)].set_index("chunking")
+                row = {"dataset": pt.SHORT_NAMES[ds], "retriever": RETRIEVER_NAMES[r], "rerank": "yes" if rr else "no"}
+                for c in CHUNKINGS:
+                    row[CHUNKING_NAMES[c]] = float(part.loc[c, "ndcg_graded"])  # graded nDCG@10, named in the caption
+                for c in ("naive", "struct_a"):
+                    row[f"docR {CHUNKING_NAMES[c][0]}"] = float(part.loc[c, "doc_recall_10"])
+                rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def ir_numbers(runs: dict[str, Path]) -> Numbers:
+    n = Numbers()
+    s = main_rows(runs, "ir_metrics/summary.csv")
+    s["rerank"] = s["rerank"].astype(str) == "True"
+    for row in s.to_dict("records"):
+        key = "-".join(["ir", DS_SLUG[row["dataset"]], CHUNK_SLUG[row["chunking"]], RETR_SLUG[row["retriever"]],
+                        "rr" if row["rerank"] else "first"])
+        for col in ("ndcg_graded", "ndcg_binary", "mrr", "doc_recall_10"):
+            n.add(f"{key}-{col.replace('_', '')}", plain(row[col]), f"O6: {col}")
+    first = s[~s["rerank"]]
+    for (ds, r), rows in first.groupby(["dataset", "retriever"]):
+        key = f"irdoc-{DS_SLUG[ds]}-{RETR_SLUG[r]}"
+        n.add(f"{key}-min", f"{100 * rows['doc_recall_10'].min():.0f}\\%", "O6: document recall@10, first stage, smallest over splitters")
+        n.add(f"{key}-max", f"{100 * rows['doc_recall_10'].max():.0f}\\%", "O6: document recall@10, first stage, largest over splitters")
+    # Does nDCG pick the same best splitter as R_unique at B? Count per dataset over retriever x rerank.
+    for ds, rows in s.groupby("dataset"):
+        top = rows.loc[rows.groupby(["retriever", "rerank"])["ndcg_graded"].idxmax(), "chunking"]
+        n.add(f"irtop-{DS_SLUG[ds]}-long", str(int(top.isin(["struct_b", "struct_c"]).sum())),
+              "O6: settings (retriever x rerank) where B or C has the highest graded nDCG@10")
+        n.add(f"irtop-{DS_SLUG[ds]}-n", str(len(top)), "O6: settings (retriever x rerank)")
+    return n
+
+
+# --- compact appendix versions (fit the 31pc text width) ----------------------------
+
+def counts_compact(table: pd.DataFrame, effects: dict[str, str], keep: list[str] | None = None) -> pd.DataFrame:
+    """One cell per effect: mean with the number of settings where it is significantly positive and
+    negative, e.g. "+0.097 (3/0)". ``effects`` maps the column of the wide table to its short header."""
+    out = table[["category", *(keep or []), "queries"]].copy()
+    for col, header in effects.items():
+        out[header] = [f"{v:+.3f} ({int(p)}/{int(m)})".replace("-", "$-$", 1) if v < 0 else f"{v:+.3f} ({int(p)}/{int(m)})"
+                       for v, p, m in zip(table[col], table[f"{col} sig+"], table[f"{col} sig-"])]
+    return out
+
+
+def lift_compact(table: pd.DataFrame) -> pd.DataFrame:
+    cols = {"lifted_share_of_recall k=5": "k = 5", "lifted_share_of_recall k=10": "k = 10",
+            "lifted_share_of_recall B=2500": "B = 2500"}
+    out = table[["dataset", "chunking", "retriever", *cols]].rename(columns=cols)
+    out["dataset"] = out["dataset"].map({DATASET_NAMES[d]: pt.SHORT_NAMES[d] for d in pt.DATASETS})
+    return out
+
+
+def intervals_compact(long3: pd.DataFrame) -> pd.DataFrame:
+    sig = long3["significant"].astype(str) == "True"
+    return pd.DataFrame({
+        "dataset": long3["dataset"].map({DATASET_NAMES[d]: pt.SHORT_NAMES[d] for d in pt.DATASETS}),
+        "retriever": long3["retriever"], "splitter": long3["variant"],
+        "difference": [star(v, s) for v, s in zip(long3["mean_diff"], sig)],
+        "95% interval": [ci(lo, hi) for lo, hi in zip(long3["ci_low"], long3["ci_high"])],
+        "Holm $p$": [f"{p:.3f}" for p in long3["p_holm"]],
+    })
+
+
+# --- figures -------------------------------------------------------------------
+
+def journal_style(plt) -> None:
+    """paper_style with a TrueType Times (Liberation Serif) first: matplotlib embeds fonts as TrueType
+    (pdf.fonttype 42), and the OpenType/CFF Nimbus Roman would be embedded under a mismatched font type."""
+    PAPER_STYLE(plt)
+    plt.rcParams.update({"pdf.fonttype": 42, "font.size": 8,
+                         "font.serif": ["Liberation Serif", "Nimbus Roman", "TeX Gyre Termes", "Times New Roman"]})
+
+
+PAPER_STYLE = pt.paper_style
+
+
+def _plt():
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    journal_style(plt)
+    return plt
+
+
+def _save(fig, out: Path, name: str) -> None:
+    for ext in ("pdf", "png"):
+        fig.savefig(out / f"{name}.{ext}", dpi=300)
+
+
+def forest_figure(rows: pd.DataFrame, series_col: str, series: list[str], out: Path, name: str, xlabel: str) -> None:
+    """Mean paired difference with its 95% interval per retriever (rows) and series (offset markers), one
+    panel per dataset; filled marker = significant after Holm, hollow = not."""
+    plt = _plt()
+    fig, axes = plt.subplots(1, len(pt.DATASETS), figsize=(JOURNAL_WIDTH, 2.7), sharey=True)
+    y = np.arange(len(RETRIEVERS))[::-1].astype(float)
+    offsets = np.linspace(0.3, -0.3, len(series))
+    lo, hi = rows["ci_low"].min(), rows["ci_high"].max()
+    pad = 0.05 * (hi - lo)
+    for ax, ds in zip(axes, pt.DATASETS):
+        for yi in y:
+            ax.axhline(yi, color="#eeeeee", linewidth=0.6, zorder=0)
+        ax.axvline(0, color="#888888", linewidth=0.8, zorder=1)
+        part = rows[rows["dataset"] == ds]
+        for s, dy in zip(series, offsets):
+            color, marker = pt.SERIES[s]
+            sub = part[part[series_col] == s].set_index("retriever").reindex(RETRIEVERS)
+            ax.hlines(y + dy, sub["ci_low"], sub["ci_high"], color=color, linewidth=1.2, zorder=2)
+            sig = sub["significant"].fillna(False).astype(bool).to_numpy()
+            ax.scatter(sub["mean_diff"][sig], (y + dy)[sig], color=color, marker=marker, s=18, zorder=3,
+                       edgecolor="white", linewidth=0.4, label=CHUNKING_NAMES[s])
+            ax.scatter(sub["mean_diff"][~sig], (y + dy)[~sig], facecolor="white", edgecolor=color, marker=marker,
+                       s=18, zorder=3, linewidth=0.9)
+        ax.set_title(f"{DATASET_NAMES[ds]} ({MAIN_SCOPE[ds]} scope)", fontsize=8)
+        ax.set_xlim(lo - pad, hi + pad)
+        ax.set_xlabel(xlabel)
+        ax.tick_params(colors="#555555", length=2)
+        ax.tick_params(axis="y", length=0)
+        ax.spines["left"].set_visible(False)
+    axes[0].set_yticks(y, [RETRIEVER_NAMES[r] for r in RETRIEVERS])
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0))
+    fig.tight_layout(rect=(0, 0.08, 1, 1), w_pad=1.5)
+    _save(fig, out, name)
+    plt.close(fig)
+
+
+def budget_figure(read_rows: pt.Reader, out: Path, name: str, retriever: str = "dense_generic") -> None:
+    """R_unique against the character budget per splitter for one retriever, first stage and reranked."""
+    plt = _plt()
+    summary = read_rows("summary")
+    chars = summary[(summary["cut"] == "chars") & (summary["retriever"] == retriever)]
+    fig, axes = plt.subplots(1, len(pt.DATASETS), figsize=(JOURNAL_WIDTH, 2.5), sharey=True)
+    for ax, ds in zip(axes, pt.DATASETS):
+        for c in CHUNKINGS:
+            color, marker = pt.SERIES[c]
+            for rr, style in ((False, "-"), (True, ":")):
+                part = chars[(chars["dataset"] == ds) & (chars["chunking"] == c)
+                             & (chars["rerank"].astype(str) == str(rr))].sort_values("depth")
+                ax.plot(part["depth"], part["recall_unique"], color=color, marker=marker, markersize=4,
+                        linewidth=1.5 if not rr else 1.0, linestyle=style,
+                        label=CHUNKING_NAMES[c] if not rr else None, markerfacecolor=color if not rr else "white")
+        ax.set_title(f"{DATASET_NAMES[ds]} ({MAIN_SCOPE[ds]} scope)", fontsize=8)
+        ax.set_xlabel("character budget $B$")
+        ax.set_xticks(sorted(chars["depth"].unique()))
+        ax.set_ylim(0, 1.08 * chars["recall_unique"].max())
+        ax.grid(axis="y", color="#e5e5e5", linewidth=0.6)
+        ax.tick_params(colors="#555555", length=2)
+    axes[0].set_ylabel(r"$R^{\mathrm{unique}}$ at budget $B$")
+    handles, labels = axes[0].get_legend_handles_labels()
+    from matplotlib.lines import Line2D
+    handles += [Line2D([], [], color="#555555", linewidth=1.5), Line2D([], [], color="#555555", linewidth=1.0, linestyle=":")]
+    labels += ["first stage", "reranked"]
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0),
+               columnspacing=1.0, handlelength=1.8)
+    fig.tight_layout(rect=(0, 0.08, 1, 1), w_pad=1.5)
+    _save(fig, out, name)
+    plt.close(fig)
+
+
+def template_figure(table: pd.DataFrame, out: Path, name: str) -> list[str]:
+    """Per CUAD category (rows, sorted by the effect with the original question): mean reranking effect on
+    R_unique at B = 2500 over the 10 settings with the original question and with the Details part only,
+    joined by a line. Categories where a loss becomes a gain have dark labels. Returns them."""
+    plt = _plt()
+    x_col, y_col = TEMPLATE_COMPARISONS["orig"][2], TEMPLATE_COMPARISONS["details"][2]
+    t = table.sort_values(x_col).reset_index(drop=True)
+    flip = ((t[x_col] < 0) & (t[y_col] > 0)).to_numpy()
+    y = np.arange(len(t))[::-1].astype(float)
+    fig, ax = plt.subplots(figsize=(JOURNAL_WIDTH, 0.105 * len(t) + 0.9))
+    for yi in y:
+        ax.axhline(yi, color="#f0f0f0", linewidth=0.5, zorder=0)
+    ax.axvline(0, color="#888888", linewidth=0.8, zorder=1)
+    ax.hlines(y, t[x_col], t[y_col], color="#bbbbbb", linewidth=1.0, zorder=2)
+    color_o, marker_o = pt.SERIES["rcts"]
+    color_d, marker_d = pt.SERIES["naive"]
+    ax.scatter(t[x_col], y, color=color_o, marker=marker_o, s=14, zorder=3, edgecolor="white", linewidth=0.4,
+               label="original question")
+    ax.scatter(t[y_col], y, color=color_d, marker=marker_d, s=16, zorder=3, edgecolor="white", linewidth=0.4,
+               label="Details part only")
+    ax.set_yticks(y, t["category"].tolist(), fontsize=6.5)
+    for tick, f in zip(ax.get_yticklabels(), flip):
+        tick.set_color("#000000" if f else "#777777")
+    ax.set_ylim(-0.8, len(t) - 0.2)
+    ax.set_xlabel(r"mean reranking effect on $R^{\mathrm{unique}}$ ($B = 2500$)")
+    ax.tick_params(colors="#555555", length=2)
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    handles, labels = ax.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.965))
+    _save(fig, out, name)
+    plt.close(fig)
+    return t.loc[flip, "category"].tolist()
+
+
+def main_results(runs: dict[str, Path], stats_dir: str, out: Path, sample: Path | None, log=print
+                 ) -> tuple[dict[str, pd.DataFrame], Numbers, dict[str, str]]:
+    """Main-result tables, numbers and figures. Returns the tables, the numbers and the figures written
+    (file in --out -> file name in journal/tables)."""
+    read_rows = main_reader(runs, stats_dir)
+    runs_of = {d: runs[s] for d, s in MAIN_SCOPE.items()}
+    long3, compact3 = pt.table3_chunking(read_rows, BUDGET)
+    full = {
+        "table1_fragmentation": pt.table1_fragmentation(read_rows),
+        "table2_double_credit": pt.table2_double_credit(read_rows),
+        "table3_chunking_intervals": long3,
+        "table4a_candidates": pt.table4a_candidates(read_rows),
+        "table4b_rerank": pt.table4b_rerank(read_rows, BUDGET),
+        "table5_scope": pt.table5_scope(runs, BUDGET),
+    }
+    numbers = Numbers()
+    for k, v in pt.numbers(full, read_rows).items():
+        numbers.add(k, v, "paper_tables.numbers (same keys as the second conference study's numbers.tex)")
+    subsets = pt.read_subsets(runs["corpus"])
+    tables = {
+        "results_best": best_table(read_rows("best")),
+        "results_double_credit": pt.table2_compact(full["table2_double_credit"]).rename(
+            columns=lambda c: c.replace("rerank ", "rr ")),
+        "results_splitters": pt.table3_compact(compact3),
+        "results_rerank": rerank_table(read_rows("stats_comparisons")),
+        "appendix_splitter_intervals": intervals_compact(long3),
+        "appendix_scope": pt.table5_compact(full["table5_scope"]),
+        "appendix_ir_compact": ir_compact_table(runs),
+    }
+    if subsets is not None:
+        tables["results_subsets"] = pt.table6_subsets(subsets[0])
+        for k, v in pt.subset_numbers(*subsets).items():
+            numbers.add(k, v, "paper_tables.subset_numbers (LegalBench-RAG per source, B=2500)")
+    for k, v in pt.candidate_budget_numbers(runs_of).items():
+        numbers.add(k, v, "paper_tables.candidate_budget_numbers")
+    for k, v in pt.parent_window_numbers(runs_of, read_rows("summary")).items():
+        numbers.add(k, v, "paper_tables.parent_window_numbers")
+    cb = candidate_budget_table(runs_of, stats_dir)
+    if cb is not None:
+        tables["results_candidate_budget"] = cb
+    numbers.update(best_numbers(read_rows("best")))
+    numbers.update(effect_numbers(read_rows("stats_comparisons")))
+    numbers.update(rerank_k_numbers(full["table2_double_credit"]))
+    numbers.update(ir_numbers(runs))
+    if sample is not None and (sample / "tables" / "summary.csv").exists():
+        numbers.update(sample_rerank_numbers(pd.read_csv(sample / "tables" / "summary.csv")))
+
+    stats = read_rows("stats_comparisons")
+    sp = effect_rows(stats, "chunking")
+    forest_figure(sp, "variant", SPLITTER_VARIANTS, out, "figure_splitters",
+                  r"$\Delta R^{\mathrm{unique}}$ against fixed windows ($B = 2500$)")
+    rr = effect_rows(stats, "rerank")
+    forest_figure(rr, "chunking", CHUNKINGS, out, "figure_rerank_effect",
+                  r"$\Delta R^{\mathrm{unique}}$ after reranking ($B = 2500$)")
+    budget_figure(read_rows, out, "figure_budget")
+    pt.paper_style = journal_style  # the conference figures, drawn with the journal's font
+    try:
+        pt.figure3_candidates(read_rows, out, MAIN_SCOPE)
+        pt.figure4_rerank(read_rows, out, MAIN_SCOPE, BUDGET)
+        pt.figure1_fragmentation(read_rows, out)
+    finally:
+        pt.paper_style = PAPER_STYLE
+    figures = {"figure_splitters.pdf": "figure_splitters.pdf", "figure_rerank_effect.pdf": "figure_rerank_effect.pdf",
+               "figure_budget.pdf": "figure_budget.pdf", "figure3_candidates.pdf": "figure_candidates.pdf",
+               "figure4_rerank.pdf": "figure_rerank_decomposition.pdf",
+               "figure1_fragmentation.pdf": "figure_fragmentation.pdf"}
+    log(f"journal_tables: main results: {len(tables)} tables, {len(numbers.values)} numbers, {len(figures)} figures")
+    return tables, numbers, figures
 
 
 # --- output ------------------------------------------------------------------
@@ -483,6 +990,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lift", type=Path, default=Path("runs/rerank-lift/per_setting.csv"))
     parser.add_argument("--template", type=Path, default=Path("runs/a2-template-ablation"),
                         help="A2 query-template ablation run (tables/stats_comparisons.csv, summary.csv, per_query.csv)")
+    parser.add_argument("--sample", type=Path, default=Path("runs/paper1-repro"),
+                        help="75-query sample run of the first conference study (only for the sample-vs-full comparison)")
+    parser.add_argument("--lawyer-log", type=Path, default=Path("runs/a2-lawyer-word-check.log"))
+    parser.add_argument("--stats-dir", default="tables-perm100k", help="Folder of each main run with stats_* (100k permutations)")
     parser.add_argument("--n-boot", type=int, default=10_000)
     parser.add_argument("--n-perm", type=int, default=10_000)
     parser.add_argument("--seed", type=int, default=0)
@@ -498,7 +1009,11 @@ def main(argv: list[str] | None = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     numbers = Numbers()
 
-    tables = {"appendix_ir_metrics": ir_table(runs), "appendix_cuad_categories": category_table(args.doc)}
+    tables, main_numbers, figures = main_results(runs, args.stats_dir, args.out, args.sample, log)
+    numbers.update(main_numbers)
+    numbers.update(lawyer_word_numbers(args.lawyer_log))
+    numbers.update(lift_range_numbers(args.lift))
+    tables.update({"appendix_ir_metrics": ir_table(runs), "appendix_cuad_categories": category_table(args.doc)})
     numbers.update(category_numbers(tables["appendix_cuad_categories"]))
     lift = lift_table(args.lift)
     if lift is not None:
@@ -521,6 +1036,9 @@ def main(argv: list[str] | None = None) -> int:
         effects.to_csv(args.out / "template_category_effects.csv", index=False)
         tables["appendix_template_categories"] = template_category_table(effects)
         numbers.update(template_category_numbers(tables["appendix_template_categories"]))
+        flipped = template_figure(tables["appendix_template_categories"], args.out, "figure_template_categories")
+        figures["figure_template_categories.pdf"] = "figure_template_categories.pdf"
+        log(f"journal_tables: template figure, loss -> gain: {flipped}")
     else:
         log(f"journal_tables: {tdir} missing, A2 template tables skipped")
 
@@ -544,6 +1062,28 @@ def main(argv: list[str] | None = None) -> int:
         tables["appendix_expansion"] = expansion_table(rows, pre)
         numbers.update(expansion_numbers(rows, pre))
 
+    compact = {
+        "appendix_cuad_categories": ("appendix_cuad_categories_compact",
+                                     {"rerank Fixed": "rerank, Fixed", "rerank A": "rerank, A", "A - Fixed": "A $-$ Fixed"}, None),
+        "appendix_template_categories": ("appendix_template_categories_compact",
+                                         {v[2]: h for v, h in zip(TEMPLATE_COMPARISONS.values(),
+                                                                  ("rerank, original", "rerank, Details", "Details $-$ original"))}, None),
+        "appendix_expansion_categories": ("appendix_expansion_categories_compact",
+                                          {"defs": "definitions", "refs": "references", "both": "both"}, None),
+    }
+    for src, (name, effects, keep) in compact.items():
+        if src in tables:
+            tables[name] = counts_compact(tables[src], effects, keep)
+    if "appendix_expansion_categories_compact" in tables:  # preamble categories marked with a dagger
+        t = tables["appendix_expansion_categories_compact"]
+        t["category"] = [c + r"$^\dagger$" if c in PREAMBLE_CATEGORIES else c for c in t["category"]]
+    if "appendix_expansion" in tables:  # one table per collection, so that each fits a page
+        e = tables["appendix_expansion"]
+        tables["appendix_expansion_cuad"] = e[e["dataset"] == DATASET_NAMES["cuad"]].drop(columns="dataset")
+        tables["appendix_expansion_lbr"] = e[e["dataset"] == DATASET_NAMES["legalbenchrag"]].drop(
+            columns=["dataset", "defs w/o preamble"], errors="ignore")
+    if "appendix_rerank_lift" in tables:
+        tables["appendix_rerank_lift_compact"] = lift_compact(tables["appendix_rerank_lift"])
     for name, df in tables.items():
         write(args.out, name, df)
         log(f"journal_tables: {name}: {len(df)} rows")
@@ -556,6 +1096,9 @@ def main(argv: list[str] | None = None) -> int:
         files = [f"{name}.tex" for name in tables] + ["numbers.tex"]
         for f in files:
             shutil.copy2(args.out / f, args.latex_out / f)
+        for f, target in figures.items():
+            shutil.copy2(args.out / f, args.latex_out / target)
+        files += list(figures)
         log(f"journal_tables: copied {len(files)} LaTeX files to {args.latex_out}")
     return 0
 

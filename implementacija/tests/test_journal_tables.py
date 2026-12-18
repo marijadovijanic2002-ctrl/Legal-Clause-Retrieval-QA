@@ -142,3 +142,168 @@ def test_main_refuses_non_empty_output(tmp_path):
     (tmp_path / "old.csv").write_text("x\n")
     with pytest.raises(SystemExit):
         jt.main(["--corpus", str(tmp_path), "--doc", str(tmp_path), "--out", str(tmp_path)])
+
+
+# --- main results (journal v3) ---------------------------------------------------
+
+def best_rows():
+    return pd.DataFrame([
+        {"dataset": "legalbenchrag", "cut": "k", "depth": 5, "best": "struct_c/dense_generic/no-rerank",
+         "recall_unique": 0.5, "precision_unique": 0.04, "best_by_recall": "struct_c/dense_generic/no-rerank", "same_best": True},
+        {"dataset": "legalbenchrag", "cut": "candidates", "depth": 50, "best": "struct_c/dense_generic/no-rerank",
+         "recall_unique": 0.8, "precision_unique": 0.01, "best_by_recall": "naive/bm25/no-rerank", "same_best": False},
+        {"dataset": "cuad", "cut": "chars", "depth": 2500, "best": "struct_a/hybrid_generic/rerank",
+         "recall_unique": 0.46, "precision_unique": 0.075, "best_by_recall": "rcts/hybrid_generic/rerank", "same_best": False},
+    ])
+
+
+def test_best_table_names_configurations_and_skips_candidates():
+    table = jt.best_table(best_rows())
+    assert list(table["depth"]) == ["k = 5", "B = 2500"]
+    assert list(table["configuration"]) == ["C, MPNet", "A, BM25+MPNet + rerank"]
+    assert list(table[r"$R_k$ same"]) == ["yes", "no"] and list(table["dataset"]) == ["LBR", "CUAD"]
+    n = jt.best_numbers(best_rows())
+    assert n.values["bestsame-lbr"] == "1" and n.values["bestsame-cuad"] == "0"
+    assert n.values["bestpu-cuad-chars-2500"] == "0.075"
+    assert n.values["bestfirstmpnet-lbr"] == "1"
+
+
+def stats_rows():
+    """stats_comparisons rows: reranking per splitter and splitter-vs-fixed, at B=2500 and at k=5 (ignored)."""
+    rows = []
+    base = {"metric": "recall_unique", "n_queries": 10, "n_docs": 3, "n_better": 4, "n_worse": 1}
+    for ds in ("legalbenchrag", "cuad"):
+        for r in jt.RETRIEVERS:
+            for c in jt.CHUNKINGS:
+                d = -0.1 if (ds == "legalbenchrag" and r == "dense_generic") else 0.05
+                for cut, depth in (("chars", 2500), ("k", 5)):
+                    rows.append({**base, "family": "rerank", "dataset": ds, "chunking": c, "retriever": r, "rerank": "",
+                                 "cut": cut, "depth": depth, "baseline": "False", "variant": "True",
+                                 "mean_diff": d if cut == "chars" else 9.0, "ci_low": d - 0.01, "ci_high": d + 0.01,
+                                 "significant": r != "bm25"})
+            for v in jt.SPLITTER_VARIANTS:
+                for rerank in ("False", "True"):
+                    rows.append({**base, "family": "chunking", "dataset": ds, "chunking": "", "retriever": r, "rerank": rerank,
+                                 "cut": "chars", "depth": 2500, "baseline": "naive", "variant": v,
+                                 "mean_diff": 0.02 if v == "struct_a" else -0.01, "ci_low": -0.02, "ci_high": 0.03,
+                                 "significant": v == "struct_a" and rerank == "False"})
+    return pd.DataFrame(rows)
+
+
+def test_rerank_table_and_effect_numbers():
+    table = jt.rerank_table(stats_rows())
+    assert len(table) == 10 and list(table.columns[2:]) == ["Fixed", "RCTS", "A", "B", "C"]
+    mpnet = table[(table["dataset"] == "LBR") & (table["retriever"] == "MPNet")].iloc[0]
+    assert mpnet["A"] == "-0.100*"
+    assert table[(table["dataset"] == "CUAD") & (table["retriever"] == "BM25")].iloc[0]["Fixed"] == "+0.050"
+    n = jt.effect_numbers(stats_rows())
+    assert n.values["rrb-lbr-mpnet-a-diff"] == "$-$0.100"
+    assert n.values["rrb-lbr-nneg"] == "5" and n.values["rrb-lbr-npos"] == "15" and n.values["rrb-lbr-n"] == "25"
+    assert n.values["rrb-cuad-bm25-npos"] == "0"
+    # Splitters: only the first-stage rows count, one per retriever and variant.
+    assert n.values["spb-cuad-n"] == "20" and n.values["spb-cuad-a-npos"] == "5" and n.values["spb-cuad-b-nneg"] == "0"
+    assert n.values["spb-lbr-mpnet-a-ci"] == "[$-$0.020, 0.030]"
+
+
+def test_rerank_k_and_sample_numbers():
+    t2 = pd.DataFrame([
+        {"dataset": "CUAD", "family": "rerank", "retriever": r, "cut": "k", "diff_R": d, "diff_R_unique": d - 0.001}
+        for r, d in (("BM25", 0.03), ("MPNet", 0.14))
+    ] + [{"dataset": "CUAD", "family": "chunking", "retriever": "BM25", "cut": "k", "diff_R": -1.0, "diff_R_unique": -1.0}])
+    n = jt.rerank_k_numbers(t2)
+    assert n.values["rrk-cuad-r-min"] == "+0.030" and n.values["rrk-cuad-ru-max"] == "+0.139"
+    assert n.values["rrk-cuad-r-nneg"] == "0"
+    sample = pd.DataFrame([
+        {"dataset": "cuad", "chunking": c, "retriever": r, "rerank": rr, "cut": "k", "depth": k, "n_queries": 15,
+         "recall": 0.5 + (0.1 if rr else 0.0) * (1 if r == "bm25" else -1)}
+        for c in ("naive", "rcts") for r in ("bm25", "dense_generic", "dense_legalbert") for rr in (False, True) for k in (1, 5, 10)
+    ])
+    n = jt.sample_rerank_numbers(sample)
+    assert n.values["p1sample-rerank-cuad-nneg"] == "2" and n.values["p1sample-queries-cuad"] == "15"
+
+
+def test_candidate_budget_table(tmp_path):
+    runs = {}
+    for ds in ("legalbenchrag", "cuad"):
+        folder = tmp_path / ds / "tables-perm100k"
+        folder.mkdir(parents=True)
+        pd.DataFrame([{"dataset": ds, "retriever": r, "budget": b, "baseline": "naive", "variant": v,
+                       "mean_diff": 0.01, "significant": v == "struct_a"}
+                      for r in jt.RETRIEVERS for b in (5000, 10000) for v in jt.SPLITTER_VARIANTS]
+                     ).to_csv(folder / "candidate_budget_comparisons.csv", index=False)
+        pd.DataFrame([{"dataset": ds, "chunking": "naive", "retriever": r, "budget": b, "recall_unique": 0.3}
+                      for r in jt.RETRIEVERS for b in (5000, 10000)]).to_csv(folder / "candidate_budget_levels.csv", index=False)
+        runs[ds] = tmp_path / ds
+    table = jt.candidate_budget_table(runs, "tables-perm100k")
+    assert len(table) == 10
+    assert table.iloc[0]["A $-$ F"] == "+0.010*" and table.iloc[0]["B $-$ F"] == "+0.010"
+    assert table.iloc[0]["Fixed"] == 0.3
+    assert jt.candidate_budget_table({"cuad": tmp_path / "missing"}, "tables-perm100k") is None
+
+
+def test_lift_and_lawyer_numbers(tmp_path):
+    lift = tmp_path / "per_setting.csv"
+    pd.DataFrame([
+        {"dataset": "cuad", "chunking": c, "retriever": "dense_legalbert", "cut": cut, "depth": d, "lifted_share_of_recall": s}
+        for c, cut, d, s in (("naive", "k", 5, 0.5), ("struct_a", "chars", 2500, 0.64), ("naive", "k", 1, 0.99),
+                             ("rcts", "k", 5, 0.01))
+    ]).to_csv(lift, index=False)
+    n = jt.lift_range_numbers(lift)
+    assert n.values["lift-legalbert-share-min"] == "50\\%" and n.values["lift-legalbert-share-max"] == "64\\%"
+    assert jt.lift_range_numbers(tmp_path / "missing.csv").values == {}
+    log = tmp_path / "lawyer.log"
+    log.write_text("cuad naive bm25: share of top-5 passages with lawyer/arbitration words: first stage 0.062, reranked 0.141\n"
+                   "cuad struct_a dense_legalbert: share of top-5 passages with lawyer/arbitration words: first stage 0.029, reranked 0.079\n"
+                   "unrelated line\n", encoding="utf-8")
+    n = jt.lawyer_word_numbers(log)
+    assert n.values["a2-lawyerword-first-min"] == "3\\%" and n.values["a2-lawyerword-rerank-max"] == "14\\%"
+    assert n.values["a2-lawyerword-n"] == "2"
+
+
+def test_ir_compact_and_numbers(tmp_path):
+    runs = {}
+    for scope, ds in (("corpus", "legalbenchrag"), ("document", "cuad")):
+        folder = tmp_path / scope / "ir_metrics"
+        folder.mkdir(parents=True)
+        rows = []
+        for other in ("legalbenchrag", "cuad"):  # the run also holds the other dataset, which must be ignored
+            for c in jt.CHUNKINGS:
+                for r in jt.RETRIEVERS:
+                    for rr in (False, True):
+                        v = 0.9 if other != ds else (0.5 if c == "struct_b" else 0.3)
+                        rows.append({"dataset": other, "chunking": c, "retriever": r, "rerank": rr, "ndcg_graded": v,
+                                     "ndcg_binary": v, "mrr": v, "doc_recall_10": 0.4 if c == "naive" else 0.45})
+        pd.DataFrame(rows).to_csv(folder / "summary.csv", index=False)
+        runs[scope] = tmp_path / scope
+    table = jt.ir_compact_table(runs)
+    assert len(table) == 20 and table.iloc[0]["B"] == 0.5 and table.iloc[0]["Fixed"] == 0.3 and table.iloc[0]["docR F"] == 0.4
+    n = jt.ir_numbers(runs)
+    assert n.values["irtop-lbr-long"] == "10" and n.values["irtop-cuad-n"] == "10"
+    assert n.values["irdoc-lbr-bm25-min"] == "40\\%" and n.values["irdoc-lbr-bm25-max"] == "45\\%"
+    assert n.values["ir-cuad-b-mpnet-rr-ndcggraded"] == "0.500"
+
+
+def test_figures_write_pdf(tmp_path):
+    s = jt.effect_rows(stats_rows(), "chunking")
+    jt.forest_figure(s, "variant", jt.SPLITTER_VARIANTS, tmp_path, "f", "x")
+    assert (tmp_path / "f.pdf").stat().st_size > 0
+    table = pd.DataFrame({"category": ["Parties", "Minimum Commitment", "Price Restrictions"],
+                          "rerank orig - none": [0.1, -0.2, -0.1], "rerank Details - none": [0.2, 0.1, -0.05]})
+    assert jt.template_figure(table, tmp_path, "t") == ["Minimum Commitment"]
+    assert (tmp_path / "t.pdf").exists()
+    n = jt.template_category_numbers(table.assign(**{
+        "Details - orig": [0.1, 0.3, 0.05], **{f"{c} sig{s}": 0 for c in ("rerank orig - none", "rerank Details - none",
+                                                                           "Details - orig") for s in "+-"}}))
+    assert n.values["tmplcat-losstogain"] == "1" and n.values["tmplcat-gaintoloss"] == "0"
+
+
+def test_compact_appendix_tables():
+    wide = pd.DataFrame({"category": ["Parties", "Insurance"], "queries": [500, 40],
+                         "rerank A": [0.1, -0.05], "rerank A sig+": [3, 0], "rerank A sig-": [0, 2]})
+    out = jt.counts_compact(wide, {"rerank A": "rerank, A"})
+    assert list(out["rerank, A"]) == ["+0.100 (3/0)", "$-$0.050 (0/2)"]
+    long3 = pd.DataFrame({"dataset": ["CUAD"], "retriever": ["BM25"], "variant": ["A"], "mean_diff": [-0.014],
+                          "ci_low": [-0.02], "ci_high": [-0.01], "p_holm": [0.0123], "significant": [True]})
+    row = jt.intervals_compact(long3).iloc[0]
+    assert row["dataset"] == "CUAD" and row["difference"] == "-0.014*" and row["Holm $p$"] == "0.012"
+    assert row["95% interval"] == "[$-$0.020, $-$0.010]"
