@@ -44,7 +44,10 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   ``training_run.json``.
 - text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
   A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
-  and pairs (splits/o9_test.json, runs/o9-pairs.log).
+  and pairs (splits/o9_test.json, runs/o9-pairs.log), and the O9 encoders'
+  development R_unique@5 before and after training per model and seed
+  (every completed models/legal_sbert/split/*/training_run.json; runs still
+  training are left out, so the command can be rerun as seeds finish).
 
 Main results (journal v3; each dataset from its main-scope run, stats_* from
 --stats-dir, i.e. 100,000 permutations):
@@ -1261,6 +1264,72 @@ def o9_numbers(split_json: Path, pairs_log: Path) -> Numbers:
     return n
 
 
+O9_MODELS = ("b", "d", "e")
+
+
+def o9_dev_numbers(models_dir: Path, log=print) -> Numbers:
+    """Development R_unique@5 of the O9 encoders before and after training, from every completed
+    ``<models_dir>/<model>-seed<s>/training_run.json``.
+
+    training_run.json is written only when a training run ends, so a run still in progress has none
+    and is left out (and logged); a file that cannot be parsed or lacks dev_best is skipped the same
+    way, and trial runs are ignored. Runs of different splits are refused. Keys per model m:
+    o9-dev-m-before (untrained encoder), -after (mean over completed seeds of the selected
+    checkpoint), -range, -gain, -nseeds, -seeds and -sSEED; plus o9-dev-nseeds-done and
+    o9-dev-models-done. Safe to rerun as more seeds finish."""
+    n = Numbers()
+    runs: dict[str, dict[int, dict]] = {}
+    for f in sorted(Path(models_dir).glob("*/training_run.json")):
+        try:
+            t = json.loads(f.read_text(encoding="utf-8"))
+            model, seed = str(t["model"]), int(t["seed"])
+            before, best = float(t["dev_before"]), float(t["dev_best"])
+        except (ValueError, KeyError, TypeError) as e:
+            log(f"journal_tables: O9 dev: skipping {f} ({type(e).__name__}: {e})")
+            continue
+        if t.get("trial"):
+            continue
+        if model not in O9_MODELS:
+            log(f"journal_tables: O9 dev: skipping {f}, model {model!r} not in {O9_MODELS}")
+            continue
+        if seed in runs.setdefault(model, {}):
+            raise ValueError(f"O9 dev: two completed runs of model {model}, seed {seed}")
+        runs[model][seed] = {"before": before, "best": best, "split": t.get("split_sha256"),
+                             "queries": t.get("dev_queries")}
+    splits = {r["split"] for m in runs.values() for r in m.values()}
+    if len(splits) > 1:
+        raise ValueError(f"O9 dev: training runs from different splits: {splits}")
+    for d in Path(models_dir).glob("*-seed*"):
+        if d.is_dir() and not (d / "training_run.json").exists():
+            log(f"journal_tables: O9 dev: {d.name} has no training_run.json (still training?), left out")
+    total = 0
+    for model in O9_MODELS:
+        if model not in runs:
+            continue
+        by_seed = dict(sorted(runs[model].items()))
+        befores = {round(r["before"], 12) for r in by_seed.values()}
+        if len(befores) != 1:
+            raise ValueError(f"O9 dev: untrained dev score of model {model} differs between seeds: {befores}")
+        before = befores.pop()
+        best = [r["best"] for r in by_seed.values()]
+        mean = float(np.mean(best))
+        what = f"O9 dev R_unique@5, model ({model})"
+        n.add(f"o9-dev-{model}-before", plain(before), f"{what}: before training (training_run.json dev_before)")
+        n.add(f"o9-dev-{model}-after", plain(mean), f"{what}: selected checkpoint, mean over completed seeds")
+        n.add(f"o9-dev-{model}-range", f"{plain(min(best))}--{plain(max(best))}", f"{what}: selected checkpoint, seed range")
+        n.add(f"o9-dev-{model}-gain", signed(mean - before), f"{what}: mean after minus before")
+        n.add(f"o9-dev-{model}-nseeds", str(len(best)), f"{what}: completed seeds")
+        n.add(f"o9-dev-{model}-seeds", ", ".join(map(str, by_seed)), f"{what}: completed seeds")
+        for s, r in by_seed.items():
+            n.add(f"o9-dev-{model}-s{s}", plain(r["best"]), f"{what}: selected checkpoint, seed {s}")
+        total += len(best)
+    n.add("o9-dev-nseeds-done", str(total), "O9 dev: completed training runs (models x seeds)")
+    n.add("o9-dev-models-done", ", ".join(f"({m})" for m in O9_MODELS if m in runs), "O9 dev: models with a completed run")
+    log(f"journal_tables: O9 dev: {total} completed runs: " +
+        ", ".join(f"{m} seeds {sorted(runs[m])}" for m in O9_MODELS if m in runs))
+    return n
+
+
 def write_aligned(out: Path, name: str, df: pd.DataFrame, align: str) -> None:
     """paper_tables.write, then the column alignment of the LaTeX table set explicitly
     (cells with a superscript are strings that latex() would left-align)."""
@@ -1318,6 +1387,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--a3-stats", type=Path, default=Path("runs/a3-extraction/cuad_stats_v2.csv"))
     parser.add_argument("--o9-split", type=Path, default=Path("splits/o9_test.json"))
     parser.add_argument("--o9-pairs-log", type=Path, default=Path("runs/o9-pairs.log"))
+    parser.add_argument("--o9-models", type=Path, default=Path("models/legal_sbert/split"),
+                        help="O9 encoders; dev R_unique@5 from every completed <model>-seed<s>/training_run.json")
     args = parser.parse_args(argv)
     log = lambda msg: print(msg, flush=True)  # noqa: E731
 
@@ -1396,6 +1467,7 @@ def main(argv: list[str] | None = None) -> int:
     numbers.update(a1_numbers(args.a1_dir))
     numbers.update(a3_numbers(args.a3_stats))
     numbers.update(o9_numbers(args.o9_split, args.o9_pairs_log))
+    numbers.update(o9_dev_numbers(args.o9_models, log))
 
     compact = {
         "appendix_cuad_categories": ("appendix_cuad_categories_compact",

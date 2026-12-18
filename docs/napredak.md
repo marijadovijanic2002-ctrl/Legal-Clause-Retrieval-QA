@@ -28,7 +28,7 @@ Poslednja provera: 18. 12. 2026.
 | A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | Nije počelo |
 | O12 | Novi srodni radovi | Janko i Dražen | Nacrt gotov; tim proverava |
 | A5 | Pozicioniranje u AI and Law | Janko i Dražen | Nije počelo |
-| A6 | Vodič za praksu | Matija i Dražen | Čeka M |
+| A6 | Vodič za praksu | Matija i Dražen | Nacrt iz gotovih rezultata (tabela `tab:disc-guide`); redovi za O7, O9, A1, A4 čekaju |
 | A7 | Šta propust znači pravno | Janko i Dražen | Čeka A4, O11 |
 | A8 | Ograničenja i etika | Matija i Dražen | Nije počelo |
 | O13 | Reproduktivnost | Janko i Matija | Korak 5 gotov; objava čeka kraj |
@@ -107,7 +107,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [~] 6. (e) MPNet sa treningom: u istom redu treninga.
 - [~] 7. Evaluacija kao dense i u hibridu, sa i bez reranka, na test dokumentima: `configs/o9_eval.yaml`, `scripts/o9_eval.sh` (čeka kraj treninga; smoke `runs/o9-eval-smoke/`).
 - [~] 8. Analiza 2×2 sa intervalima: `src/eval/o9_tables.py` → `runs/o9-tables/` (čeka runove iz 7).
-- [~] 9. Tri seeda (42, 43, 44): u redu treninga.
+- [~] 9. Tri seeda (42, 43, 44): (b) i (d) gotovi, (e) u toku. Dev R_unique@5 pre/posle treninga ide u časopis preko `journal_tables` (`o9-dev-*`, čita svaki završen `training_run.json`; ponovo pokrenuti kad se (e) završi).
 
 ### O10 · Pravno prilagođen reranker
 - [x] 1. Isti parovi i podela kao O9 (47.295 parova, `src/training/rerank_train.py`).
@@ -164,9 +164,9 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [ ] 4. Tri doprinosa na kraju odeljka 2.
 
 ### A6 · Vodič za praksu
-- [ ] 1. Tabela preporuka.
-- [ ] 2. Pravila kada ne uključivati reranker.
-- [ ] 3. Redosled evaluacije.
+- [~] 1. Tabela preporuka: nacrt `journal/sections/discussion.tex` (`tab:disc-guide`), samo iz gotovih rezultata; redovi za O7, O9, A1, A4 i tip dokumenta pri tri budžeta su TODO.
+- [~] 2. Pravila kada ne uključivati reranker: isti odeljak (uključuje O10).
+- [~] 3. Redosled evaluacije: isti odeljak; koraci za O7/O9 i A3 su TODO.
 
 ### A7 · Šta propust znači pravno
 - [ ] 1. Tabela 5–8 propusta i posledica.
@@ -185,7 +185,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 
 ### A9 · Format i izjave
 - [x] 1. Springer Nature šablon, provera Submission guidelines (`journal/`, `journal/submission_checklist.md`).
-- [ ] 2. Sažetak, ključne reči, do 30 strana.
+- [~] 2. Sažetak (233 reči bez TODO, samo gotovi rezultati), 6 ključnih reči i predlog naslova u `journal/main.tex`; dopuniti posle A1, A4, O9, O7; dužina nije proverena (prevod ne radi lokalno).
 - [ ] 3. Izjave (finansiranje, sukob interesa, podaci i kod, doprinos autora).
 - [ ] 4. Izjava o upotrebi LLM-ova.
 - [ ] 5. Anonimizacija ako je recenzija slepa.

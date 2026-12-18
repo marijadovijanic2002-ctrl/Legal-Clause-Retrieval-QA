@@ -398,3 +398,36 @@ def test_a3_and_o9_numbers(tmp_path):
     assert n.values["o9-heldout-docs"] == "3" and n.values["o9-heldout-docs-cuad"] == "1"
     assert n.values["o9-excluded-docs"] == "4" and n.values["o9-share-queries-with-positive"] == "90\\%"
     assert n.values["o9-train-pairs"] == "12"
+
+
+def test_o9_dev_numbers_use_completed_runs_only(tmp_path):
+    import json
+
+    def run(name, model, seed, before, best, **extra):
+        d = tmp_path / name
+        d.mkdir()
+        t = {"model": model, "seed": seed, "trial": False, "split_sha256": "abc", "dev_queries": 10,
+             "dev_before": before, "dev_best": best, **extra}
+        (d / "training_run.json").write_text(json.dumps(t))
+
+    run("b-seed42", "b", 42, 0.2, 0.8)
+    run("b-seed43", "b", 43, 0.2, 0.9)
+    run("d-seed42", "d", 42, 0.3, 0.7)
+    run("d-trial", "d", 99, 0.3, 0.1, trial=True)
+    (tmp_path / "e-seed42" / "checkpoints").mkdir(parents=True)  # still training: no training_run.json
+    (tmp_path / "e-seed43").mkdir()
+    (tmp_path / "e-seed43" / "training_run.json").write_text('{"model": "e", "se')  # half-written
+    logged = []
+    n = jt.o9_dev_numbers(tmp_path, logged.append)
+    assert n.values["o9-dev-b-before"] == "0.200" and n.values["o9-dev-b-after"] == "0.850"
+    assert n.values["o9-dev-b-range"] == "0.800--0.900" and n.values["o9-dev-b-gain"] == "+0.650"
+    assert n.values["o9-dev-b-s43"] == "0.900" and n.values["o9-dev-b-seeds"] == "42, 43"
+    assert n.values["o9-dev-d-nseeds"] == "1" and "o9-dev-d-s99" not in n.values
+    assert not any(k.startswith("o9-dev-e-") for k in n.values)
+    assert n.values["o9-dev-nseeds-done"] == "3" and n.values["o9-dev-models-done"] == "(b), (d)"
+    assert any("e-seed42" in m for m in logged) and any("e-seed43" in m for m in logged)
+
+    run("b-seed44", "b", 44, 0.25, 0.8)  # untrained score must not differ between seeds
+    with pytest.raises(ValueError):
+        jt.o9_dev_numbers(tmp_path, logged.append)
+    assert jt.o9_dev_numbers(tmp_path / "missing", logged.append).values["o9-dev-nseeds-done"] == "0"
