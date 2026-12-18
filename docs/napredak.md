@@ -19,12 +19,12 @@ Poslednja provera: 18. 12. 2026.
 | O5 | Veći uzorak i pod-skupovi | Janko i Matija | Gotovo |
 | O6 | Standardne IR metrike | Janko i Matija | Izračunato; tabela za prilog nije napravljena |
 | O7 | Moderni modeli | Janko i Matija | U toku: podrška za modele i smoke test |
-| O9 | Legal SBERT, 2×2 | Marija | U toku: podela i parovi |
+| O9 | Legal SBERT, 2×2 | Marija | U toku: trening 9 modela na GPU-u |
 | O10 | Pravni reranker | Janko i Matija | Čeka O9 |
 | A3 | Definicije i upućivanja | Janko i Matija | U toku: modul za ekstrakciju i proširenje |
 | A1 | Pravna tipologija spanova | Janko i Matija | U toku: šema i uzorak |
 | A2 | Analiza po CUAD kategorijama | Janko i Matija | Izračunato; čeka pravno tumačenje |
-| O11 | Analiza grešaka | Janko i Matija | Nije počelo |
+| O11 | Analiza grešaka | Janko i Matija | Uzorak spreman; čeka anotaciju uzroka |
 | A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | Nije počelo |
 | O12 | Novi srodni radovi | Janko i Dražen | Nije počelo |
 | A5 | Pozicioniranje u AI and Law | Janko i Dražen | Nije počelo |
@@ -102,12 +102,12 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 1. Podela po grupi ugovora, opcija b (Odluke): test u `implementacija/splits/o9_test.json`.
 - [x] 2. Pozitivni pasusi iz varijante A, po pokrivenosti spana (`src/training/pairs.py`).
 - [x] 3. Teški negativi iz BM25 top-10.
-- [~] 4. Modeli (a)–(d) definisani u `configs/legal_sbert.yaml`; trening (b) i (d) nije pokrenut.
-- [~] 5. Kod za trening gotov i proban (`src/training/train.py`); pravi trening na GPU-u nije pokrenut.
-- [ ] 6. Opciono (e): MPNet sa treningom.
+- [~] 4. Modeli (a)–(d) u `configs/legal_sbert.yaml`; trening (b) i (d) pokrenut 18. 12. 2026 (`scripts/o9_train.sh`, logovi `runs/o9-train-*.log`).
+- [~] 5. Trening u toku: parovi `data/processed/legal_sbert/split/` (20.923 trening para), proba `runs/o9-train-trial.log`.
+- [~] 6. (e) MPNet sa treningom: u istom redu treninga.
 - [ ] 7. Evaluacija kao dense i u hibridu, sa i bez reranka, na test dokumentima.
 - [ ] 8. Analiza 2×2 sa intervalima.
-- [ ] 9. Tri seeda (42, 43, 44).
+- [~] 9. Tri seeda (42, 43, 44): u redu treninga.
 
 ### O10 · Pravno prilagođen reranker
 - [ ] 1. Isti parovi i podela kao O9.
@@ -139,7 +139,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 
 ### O11 · Analiza grešaka
 - [-] Za rad 2: 10–15 primera gde strukturni chunking pomaže ili šteti; nije ušlo u gotov rad 2, primeri idu u časopis.
-- [ ] 1. Uzorak potisnutih pasusa i nenađenih spanova.
+- [x] 1. Uzorak: 40 potisnutih pasusa i 40 nenađenih spanova, pola po skupu (`annotations/o11/`, `src/eval/error_sample.py`, seed 0). Ukupno potisnutih iz top-5: 8.644 (LBR) i 13.936 (CUAD); spanova bez ijednog pogođenog znaka u top-10 svih konfiguracija: 1.898 i 1.299.
 - [ ] 2. Uzroci po kategorijama.
 - [ ] 3. Veza sa tipovima iz A1.
 - [ ] 4. 2–3 primera za rad.

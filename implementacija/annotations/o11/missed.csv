@@ -1,0 +1,413 @@
+sample_id,dataset,source,query_id,question,span_start,span_end,span,context_before,context_after,cause,comment
+missed-001,legalbenchrag,legalbenchrag_maud,maud_972_maud/Select_Bancorp_Inc_First_Bancorp.txt,"Consider the Merger Agreement between ""First Bancorp"" and ""Select Bancorp, Inc.""; What are the Ordinary course of business covenants",136087,136570,"6.1 Affirmative Covenants of SB and Buyer. (a) From the date of this Agreement until the earlier of the Effective Time or the termination of this Agreement, unless the prior written Consent of Buyer shall have been obtained (which Consent shall not be unreasonably withheld, delayed, or conditioned), and except as otherwise expressly contemplated herein, SB shall, and shall cause each of its Subsidiaries to, (i) operate its business only in the usual, regular, and ordinary course"," law or in equity, with respect to the transactions contemplated hereby, and Buyer hereby disclaims any such representation or warranty by Buyer or any of its officers, directors, employees, agents, or representatives, or any other Person. 
+
+
+26 
+
+
+ARTICLE 6 CONDUCT OF BUSINESS PENDING CONSUMMATION ",", (ii) use commercially reasonable efforts to preserve intact its business organization and Assets and maintain its Rights and franchises, (iii) use commercially reasonable efforts to cause its representations and warranties to be correct at all times, (iv) consult with Buyer prior to entering into ",,
+missed-002,legalbenchrag,legalbenchrag_cuad,cuad_740_cuad/WestPharmaceuticalServicesInc_20200116_8-K_EX-10.1_11947529_EX-10.1_Supply Agreement.txt,"Consider the Global Master Supply Agreement between ExxonMobil Chemical Company and West Pharmaceutical Services, Inc.; Is there a cap on liability under this contract?",34117,35142,"All claims for any cause whatsoever, whether based in contract, negligence or other tort, strict liability, breach of warranty or otherwise, shall be deemed waived unconditionally and absolutely unless Seller receives written notice of such claim not later than one hundred fifty (150) days after Buyer's receipt of Product as to which such claim is made. Defective or nonconforming Product shall be replaced by Seller without additional charge, or in lieu thereof, at Seller's option, Seller may refund the purchase price upon return of such Product at Seller's expense and such refund or replacement shall constitute Buyer's sole and exclusive remedy. NOTWITHSTANDING THE ABOVE AND REGARDLESS OF THE CIRCUMSTANCES, SELLER'S TOTAL LIABILITY TO BUYER FOR ANY AND ALL CLAIMS, LOSSES OR DAMAGES ARISING OUT OF ANY CAUSE WHATSOEVER, WHETHER BASED IN CONTRACT, NEGLIGENCE OR OTHER TORT, STRICT LIABILITY, BREACH OF WARRANTY OR OTHERWISE, SHALL IN NO EVENT EXCEED THE PURCHASE PRICE OF PRODUCT IN RESPECT TO WHICH SUCH CAUSE AROSE","and provide Seller notice of any such damage, defect or shortage within ten (10) days of receipt. Any claims for shortages must be supported by certified railroad scale tickets (or similar documents if shipments were not by rail) and Seller shall have an opportunity to have an independent weighing. ",". IN NO EVENT SHALL SELLER BE LIABLE FOR SPECIAL, INCIDENTAL, CONSEQUENTIAL OR EXEMPLARY DAMAGES. Any cause of action that Buyer may have against Seller and which may arise in connection with the transaction(s) specified herein must be commenced within two (2) years after the cause of action has acc",,
+missed-003,legalbenchrag,legalbenchrag_privacy_qa,privacy_qa_90_privacy_qa/Wordscapes.txt,"Consider ""Wordscapes""'s privacy policy; what information of mine does it collect",5760,6020," When you use our Services, we may collect and store information about your location by converting your IP address into a rough geo-location or by accessing your mobile devices GPS coordinates or coarse location if you enable location services on your device.
+","to provide, such as user name, character name, or e-mail address.
+We may also access your contacts to enable you to invite friends to join you in the Games.
+This information is typically collected through the use of third-party mobile device software development kits.
+2.6       Location Information
+","We may use location information to improve and personalize our Services for you.
+If you do not want us to collect location information, you may disable that feature on your mobile device.
+We may collect information about you in any one or more of the following ways:
+3.1       Communications Features",,
+missed-004,legalbenchrag,legalbenchrag_maud,maud_1477_maud/Zix_Corporation_Open_Text_Corporation.txt,"Consider the Acquisition Agreement between Parent ""Open Text Corporation"" and Target ""Zix Corporation""; What is the Target's Representation & Warranty of No Material Adverse Effect, with regards to some specified date",161282,161537,"3.11 Absence of Certain Changes. Since December 31, 2020, (a) there has not occurred a Company Material Adverse Effect and (b) each of the Company and its Subsidiaries has conducted its respective business in the ordinary course in all material respects. ","where the result, purpose or intended effect of such Contract is to avoid disclosure of any material transaction involving, or material liabilities of, the Company or any of its Subsidiaries in the Company’s or such Subsidiary’s published financial statements or other Company SEC Reports.   41
+
+
+
+
+
+","3.12 Material Contracts; Subject Contracts. (a) Material Contracts. Section 3.12(a) of the Company Disclosure Letter sets forth, as of the date of this Agreement, a true, correct and complete list, and the Company has made available to Parent true, correct and complete copies of, each Material Contr",,
+missed-005,legalbenchrag,legalbenchrag_maud,maud_738_maud/Hill_Rom_Holdings~Baxter_International_Inc.txt,"Consider the Acquisition Agreement between Parent ""BAXTER INTERNATIONAL INC."" and Target ""HILL-ROM HOLDINGS, INC.""; What happens during a Breach of No-Shop clause",302350,302426,"(ii) by Parent pursuant to Section 9.4(b) (Company Recommendation Matters), ","s into any definitive agreement providing for a Qualifying Transaction that is ultimately consummated, then the Company shall promptly pay such Company Termination Fee to Parent, but in no event later than two (2) Business Days after, and subject to, the consummation of such Qualifying Transaction; ","promptly, but in no event later than two (2) Business Days after the date of such termination; or (iii) by the Company pursuant to Section 9.3(b), simultaneously with, and as a condition to, the effectiveness of any such termination. (d) In the event this Agreement is terminated by either the Compan",,
+missed-006,legalbenchrag,legalbenchrag_cuad,cuad_2690_cuad/AMERICANPHYSICIANSCAPITALINC_03_31_2003-EX-10.26-AGENCY AGREEMENT.txt,"Consider the Agency Agreement between Mutual Insurance Corporation of America and Stratton, Cheeseman & Walsh-Nevada, Inc. for Health Care Liability Insurance; What is the governing law for this contract?",14490,14582,This Agreement shall be interpreted under the                   laws of the State of Nevada.,"SC&W, which are not                   superceded.
+
+         4. &bbsp;     Independent Contractor. The Agency is an independent insurance                   Agency and independent contractor, and not an employee,                   manager, officer or owner of MICOA.
+
+         5.       Applicable Law. "," Any provisions of this Agreement                   or any amendments to the Agreement that are or become in                   conflict with any applicable statutes or regulations shall be                   deemed to be amended to conform to those statutes or                   regulations.
+
+        ",,
+missed-007,legalbenchrag,legalbenchrag_cuad,"cuad_3934_cuad/VAXCYTE,INC_05_22_2020-EX-10.19-SUPPLY AGREEMENT.txt","Consider the Supply Agreement between SutroVax, Inc. and Sutro Biopharma, Inc. for Extracts and Custom Reagents; What is the governing law for this contract?",97640,97829,"This Supply Agreement shall be governed by, and construed and enforced in accordance with, the laws of the State of California, without regard to any conflict of laws rules to the contrary.","been submitted to the scrutiny of, and has been negotiated by, both Parties and their counsel, and shall be given a fair and reasonable interpretation in accordance with its terms, without consideration or weight being given to any such term's having been drafted by any Party or its counsel.
+
+12.11 ","
+
+12.12 Each Party acknowledges that the other Party may likely suffer irreparable harm from such Party's breach or threatened breach of this Agreement and the other Party, in such cases, would therefore be entitled, without waiving any other right or remedy available to, to injunctive relief (inclu",,
+missed-008,legalbenchrag,legalbenchrag_maud,maud_69_maud/American_Renal_Associates_Holdings_IRC_Superman_Midco.txt,"Consider the Acquisition Agreement between Parent ""IRC Superman Midco, LLC"" and Target ""American Renal Associates Holdings, Inc.""; What is the Target's Representation & Warranty of No Material Adverse Effect, with regards to some specified date",70239,70860,"Section 3.9. Absence of Certain Changes or Events. Since June 30, 2020, (a) except as contemplated by this Agreement or in connection with the formation or financing or refinancing of any Clinic Joint Ventures in the ordinary course of business consistent with past practice, the Company and its Subsidiaries have conducted their business in all material respects in the ordinary course consistent with past practice and (b) there has not occurred any event, development, change, effect or occurrence that, individually or in the aggregate, has had, or would reasonably be expected to have, a Material Adverse Effect. 
+
+
+","ew, any Material Contract, or terminating or, to the knowledge of the Company, is threatening to terminate or materially modify its relationship or cease or reduce its business, with the Company or any of its Subsidiaries, in each case that remain outstanding or otherwise have not been resolved. 
+
+
+","18
+
+
+
+
+
+
+
+
+________________
+
+
+Section 3.10. Absence of Litigation. As of the date of this Agreement, there are no Proceedings pending or, to the knowledge of the Company, threatened against the Company or any of its Subsidiaries nor any of their respective assets, rights or properties or, to the kno",,
+missed-009,legalbenchrag,legalbenchrag_cuad,cuad_962_cuad/TheglobeComInc_19990503_S-1A_EX-10.20_5416126_EX-10.20_Co-Branding Agreement.txt,"Consider the Co-Branding Agreement between theglobe.com, Inc. and The Boxlot Company; Does this contract include any volume restrictions?",39635,39762,The mean response time for server response to access the Service shall not exceed more than 6 seconds during any 1 hour period.,"e.""  Maintenance is defined as scheduled Service outages for Service maintenance or upgrades of which theglobe is notified at least 48 hours in advance, so long as such outages are scheduled for low-usage time periods and do not exceed a total of 20 hours in any 30 day period.
+
+B.   Response Time.  ","
+
+C.   Bandwidth.  Throughout the term, Boxlot shall have an agreement in place with its Internet connectivity provider which requires such provider to automatically increase bandwidth capacity if such capacity exceeds 25% utilization.
+
+D.   Security.  Boxlot shall prevent unauthorized access to res",,
+missed-010,legalbenchrag,legalbenchrag_cuad,"cuad_2967_cuad/CARDAX,INC_08_19_2014-EX-10.1-COLLABORATION AGREEMENT.txt","Consider the Collaboration Agreement between Capsugel US, LLC and Cardax, Inc. for Product Development and Commercialization; What is the governing law for this contract?",46548,46654,This Agreement shall be governed by and interpreted in accordance under the laws of the State of New York.,"ossession, except to the extent required to be retained by law or to comply with such Party's continuing obligations hereunder.   10.8 Survival. The provisions of Sections 3.6, 4, 6, 8, 9 and 11 shall survive any termination of this Agreement.   Section 11   Miscellaneous   11.1 Dispute Resolution. "," Any dispute, controversy or claim arising out of this Agreement, or the breach, termination or invalidity thereof, shall be discussed between the senior management of the Parties who will attempt to resolve the matter amicably. Any disputes which cannot be resolved in this way within sixty (60) day",,
+missed-011,legalbenchrag,legalbenchrag_cuad,cuad_3471_cuad/BLUEFLYINC_03_27_2002-EX-10.27-e-business Hosting Agreement.txt,"Consider the e-business Hosting Agreement between Bluefly, Inc. and International Business Machines Corporation; Is there a cap on liability under this contract?",32588,32708,Neither party will bring a legal action related to this Agreement more than two years after the cause of action accrued.,"all times remain with IBM. Risk of loss for all Customer Components shall at all times remain with Customer.
+
+14.13 Force Majeure
+
+Except for payment obligations hereunder, neither party is responsible to fulfill its obligations to the extent due to causes beyond its control.
+
+14.14 Actions Period
+
+","
+
+14.15 Waiver
+
+The failure of one party to insist upon strict adherence to any term of this Agreement on any occasion shall not be considered a waiver, nor shall it deprive that party of the right to insist later on adherence thereto. Any waiver must be in writing and signed by an authorized repres",,
+missed-012,legalbenchrag,legalbenchrag_cuad,"cuad_2578_cuad/FOUNDATIONMEDICINE,INC_02_02_2015-EX-10.2-Collaboration Agreement.txt","Consider the Collaboration Agreement between F. Hoffmann-La Roche Ltd, Hoffmann-La Roche Inc., and Foundation Medicine, Inc. for Genomic Testing Platforms; What is the expiration date of this contract?",53257,53419,"The term for Database Insights under Section 3.1.8 shall commence on the Effective Date and continue for five (5) years thereafter (the ""Database Insights Term"").","eafter (the ""Profiling Term""). The Profiling Term may be extended at Roche's option, upon […***…] written notice to FMI as specified in Section 19.13, for additional three (3) year periods, during any period of time in which Roche is a majority shareholder of FMI (each a ""Profiling Renewal Term"").
+
+"," The Database Insights   ***Confidential Treatment Requested***
+
+- 22 -
+
+
+
+
+
+Term may be extended at Roche's option, upon […***…] notice to FMI as specified in Section 19.13, for additional three (3) year periods, during any period of time in which Roche is a majority shareholder of FMI (each a ""Dat",,
+missed-013,legalbenchrag,legalbenchrag_maud,"maud_417_maud/General Finance Corporation_United Rentals, Inc..txt","Consider the Acquisition Agreement between Parent ""United Rentals (North America), Inc."" and Target ""General Finance Corporation""; Where is the Specific Performance clause",282686,283715,"Section 9.07.      Specific Performance.   (a)           Each of the Parties acknowledges and agrees that the rights of each Party to consummate the transactions contemplated by this Agreement are special, unique and of extraordinary character and that if for any reason any of the provisions of this Agreement are not performed in accordance with their specific terms or are otherwise breached, immediate and irreparable harm or damage would be caused for which money damages would not be an adequate remedy. Accordingly, each Party agrees that, except to the extent provided otherwise in Section 8.05, in addition to any other available remedies a Party may have in equity or at law, each Party shall be entitled to an injunction or injunctions, specific performance or other equitable relief to prevent breaches of this Agreement and to enforce specifically the terms and provisions hereof, consistent with the provisions of Section 9.06(b), in the Chosen Courts without necessity of posting a bond or other form of security. "," and (iv) it has been induced to enter into this Agreement, the instruments or other documents delivered pursuant to this Agreement and the transactions contemplated by this Agreement by, among other things, the mutual waivers, acknowledgments and certifications set forth in this Section 9.06(c).   ","Notwithstanding anything in this Agreement to the contrary, a final and non-appealable judgment in any such action or proceeding in the Chosen Courts shall be conclusive and may be enforced in other jurisdictions by suit on the judgment or in any other manner provided by applicable Law. In the event",,
+missed-014,legalbenchrag,legalbenchrag_maud,"maud_576_maud/County Bancorp, Inc._Nicolet Bankshares, Inc..txt","Consider the Merger Agreement between ""Nicolet Bankshares, Inc."" and ""County Bancorp, Inc.""; Where is the Closing Conditions: Regulatory Approvals clause",199852,200226,"Section 7.1    Regulatory Approvals. Nicolet and its Subsidiaries will use all reasonable best efforts to as promptly as possible prepare, file, effect and obtain all Requisite Regulatory Approvals, the Company will cooperate with Nicolet and its Subsidiaries with respect to the foregoing, and the parties will comply with the terms of such Requisite Regulatory Approvals. ","ther agreements to the extent required by the terms of such debt, subordinated debentures, guarantees, securities, and other agreements that remains outstanding at Closing, including in connection with the TRUPS Assumption and the Subordinated Notes Assumption. ARTICLE 7 COVENANTS OF ALL PARTIES 
+
+
+","Each of Nicolet and the Company will have the right to review in advance, and to the extent practicable each will consult with the other, in each case subject to applicable Legal Requirements relating to the exchange of information, with respect to all substantive written information submitted to an",,
+missed-015,legalbenchrag,legalbenchrag_privacy_qa,privacy_qa_140_privacy_qa/23andMe.txt,"Consider ""23andMe""'s privacy policy; do you sell my genetic data?",23008,23199,"We share the information described above in Section 2 with our third party service providers, as necessary for them to provide their services to us and help us perform our contract with you.
+","promotional messages regarding your account, such as technical notices, purchase confirmations, or Service-related emails.
+Individuals located in Designated Countries should review Section 9.d.
+to understand our marketing practices in relation to the Designated Countries.
+General service providers.
+","Service providers are third parties (other companies or individuals) that help us to provide, analyze and improve our Services.
+While 23andMe directly conducts the majority of data processing activities required to provide our Services to you, we engage some third party service providers to assist i",,
+missed-016,legalbenchrag,legalbenchrag_cuad,cuad_1764_cuad/BUFFALOWILDWINGSINC_06_05_1998-EX-10.3-FRANCHISE AGREEMENT.txt,"Consider the Franchise Agreement between BW-3 Franchise Systems, Inc. and Franchisee for Buffalo Wild Wings; How is intellectual property ownership assigned in this contract?",24707,24811,Any developments and improvements by you relating to the Marks or the System shall be our sole property.," of the rights of us in and to the Marks.  You acknowledge that your usage of the Marks and any goodwill established by your use of the Marks shall inure to the exclusive benefit of us and our affiliate, and that this Agreement does not confer any goodwill or other interests in the Marks upon you.  ","  You will not, at any time during the term of this Agreement or after its termination or expiration, contest the validity or ownership of any of the Marks or assist any other person in contesting the validity or ownership of the Marks.  All provisions of this Agreement applicable to the Marks apply",,
+missed-017,legalbenchrag,legalbenchrag_maud,maud_58_maud/W_R_Grace_Co_40_North_Management_LLC.txt,"Consider the Acquisition Agreement between Parent ""Gibraltar Acquisition Holdings LLC"" and Target ""W. R. Grace & Co.""; What about the Fiduciary exception to the No-Shop Clause",136532,136619,SECTION 5.02           No Solicitation by the Company; Company Board Recommendation.   ,"ontrary set forth in this Agreement, no consent of Parent or Merger Sub shall be required with respect to any matter set forth in this Section 5.01 or elsewhere in this Agreement to the extent that the requirement of such consent could violate any applicable law.   -37- 
+
+
+
+
+
+
+
+
+________________
+
+
+ ","(a)           The Company shall not, shall cause the Company Subsidiaries not to, and shall use reasonable best efforts to cause its Affiliates and any of its and their respective officers, directors, principals, partners, managers, members, attorneys, accountants, agents, employees, consultants, fi",,
+missed-018,legalbenchrag,legalbenchrag_cuad,cuad_3983_cuad/BIOAMBERINC_04_10_2013-EX-10.34-DEVELOPMENT AGREEMENT (1).txt,"Consider the Development Agreement between Cargill, Incorporated and Bioamber S.A.S. for the Production of Succinic Acid; What is the governing law for this contract?",31327,31511,"This Development Agreement shall be governed by and construed in accordance with the laws of the State of Minnesota,  United States of America, disregarding its conflicts of law rules."," such Third Party Patents. The Parties shall meet  regularly throughout the Term of this Development Agreement to determine whether or not licenses to Third Party Patents are needed to  perform or continue to perform the Work Plan and the next steps if such licenses are needed.
+
+13.2 Governing Law. ","
+
+13.3 Assignment. Neither Party shall assign this Development Agreement or the obligations contained herein without the express written  consent of the other Party.
+
+13.4 Waiver. The failure of either Party to insist in any one or more instances upon performance of any terms or conditions of this D",,
+missed-019,legalbenchrag,legalbenchrag_cuad,cuad_3535_cuad/CHANGEPOINTCORP_03_08_2000-EX-10.6-LICENSE AND HOSTING AGREEMENT.txt,"Consider the License and Hosting Agreement between Corio Inc. and Changepoint, Inc.; What is the duration of any warranties provided in this contract?",157327,157485,The Warranty Period for the Licensed Software shall mean the period          commencing on the Effective Date and ending ninety (90) days          thereafter.,"t which will enable Customer to have               one (1) user use the Licensed Materials.
+
+         (b)  Customer may install Licensed Software on one or more computer               servers as it desires.
+
+3.       LICENSE FEES
+
+         The License Fee is ***.
+
+4.       WARRANTY PERIOD
+
+         ","
+
+5.       MAINTENANCE FEES
+
+         (a)  Customer will pay Changepoint for each Maintenance Term an annual               maintenance fee (the ""Annual Maintenance Fee""). The Annual               Maintenance Fee is 18% of the undiscounted License Fees due to               Changepoint hereunder and i",,
+missed-020,legalbenchrag,legalbenchrag_maud,"maud_1592_maud/Sykes Enterprises, Incorporated_CREADEV.txt","Consider the Merger Agreement between ""Sitel Worldwide Corporation"" and ""Sykes Enterprises, Incorporated""; Information about the Closing Condition: Accuracy of Target's Representations and Warranties",56138,56234,Section 3.05 Absence of Certain Changes or Events. Since the date of the Company Balance Sheet: ," officer” and “principal financial officer” shall have the meanings given to such terms in the Sarbanes-Oxley Act. The Company is also in material compliance with all of the other applicable provisions of the Sarbanes-Oxley Act and the applicable listing and corporate governance rules of Nasdaq. 
+
+
+","(a) there has not been or occurred any Company Material Adverse Effect; or ( b ) except in connection with the execution and delivery of this Agreement and the consummation of the transactions contemplated hereby, through the date of this Agreement, the business of the Company and each of its Subsid",,
+missed-021,cuad,cuad,"CERES,INC_01_25_2012-EX-10.20-Collaboration Agreement__Revenue/Profit Sharing","Highlight the parts (if any) of this contract related to ""Revenue/Profit Sharing"" that should be reviewed by a lawyer. Details: Is one party required to share revenue or profit with the counterparty for any technology, goods, or services?",39325,39710,"Unless otherwise agreed by the Parties, IGER shall pay royalties to CERES under its non-exclusive right set forth in Article 5.2.1 at a rate  equal to one half of the royalty rate in CERES' exclusive license agreement for the same RELEASED VARIETY, and CERES shall pay royalties at  the same rate to IGER for sales by CERES, its AFFILIATED COMPANIES or licensees in the United Kingdom.","ES INTELLECTUAL  PROPERTY or BACKGROUND INTELLECTUAL PROPERTY of CERES, CERES shall negotiate in good faith with IGER or a designee of IGER  about the grant of such a license, provided however that CERES shall have no obligation to grant any license on transgenes or transgenic  technologies.
+
+5.2.3 ","
+
+5.3.1 Subject to Articles 5.1 and 5.2, the Parties acknowledge and agree that CERES shall have the exclusive right, with the right to grant  sublicenses to this right, to use and commercially exploit JOINT INTELLECTUAL PROPERTY (including but not limited to RELEASED  VARIETIES) and OTHER RESEARCH ",,
+missed-022,cuad,cuad,ExactSciencesCorp_20180822_8-K_EX-10.1_11331629_EX-10.1_Promotion Agreement__Parties,"Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract",607,613,Pfizer," Committee 14 2.4 Finance Representative 15 2.5 Alliance Managers 15 2.6 Compliance Managers 16 3. APPOINTMENT; PRODUCT OWNERSHIP; MARKETING AND SALES 17 3.1 Appointment 17 3.2 Responsibility for Product 19 3.3 Annual Marketing Plan 26 3.4 Sales Promotion, Detailing Efforts and IDN Promotion 27 3.5 ", Investment and Support 28 3.6 Exact Investment and Support 29 3.7 Changes in Shared M&P Expenses 30 4. ACCOUNTING 30 4.1 Responsibility for Shared M&P Expenses 30 4.2 Promotion Fee 31 4.3 Fee Statements and Payments 33 4.4 Taxes and Withholding 34 4.5 No Partnership Provision 35 4.6 Payments; Curre,,
+missed-023,cuad,cuad,ORBSATCORP_08_17_2007-EX-7.3-STRATEGIC ALLIANCE AGREEMENT__Parties,"Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract",170,173,UTK,"Exhibit 7.3
+
+
+
+STRATEGIC ALLIANCE AGREEMENT
+
+This Strategic Alliance Agreement is made and entered into this 9th day of September 2005, by and between UTEK Corporation (""","""), 202 South Wheeler Street, Plant City, Florida 33566 a Delaware corporation, and World Energy Solutions, (""AVDU""), 3900A 31st Street North, St. Petersburg, Florida, a Florida corporation.
+
+WITNESSETH:
+
+WHEREAS, AVDU desires to engage UTK to provide the services as set forth in this Agreement, and",,
+missed-024,cuad,cuad,CardlyticsInc_20180112_S-1_EX-10.16_11002987_EX-10.16_Maintenance Agreement1__License Grant,"Highlight the parts (if any) of this contract related to ""License Grant"" that should be reviewed by a lawyer. Details: Does the contract contain a license granted by one party to its counterparty?",19503,19640,"The licenses set forth above shall include the right to install, use, execute and copy the Source Code for test and development purposes.",", reverse compile or disassemble any part of the Software without the prior written consent of Supplier: and (c) Bank of America shall not remove, obscure or deface any proprietary legend relating to the Software and shall include in each copy all proprietary notices contained in the Software.
+
+2.6 "," to modify it, to compile it into Object Code and to prepare from it derivative works for internal use only. Bank of America must keep the Source Code at the Source Code Installation Site named in SCHEDULE A. Bank of America may transfer Source Code to an alternate source code installation site if S",,
+missed-025,cuad,cuad,SANDRIDGEENERGYINC_08_06_2009-EX-10.6-OPERATIONS AND MAINTENANCE AGREEMENT__Parties,"Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract",61,89,"Piñon Gathering Company, LLC","Exhibit 10.6
+
+OPERATIONS AND MAINTENANCE AGREEMENT
+
+Between
+
+","
+
+And
+
+SandRidge Midstream, Inc.
+
+
+
+
+
+
+
+
+
+
+
+
+
+TABLE OF CONTENTS
+
+i
+
+              PAGE ARTICLE I DEFINITIONS     1   ARTICLE II ENGAGEMENT OF OPERATOR     6   2.1 Engagement     6   2.2 Independent Contractor     6   2.3 Owner Cooperation     6   ARTICLE III TERM; RESIGNATION OR REMOVAL OF OPERATOR ",,
+missed-026,cuad,cuad,MACROGENICSINC_08_02_2013-EX-10-COLLABORATION AGREEMENT__Joint Ip Ownership,"Highlight the parts (if any) of this contract related to ""Joint Ip Ownership"" that should be reviewed by a lawyer. Details: Is there any clause providing for joint or shared ownership of intellectual property between the parties to the contract?",123826,123996,All out­of­pocket costs for Patent Prosecution of Jointly Owned Patents and for maintaining Jointly Owned Patents in the Territory shall be shared equally by the Parties.,"f Patent and Trademark Prosecution
+
+(a) Costs. All out­of­pocket costs for Patent Prosecution and Trademark Prosecution of a Party's solely owned Patent or Trademark and for maintaining a Party's solely owned Patent or Trademark shall be solely incurred by and the sole responsibility of that Party. "," The out­of­pocket costs of MacroGenics' participation in Patent and Trademark oppositions, interferences and similar actions, and activities intended to invalidate Third Party Patents and Trademarks in the Territory shall be borne solely by Green Cross.
+
+15.4 Patent and Trademark Prosecution Cooper",,
+missed-027,cuad,cuad,"CERES,INC_01_25_2012-EX-10.20-Collaboration Agreement__Parties","Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract",371,375,IGER,"e stamped 'Confidential Treatment Requested and the Redacted Material has been  separately filed with the Commission,' and the confidential section has been marked as follows: [***].
+
+Collaboration Agreement
+
+between
+
+Institute of Grassland and Environmental Research
+
+and
+
+Ceres, Inc.         CERES-"," Collaboration Agreement    Page 1 of 75
+
+
+
+
+
+
+
+TABLE OF CONTENTS             1. RESEARCH PROJECTS      3   2. MANAGEMENT COMMITTEE      7   3. EXCLUSIVITY      8   4. INTELLECTUAL PROPERTY     11   5. USE AND COMMERCIALIZATION RIGHTS     14   6. ENFORCEMENT OF JOINT INTELLECTUAL PROPERTY RIGHTS    ",,
+missed-028,cuad,cuad,HarpoonTherapeuticsInc_20200312_10-K_EX-10.18_12051356_EX-10.18_Development Agreement__Parties,"Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract",839,845,AbbVie,".2 General Provisions Applicable to the JGC. 19 2.3 Discontinuation of the JGC. 20 2.4 Interactions Between the JGC and Internal Teams. 20 2.5 CMC Working Group. 21 2.6 Working Groups. 21 2.7 Expenses. 21
+
+ARTICLE 3 DEVELOPMENT AND REGULATORY
+
+21
+
+3.1 Initial Development Plan and Activities. 21 3.2 "," Option. 24 3.3 [***]. 25 3.4 Post-Exercise Development Activities. 26 3.5 Supply of Technology for Development Purposes. 27 3.6 Expenses and Invoicing. 27 3.7 Subcontracting. 28 3.8 Regulatory Matters. 28
+
+ARTICLE 4 COMMERCIALIZATION 30
+
+4.1 In General. 30 4.2 Commercialization Diligence. 30 4.3 Bo",,
+missed-029,cuad,cuad,Monsanto Company - SECOND A_R EXCLUSIVE AGENCY AND MARKETING AGREEMENT __Effective Date,"Highlight the parts (if any) of this contract related to ""Effective Date"" that should be reviewed by a lawyer. Details: The date when the contract is effective ",167,185,"September 30, 1998","Exhibit 10.14(a)
+
+SECOND AMENDED AND RESTATED  EXCLUSIVE AGENCY AND  MARKETING AGREEMENT by and between MONSANTO COMPANY
+
+and
+
+THE SCOTTS COMPANY LLC  Effective as of ","
+
+
+
+
+
+TABLE OF CONTENTS
+
+Article 1 - DEFINITIONS AND RULES OF CONSTRUCTION 1
+
+ Section 1.1 Definitions 1
+
+ Section 1.2 Rules of Construction and Interpretation 9
+
+Article 2 - EXCLUSIVE AGENCY AND DISTRIBUTORSHIP 9
+
+ Section 2.1 Appointment of the Exclusive Agent 9
+
+ Section 2.2 The Agent's Obligatio",,
+missed-030,cuad,cuad,STARTECGLOBALCOMMUNICATIONSCORP_11_16_1998-EX-10.30-CONSTRUCTION AND MAINTENANCE AGREEMENT__Parties,"Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract",114466,114493,Swisscom North America Inc.,"-----------------------
+
+     For and on behalf of      Swisscom Ltd
+
+     ---------------------------
+
+- -------------------------------------------------------------------------------- September 2, 1998                                                        Page 42
+
+     For and on behalf of      ","
+
+     ---------------------------
+
+     For and on behalf of      Tele 2 AB
+
+     ---------------------------
+
+     For and on behalf of      TeleBermuda International Limited
+
+     ---------------------------
+
+     For and on behalf of      Tele Danmark A/S
+
+     ---------------------------
+
+     ",,
+missed-031,cuad,cuad,TELEGLOBEINTERNATIONALHOLDINGSLTD_03_29_2004-EX-10.10-CONSTRUCTION AND MAINTENANCE AGREEMENT__Parties,"Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract",92913,92953,APT Satellite Telecommunications Limited,"f of Teleglobe USA Inc.
+
+
+
+        By:
+
+        For and on behalf of Telekom Malaysia Berhad (128740-P)
+
+
+
+        By:
+
+  43
+
+
+
+
+
+  For and on behalf of Telstra Global Networks Limited         By:
+
+        For and on behalf of Williams Communications, Inc.,         By:
+
+        For and on behalf of ","         By:
+
+        For and on behalf of Bayan Telecommunications, Inc.
+
+
+
+        By:
+
+  44
+
+
+
+
+
+  For and on behalf of China Netcom Corporation Ltd.
+
+
+
+        By:
+
+        For and on behalf of The Communications Authority of Thailand
+
+
+
+        By:
+
+        For and on behalf of CTI Internationa",,
+missed-032,cuad,cuad,TELEGLOBEINTERNATIONALHOLDINGSLTD_03_29_2004-EX-10.10-CONSTRUCTION AND MAINTENANCE AGREEMENT__Parties,"Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract",91061,91103,Cable & Wireless HKT international Limited,"sed them to be subscribed in their names and on their behalf by their respective officers thereunto duly authorized.     For and on behalf of Advantage Telecommunications Ltd.         By:
+
+        For and on behalf of Cable & Wireless Global Network Limited         By:
+
+        For and on behalf of ","         By:
+
+        For and on behalf of China Telecom         By:
+
+  39
+
+
+
+
+
+  For and on behalf of China United Telecommunications Corporation         By:
+
+        For and on behalf of Chunghwa Telecom Co., Ltd.,         By:
+
+        For and on behalf of Concert Global Network Services, Ltd.    ",,
+missed-033,cuad,cuad,DYNAMEXINC_06_06_1996-EX-10.4-TRANSPORTATION SERVICES AGREEMENT__Competitive Restriction Exception,"Highlight the parts (if any) of this contract related to ""Competitive Restriction Exception"" that should be reviewed by a lawyer. Details: This category includes the exceptions or carveouts to Non-Compete, Exclusivity and No-Solicit of Customers above.",8102,8548,"It is understood        and agreed that Dynamex, from time to time and upon request, may provide        pick-up and/or delivery services for other next-day or multiple day        courier service providers, as part of their next-day and multiple day        service commitment, provided Dynamex' services will not result in the        provision of same day service to the customer of the provider of        next-day or multiple day courier service."," that        it receives.
+
+3.8    Dynamex agrees to tender to Purolator all next day and multiple day        transportation requests to Purolator for delivery.
+
+3.9    Dynamex agrees not to provide sameday delivery services for any other        provider of next day or multiple day courier services. ","
+
+
+
+
+
+    Dynamex may continue to provide the same day service it currently        provides to Alltours customers, provided revenue to Dynamex from this        business does not exceed Five Thousand Dollars ($5,000.00) per month        provided there is no change in control, direct or indirect, in A",,
+missed-034,cuad,cuad,"INNOVIVA,INC_08_07_2014-EX-10.1-COLLABORATION AGREEMENT__Joint Ip Ownership","Highlight the parts (if any) of this contract related to ""Joint Ip Ownership"" that should be reviewed by a lawyer. Details: Is there any clause providing for joint or shared ownership of intellectual property between the parties to the contract?",163226,163688,"(ii) Transfer of Regulatory Filings. GSK shall, at its sole expense, transfer to Theravance, or shall cause its designee(s) to transfer to Theravance, ownership of all regulatory filings made or filed for any Terminated Development Collaboration Product (to the extent that any are held in GSK's or such designee(s)'s name), but only where the Terminated Collaboration Product contains a Theravance Compound as a single agent and such transfer to be as permitted","d return to GSK, or destroy at GSK's request, all relevant records and materials in its possession or control containing Confidential Information of GSK (provided that Theravance may keep one copy of such Confidential Information of GSK for archival purposes only in accordance with Section 10.1).   ","   46
+
+
+
+
+
+  by applicable Laws and regulations. GSK, at its sole discretion, shall also give due consideration to transferring to Theravance any additional regulatory filings for a Terminated Development Collaboration Product which contains a Theravance Compound as a Combination Product.   (iii) Li",,
+missed-035,cuad,cuad,STAMPSCOMINC_06_24_1999-EX-10.18-SPONSORSHIP AGREEMENT__Minimum Commitment,"Highlight the parts (if any) of this contract related to ""Minimum Commitment"" that should be reviewed by a lawyer. Details: Is there a minimum order size or minimum amount or units per-time period that one party must buy from the counterparty under the contract?",8310,8587,"If Intuit fails to deliver such Impressions during the twelve (12) month      period following the Launch Date, Intuit agrees to run such promotions in      equivalent areas and placement, as mutually agreed upon by the parties,      until such Impressions have been delivered.","Client's Banner Advertisements, Client                  ---      Graphics and Links described in this Section 2 during the entire Term of      this Agreement. Intuit acknowledges it is Client's preference to have      Intuit deliver such Impressions as follows:
+
+          [***]            ---
+
+     ","
+
+3.   [***] PROMOTION       ---
+
+3.1  Promotions. Commencing on the day after the date on which the [***]      ----------                                                     ---      available and continuing throughout the Term, Intuit shall promote Client      on the [***] of the Quicken.com Site,",,
+missed-036,cuad,cuad,NANOPHASETECHNOLOGIESCORP_11_01_2005-EX-99.1-DISTRIBUTOR AGREEMENT__Parties,"Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract",95,132,"JOHNSON MATTHEY CATALOG COMPANY, INC.","Exhibit 99.1   DISTRIBUTOR AGREEMENT   THIS AGREEMENT, dated as of October 24, 2005 is between ",", a Delaware corporation, d/b/a ALFA AESAR (hereinafter referred to as ""ALFA AESAR""), having a mailing address of 30 Bond Street, Ward Hill, MA 01835-8099 and Nanophase Technologies Corporation, a Delaware corporation (""NTC""), having its principal offices at 1319 Marquette Drive, Romeoville, IL 6044",,
+missed-037,cuad,cuad,CHANGEPOINTCORP_03_08_2000-EX-10.6-LICENSE AND HOSTING AGREEMENT__Source Code Escrow,"Highlight the parts (if any) of this contract related to ""Source Code Escrow"" that should be reviewed by a lawyer. Details: Is one party required to deposit its source code into escrow with a third party, which can be released to the counterparty upon the occurrence of certain events (bankruptcy,  insolvency, etc.)?",156,160,This,"CONFIDENTIAL TREATMENT - REDACTED VERSION
+
+                                   CORIO INC.
+
+                          LICENSE AND HOSTING AGREEMENT
+
+         "," License and Hosting Agreement (the ""AGREEMENT"") is made and entered into as of December 13, 1999 (""EFFECTIVE DATE"") by and between Corio Inc., a Delaware corporation, having its principal place of business at 700 Bay Road, Suite 210, Redwood City, CA 94063 (""CORIO"") and Changepoint, Inc., a Delawar",,
+missed-038,cuad,cuad,BIOAMBERINC_04_10_2013-EX-10.34-DEVELOPMENT AGREEMENT (1)__Exclusivity,"Highlight the parts (if any) of this contract related to ""Exclusivity"" that should be reviewed by a lawyer. Details: Is there an exclusive dealing  commitment with the counterparty? This includes a commitment to procure all “requirements” from one party of certain technology, goods, or services or a prohibition on licensing or selling technology, goods or services to third parties, or a prohibition on  collaborating or working with other parties), whether during the contract or  after the contract ends (or both).",20678,21094,"Cargill hereby grants Bioamber, and Bioamber hereby accepts, an exclusive, royalty-free license to Cargill Improvements and Joint  Improvements for use in the Field during the term of this Development Agreement with a reservation of right for Cargill to practice  such Cargill Improvements and Joint Improvements for use in the field of succinic acid and salts thereof during the term of this  Development Agreement.","aric acid and malic acid. Additionally, where an Improvement has applications both in the Field and outside the Field, then such  Improvement, as it applies to the Field, shall be a Bioamber Improvement and, as it applies outside the Field, such Improvement shall be a  Cargill Improvement.
+
+
+
+5.2.1 "," Such use shall be for research purposes only with no rights to sublicense and with no ""have made""  rights. Cargill shall also grant a commercial license to Bioamber for Cargill Improvements and Joint Improvements under the terms  and conditions of Exhibit D.
+
+
+
+
+
+
+
+
+
+
+
+   Cargill Confidential   - 8",,
+missed-039,cuad,cuad,ZogenixInc_20190509_10-Q_EX-10.2_11663313_EX-10.2_Distributor Agreement__Document Name,"Highlight the parts (if any) of this contract related to ""Document Name"" that should be reviewed by a lawyer. Details: The name of the contract",3895,3920,DISTRIBUTORSHIP AGREEMENT,"ent Exhibit 4.2(a) The initial version of the Regulatory Plan Exhibit 8.5(a) Press Release Exhibit 9.7 Zogenix Trademarks Exhibit 9.8 Product Trademarks Exhibit 10.2(b) Form of Compliance Certification
+
+US-DOCS\105216871.19
+
+Source: ZOGENIX, INC., 10-Q, 5/9/2019
+
+
+
+
+
+DISTRIBUTORSHIP AGREEMENT
+
+This "," (""Agreement"") is entered into as of March 18, 2019 (the ""Effective Date"") by and between ZOGENIX, INC., having a place of business at 5959 Horton Street, Suite 500, Emeryville, California 94608( ""Zogenix"") and Nippon Shinyaku Company, Ltd., having a place of business at 14, Nishinosho-Monguchi-cho,",,
+missed-040,cuad,cuad,"BELLRINGBRANDS,INC_02_07_2020-EX-10.18-MASTER SUPPLY AGREEMENT__Parties","Highlight the parts (if any) of this contract related to ""Parties"" that should be reviewed by a lawyer. Details: The two or more parties who signed the contract",509,528,Fonterra (USA) Inc.,"UPPLY AGREEMENT
+
+THIS MASTER SUPPLY AGREEMENT (""Agreement"") is made as of 31 October 2019 (""Effective Date"") by and between Premier Nutrition Company, LLC, a Delaware limited liability company with its headquarters located at 1222 67th Street, Suite 210, Emeryville, CA 94608 (""Buyer"" or ""PNC""), and ",", a California corporation with its principal place of business located at 8700 W. Bryn Mawr Avenue, Suite 500N, Chicago, IL 60631 (""Supplier"" or ""Fonterra"") (each a ""Party"", collectively ""Parties"").
+
+WHEREAS PNC produces, distributes, markets and sells products including ready to drink protein shak",,
