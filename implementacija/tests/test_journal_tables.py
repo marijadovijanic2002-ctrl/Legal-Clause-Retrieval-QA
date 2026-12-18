@@ -387,6 +387,31 @@ def test_o10_mean_range_and_significant_seeds(tmp_path):
     assert all(k in n.meanings for k in n.values)
 
 
+def test_o10_other_metric_and_prefix(tmp_path):
+    runs = []
+    for seed, shift in ((42, 0.1), (43, 0.3)):
+        run = o10_run(tmp_path, seed, shift)
+        for f, col in (("summary.csv", None), ("stats_comparisons.csv", "metric")):
+            df = pd.read_csv(run / "tables" / f)
+            other = df.copy()
+            if col:
+                other[col] = "precision_unique"
+                other["mean_diff"] = -other["mean_diff"]
+            else:
+                df["precision_unique"] = 0.05
+                other = df.iloc[0:0]
+            pd.concat([df, other]).to_csv(run / "tables" / f, index=False)
+        runs.append(run)
+    by_seed = jt.o10_runs(runs)
+    rec, prec = jt.o10_rows(by_seed), jt.o10_rows(by_seed, "precision_unique")
+    assert rec["lm_diff"].iloc[0] == pytest.approx(0.2) and prec["lm_diff"].iloc[0] == pytest.approx(-0.2)
+    assert prec["legal"].iloc[0] == pytest.approx(0.05)
+    n = jt.o10_setting_numbers(prec, list(by_seed), "o10pu", "P_unique", intervals=False)
+    assert n.values["o10pu-cuad-lm-b2500-nneg"] == "2" and n.values["o10pu-cuad-lm-b2500-nsigneg-all"] == "2"
+    assert not any(k.startswith("o10-") or "-ci-s" in k for k in n.values)
+    assert jt.o10_numbers(rec, by_seed).values["o10-cuad-lm-b2500-npos"] == "2"
+
+
 def test_o10_refuses_unfinished_runs_and_differing_baselines(tmp_path):
     a, b = o10_run(tmp_path, 42, 0.1), o10_run(tmp_path, 43, 0.1, msmarco=0.31)
     with pytest.raises(ValueError, match="differs between seeds"):

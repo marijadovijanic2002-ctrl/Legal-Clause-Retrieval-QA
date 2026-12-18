@@ -1038,8 +1038,9 @@ def o10_runs(run_dirs: list[Path]) -> dict[int, dict]:
     return dict(sorted(out.items()))
 
 
-def o10_rows(by_seed: dict[int, dict]) -> pd.DataFrame:
-    """One row per dataset, splitter, retriever and depth (B = 2500, k = 10), R_unique.
+def o10_rows(by_seed: dict[int, dict], metric: str = "recall_unique") -> pd.DataFrame:
+    """One row per dataset, splitter, retriever and depth (B = 2500, k = 10), R_unique
+    (or another metric of summary.csv and stats_comparisons.csv, e.g. precision_unique).
 
     Levels: none and MS MARCO are the same in every seed (checked); legal is the mean over seeds of the
     per-seed means, with the lowest and highest seed mean (as O9 reports trained cells). Comparisons:
@@ -1052,12 +1053,12 @@ def o10_rows(by_seed: dict[int, dict]) -> pd.DataFrame:
         def at(df, cut=cut, depth=depth):
             return df[(df["cut"] == cut) & (df["depth"] == depth)]
 
-        level = {s: at(by_seed[s]["summary"]).set_index(["dataset", "chunking", "retriever", "rerank"])["recall_unique"]
+        level = {s: at(by_seed[s]["summary"]).set_index(["dataset", "chunking", "retriever", "rerank"])[metric]
                  for s in seeds}
         comp = {}
         for s in seeds:
             c = at(by_seed[s]["comparisons"])
-            c = c[(c["family"] == "rerank") & (c["metric"] == "recall_unique")].copy()
+            c = c[(c["family"] == "rerank") & (c["metric"] == metric)].copy()
             c["significant"] = as_bool(c["significant"])
             comp[s] = c.set_index(["dataset", "chunking", "retriever", "baseline", "variant"])
         keys = at(first["summary"])[["dataset", "chunking", "retriever"]].drop_duplicates()
@@ -1181,19 +1182,27 @@ def o10_numbers(rows: pd.DataFrame, by_seed: dict[int, dict]) -> Numbers:
         n.add(f"o10-{DS_SLUG[ds]}-docs", f"{int(r['lm_n_docs'].iloc[0]):,}", "O10: held-out documents of this collection")
         n.add(f"o10-{DS_SLUG[ds]}-queries", f"{int(r['lm_n_queries'].iloc[0]):,}", "O10: queries on the held-out documents")
 
+    n.update(o10_setting_numbers(rows, seeds))
+    return n
+
+
+def o10_setting_numbers(rows: pd.DataFrame, seeds: list[int], prefix: str = "o10", metric: str = "R_unique",
+                        intervals: bool = True) -> Numbers:
+    """Keys per setting and counts over settings of one metric's o10_rows (prefix o10 = R_unique)."""
+    n = Numbers()
     for row in rows.to_dict("records"):
-        key = f"o10-{DS_SLUG[row['dataset']]}-{RETR_SLUG[row['retriever']]}-{CHUNK_SLUG[row['chunking']]}"
+        key = f"{prefix}-{DS_SLUG[row['dataset']]}-{RETR_SLUG[row['retriever']]}-{CHUNK_SLUG[row['chunking']]}"
         d = row["depth"]
         for lv in ("none", "msmarco", "legal"):
-            n.add(f"{key}-{lv}-{d}", plain(row[lv]), f"O10: R_unique ({d}) with reranker '{lv}'" + (", mean over seeds" if lv == "legal" else ""))
+            n.add(f"{key}-{lv}-{d}", plain(row[lv]), f"O10: {metric} ({d}) with reranker '{lv}'" + (", mean over seeds" if lv == "legal" else ""))
         n.add(f"{key}-legal-{d}-range", f"{plain(row['legal_min'])}--{plain(row['legal_max'])}", "O10: legal reranker, seed range")
         for c in O10_COMPARISONS:
-            what = f"O10: {O10_COMPARISONS[c][2]}, R_unique ({d})"
+            what = f"O10: {O10_COMPARISONS[c][2]}, {metric} ({d})"
             n.add(f"{key}-{c}-{d}-diff", signed(row[f"{c}_diff"]), f"{what}, mean over seeds")
             n.add(f"{key}-{c}-{d}-range", f"{signed(row[f'{c}_min'])} to {signed(row[f'{c}_max'])}", f"{what}, seed range")
             n.add(f"{key}-{c}-{d}-nsig", str(int(row[f"{c}_nsig_pos"] if row[f"{c}_diff"] >= 0 else row[f"{c}_nsig_neg"])),
                   f"{what}: seeds where significant (Holm) with the sign of the mean")
-            for s in seeds:
+            for s in (seeds if intervals else ()):
                 n.add(f"{key}-{c}-{d}-ci-s{s}", ci(row[f"{c}_ci_low_s{s}"], row[f"{c}_ci_high_s{s}"]),
                       f"{what}: 95% document bootstrap interval, seed {s}")
 
@@ -1205,9 +1214,9 @@ def o10_numbers(rows: pd.DataFrame, by_seed: dict[int, dict]) -> Numbers:
             for keys, part in r.groupby(group):
                 keys = keys if isinstance(keys, tuple) else (keys,)
                 parts = [DS_SLUG[keys[0]]] + [RETR_SLUG.get(k, CHUNK_SLUG.get(k, k)) for k in keys[1:]]
-                base = "o10-" + "-".join(parts)
+                base = f"{prefix}-" + "-".join(parts)
                 for c in O10_COMPARISONS:
-                    what = f"O10: {O10_COMPARISONS[c][2]}, R_unique ({d}), over {'/'.join(group)}"
+                    what = f"O10: {O10_COMPARISONS[c][2]}, {metric} ({d}), over {'/'.join(group)}"
                     n.add(f"{base}-{c}-{d}-n", str(len(part)), f"{what}: settings")
                     n.add(f"{base}-{c}-{d}-npos", str(int((part[f"{c}_diff"] > 0).sum())), f"{what}: settings with a positive mean over seeds")
                     n.add(f"{base}-{c}-{d}-nneg", str(int((part[f"{c}_diff"] < 0).sum())), f"{what}: settings with a negative mean over seeds")
@@ -1479,6 +1488,131 @@ def subset_budget_numbers(rows: pd.DataFrame) -> Numbers:
     return n
 
 
+# --- O5 step 3: macro average over the LegalBench-RAG sources (src.eval.macro_sources) ---
+
+MACRO_AVG = {"w": "weighted", "m": "macro"}
+
+
+def read_macro(folder: Path) -> tuple[pd.DataFrame, pd.DataFrame] | None:
+    if not all((folder / f).exists() for f in ("levels.csv", "comparisons.csv")):
+        return None
+    lv, comp = pd.read_csv(folder / "levels.csv"), pd.read_csv(folder / "comparisons.csv")
+    lv["rerank"] = as_bool(lv["rerank"])
+    comp["chunking"] = comp["chunking"].fillna("")
+    for a in MACRO_AVG.values():
+        comp[f"{a}_significant"] = as_bool(comp[f"{a}_significant"])
+    comp["effect"] = [CHUNK_SLUG[v] if f == "chunking" else "rr-" + CHUNK_SLUG[c]
+                      for f, v, c in zip(comp["family"], comp["variant"], comp["chunking"])]
+    return lv, comp
+
+
+def macro_config_name(chunking: str, retriever: str, rerank: bool) -> str:
+    return f"{CHUNKING_NAMES[chunking]} + {RETRIEVER_NAMES[retriever]}" + (" + rerank" if rerank else "")
+
+
+def macro_table(lv: pd.DataFrame, comp: pd.DataFrame, budget: int = BUDGET) -> pd.DataFrame:
+    """Per retriever and splitter at one budget: R_unique without and with reranking, the reranking effect
+    and the splitter minus fixed windows, each query-weighted (w) and as the macro mean over sources (m)."""
+    lv, comp = lv[lv["budget"] == budget], comp[comp["budget"] == budget]
+    out = []
+    for ret in RETRIEVERS:
+        for c in CHUNKINGS:
+            x = lv[(lv["retriever"] == ret) & (lv["chunking"] == c)].set_index("rerank")
+            if not len(x):
+                continue
+            row = {"retriever": RETRIEVER_NAMES[ret], "splitter": CHUNKING_NAMES[c]}
+            for rr, label in ((False, "first stage"), (True, "reranked")):
+                for a, name in MACRO_AVG.items():
+                    row[f"{label} ({a})"] = float(x.loc[rr, name])
+            sel = comp[comp["retriever"] == ret]
+            for effect, label in (("rr-" + CHUNK_SLUG[c], "rerank"), (CHUNK_SLUG[c], "$-$Fixed")):
+                y = sel[sel["effect"] == effect]
+                for a, name in MACRO_AVG.items():
+                    row[f"{label} ({a})"] = (star(y[f"{name}_diff"].iloc[0], y[f"{name}_significant"].iloc[0])
+                                             if len(y) else "--")
+            out.append(row)
+    return pd.DataFrame(out)
+
+
+def macro_numbers(lv: pd.DataFrame, comp: pd.DataFrame) -> Numbers:
+    from scipy.stats import kendalltau
+
+    n = Numbers()
+    what0 = "O5 macro: R_unique on LegalBench-RAG"
+    for r in lv.to_dict("records"):
+        key = f"macro-b{int(r['budget'])}-{RETR_SLUG[r['retriever']]}-{CHUNK_SLUG[r['chunking']]}-{'rr' if r['rerank'] else 'norr'}"
+        for a, name in MACRO_AVG.items():
+            n.add(f"{key}-{a}", plain(r[name]), f"{what0} at B = {r['budget']}, {name} mean over the four sources")
+    for budget, g in lv.groupby("budget"):
+        b = f"macro-b{int(budget)}"
+        best = {}
+        for a, name in MACRO_AVG.items():
+            top = g.sort_values(name, ascending=False).iloc[0]
+            best[a] = (top["chunking"], top["retriever"], bool(top["rerank"]))
+            n.add(f"{b}-best-{a}", macro_config_name(*best[a]), f"{what0} at B = {budget}: best configuration, {name} mean")
+            n.add(f"{b}-best-{a}-value", plain(top[name]), f"{what0} at B = {budget}: R_unique of the best configuration, {name} mean")
+        n.add(f"{b}-best-same", "yes" if best["w"] == best["m"] else "no", f"{what0} at B = {budget}: same best configuration")
+        tau = kendalltau(g["weighted"], g["macro"]).statistic
+        n.add(f"{b}-kendall", f"{tau:.2f}", f"{what0} at B = {budget}: Kendall tau between the two orders of the {len(g)} configurations")
+        n.add(f"{b}-nconfigs", str(len(g)), f"{what0} at B = {budget}: configurations ranked")
+        for k in (5, 10):
+            tw = set(g.nsmallest(k, "rank_weighted").index)
+            tm = set(g.nsmallest(k, "rank_macro").index)
+            n.add(f"{b}-top{k}-overlap", str(len(tw & tm)), f"{what0} at B = {budget}: configurations in the top {k} under both means")
+        order = g.sort_values("rank_weighted")
+        same = (order["rank_weighted"] == order["rank_macro"]).astype(int).cumprod()
+        n.add(f"{b}-same-rank-prefix", str(int(same.sum())),
+              f"{what0} at B = {budget}: leading configurations (by the weighted mean) with the same rank under both means")
+
+    what1 = "O5 macro: difference in R_unique on LegalBench-RAG"
+    for r in comp.to_dict("records"):
+        key = f"macro-b{int(r['budget'])}-{RETR_SLUG[r['retriever']]}-{r['effect']}"
+        for a, name in MACRO_AVG.items():
+            w = f"{what1}, {r['effect']} ({r['retriever']}) at B = {r['budget']}, {name} mean"
+            n.add(f"{key}-{a}-diff", signed(r[f"{name}_diff"]), w)
+            n.add(f"{key}-{a}-ci", ci(r[f"{name}_ci_low"], r[f"{name}_ci_high"]),
+                  f"{w}: 95% bootstrap interval, documents resampled within each source")
+            n.add(f"{key}-{a}-sig", "yes" if r[f"{name}_significant"] else "no",
+                  f"{w}: significant after Holm (sign flips by document; within budget and kind of comparison)")
+
+    def counts(prefix: str, sel: pd.DataFrame, meaning: str) -> None:
+        n.add(f"{prefix}-n", str(len(sel)), f"{meaning}: comparisons")
+        for a, name in MACRO_AVG.items():
+            d, sig = sel[f"{name}_diff"], sel[f"{name}_significant"]
+            n.add(f"{prefix}-npos-{a}", str(int((d > 0).sum())), f"{meaning}: positive, {name} mean")
+            n.add(f"{prefix}-nneg-{a}", str(int((d < 0).sum())), f"{meaning}: negative, {name} mean")
+            n.add(f"{prefix}-nsigpos-{a}", str(int((sig & (d > 0)).sum())), f"{meaning}: significantly positive, {name} mean")
+            n.add(f"{prefix}-nsigneg-{a}", str(int((sig & (d < 0)).sum())), f"{meaning}: significantly negative, {name} mean")
+            n.add(f"{prefix}-min-{a}", signed(d.min()), f"{meaning}: smallest, {name} mean")
+            n.add(f"{prefix}-max-{a}", signed(d.max()), f"{meaning}: largest, {name} mean")
+        flip = np.sign(sel["weighted_diff"]) != np.sign(sel["macro_diff"])
+        n.add(f"{prefix}-nflip", str(int(flip.sum())), f"{meaning}: opposite sign under the two means")
+        n.add(f"{prefix}-nflip-sig", str(int((flip & (sel["weighted_significant"] | sel["macro_significant"])).sum())),
+              f"{meaning}: opposite sign and significant under at least one mean")
+        n.add(f"{prefix}-nsig-lost", str(int((sel["weighted_significant"] & ~sel["macro_significant"]).sum())),
+              f"{meaning}: significant with the weighted mean only")
+        n.add(f"{prefix}-nsig-gained", str(int((~sel["weighted_significant"] & sel["macro_significant"]).sum())),
+              f"{meaning}: significant with the macro mean only")
+
+    counts("macro-all", comp, f"{what1}, all budgets, splitters and rerank")
+    for budget, g in comp.groupby("budget"):
+        b = f"macro-b{int(budget)}"
+        counts(f"{b}-all", g, f"{what1} at B = {budget}")
+        counts(f"{b}-split", g[g["family"] == "chunking"], f"{what1} at B = {budget}, splitter minus fixed windows")
+        counts(f"{b}-rr", g[g["family"] == "rerank"], f"{what1} at B = {budget}, rerank")
+        for ret in RETRIEVERS:
+            r = g[g["retriever"] == ret]
+            counts(f"{b}-{RETR_SLUG[ret]}-rr", r[r["family"] == "rerank"],
+                   f"{what1} at B = {budget}, rerank after {ret} over the five splitters")
+        a = g[g["effect"] == "a"]
+        counts(f"{b}-a", a, f"{what1} at B = {budget}, A minus fixed windows over the five retrievers")
+    for ret in RETRIEVERS:
+        r = comp[(comp["retriever"] == ret) & (comp["family"] == "rerank")]
+        counts(f"macro-{RETR_SLUG[ret]}-rr", r, f"{what1}, rerank after {ret} over splitters and B in 500/2500/5000")
+    counts("macro-a", comp[comp["effect"] == "a"], f"{what1}, A minus fixed windows over retrievers and B in 500/2500/5000")
+    return n
+
+
 QC_SCHEMES = {"main": "documents", "question": "questions", "twoway": "crossed"}
 
 
@@ -1605,6 +1739,8 @@ def main(argv: list[str] | None = None) -> int:
                              "(default: <corpus>/tables-perm100k-subsets-budgets)")
     parser.add_argument("--question-clusters", type=Path, default=Path("runs/question-clusters"),
                         help="src.eval.question_clusters output")
+    parser.add_argument("--macro-sources", type=Path, default=Path("runs/macro-sources"),
+                        help="src.eval.macro_sources output (levels.csv, comparisons.csv)")
     parser.add_argument("--a1-dir", type=Path, default=Path("annotations/a1"))
     parser.add_argument("--a3-stats", type=Path, default=Path("runs/a3-extraction/cuad_stats_v2.csv"))
     parser.add_argument("--o9-split", type=Path, default=Path("splits/o9_test.json"))
@@ -1688,6 +1824,11 @@ def main(argv: list[str] | None = None) -> int:
         aligned.update({"results_legal_reranker": "lll" + "r" * len(CHUNKINGS),
                         "appendix_legal_reranker": "lllrrrrr"})
         numbers.update(o10_numbers(rows, by_seed))
+        rows_pu = o10_rows(by_seed, "precision_unique")
+        rows_pu.to_csv(args.out / "o10_rows_precision_unique.csv", index=False)
+        tables["appendix_legal_reranker_punique"] = o10_table(rows_pu)
+        aligned["appendix_legal_reranker_punique"] = "lll" + "r" * len(CHUNKINGS)
+        numbers.update(o10_setting_numbers(rows_pu, list(by_seed), "o10pu", "P_unique", intervals=False))
         log(f"journal_tables: O10 seeds {list(by_seed)}: {len(rows)} rows")
     zero_dir = args.zero_coverage
     if all((zero_dir / f).exists() for f in ZERO_FILES.values()):
@@ -1705,6 +1846,14 @@ def main(argv: list[str] | None = None) -> int:
         log(f"journal_tables: sources x budgets from {sb_dir}: {len(sb_rows)} comparisons")
     else:
         log(f"journal_tables: {sb_dir} incomplete, sources x budgets skipped")
+    macro = read_macro(args.macro_sources)
+    if macro is not None:
+        tables["appendix_macro_sources"] = macro_table(*macro)
+        aligned["appendix_macro_sources"] = "ll" + "r" * (tables["appendix_macro_sources"].shape[1] - 2)
+        numbers.update(macro_numbers(*macro))
+        log(f"journal_tables: macro average over sources from {args.macro_sources}: {len(macro[1])} comparisons")
+    else:
+        log(f"journal_tables: {args.macro_sources} missing, macro-average keys skipped")
     qc_dir = args.question_clusters
     if (qc_dir / "comparisons.csv").exists():
         qc = qc_rows(qc_dir)

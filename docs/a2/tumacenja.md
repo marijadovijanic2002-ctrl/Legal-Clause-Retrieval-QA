@@ -119,3 +119,25 @@ Svi CUAD upiti imaju isti šablon: „Highlight the parts (if any) of this contr
 ## Moguća poruka za rad (za raspravu, ne za tekst)
 
 Rerank pomaže tamo gde je klauzula formulaična i gde pitanje i odgovor dele ključne reči (datumi, merodavno pravo), a škodi kod komercijalnih klauzula čije značenje zavisi od uslova, upućivanja, definisanih pojmova i zacrnjenih iznosa. Pre nego što se to tvrdi, treba proveriti: (1) hipotezu H0 o šablonu upita, (2) koliki deo pada kod Post-Termination Services i sličnih kategorija potiče od nepotpunog gold-a, (3) da li obrazac važi i za druge rerankere (O7), a ne samo za MS MARCO cross-encoder.
+
+---
+
+## Dopuna 18. 12. 2026: verzija u časopisu (8 kategorija)
+
+U časopisu (`journal/sections/results.tex`, „What the categories mean legally“) tumači se 8 kategorija u tri grupe, prema ablaciji šablona (`runs/a2-template-ablation/`), a ne prema pravilu izbora iz `a2_select.py`:
+
+- **gube i bez šablona:** Price Restrictions, Most Favored Nation, Change Of Control;
+- **gubitak sa šablonom postaje dobitak bez njega:** Minimum Commitment, Rofr/Rofo/Rofn, Covenant Not To Sue;
+- **formulaične, dobijaju u obe verzije:** Governing Law, Agreement Date (Effective Date se pominje uz Agreement Date).
+
+Post-Termination Services iz nacrta ostaje samo u uvodnom pasusu (sa šablonom −, bez njega oko nule).
+
+**Primeri u časopisu biraju se pravilom, ne ručno** (`implementacija/src/eval/category_examples.py`): najkraći anotirani gold span sa 80–300 znakova posle sažimanja belina, prednost celim rečenicama, izjednačenje po ugovoru. Zato se razlikuju od ekstremnih primera iz [primeri.md](primeri.md) gore. Brojevi (dužina i položaj gold-a, udeo reči iz „Details“ u gold-u, R_unique po retrieveru pre i posle reranka sa i bez šablona) su u `journal/tables/category_examples_numbers.tex` (ključevi `cex-*`) i `implementacija/runs/category-examples/`.
+
+### Nove kategorije (hipoteze, za pravnika)
+
+- **Price Restrictions** (ograničenje promene cene). Primer: „Commencing with ****, Dexcel may adjust the Supply Price for the next following Year not more often than ****.“ Pravni sadržaj je u rečima ograničenja („not more often than“) i u zacrnjenoj vrednosti, a rečnik je isti kao u svakoj odredbi o plaćanju. Hipoteza: reranker ne razlikuje ograničenje cene od određivanja cene. Samo 15 upita; značajno u 1 od 10 podešavanja. **Pravnik:** da li CUAD ovde meša ograničenje cene sa mehanizmom usklađivanja cene.
+- **Most Favored Nation** (klauzula najpovlašćenije strane). Primer: „The parties agree that Client will not be charged a higher fee than what is being made available by EFS to its other Clients for similar services.“ Klauzula retko nosi svoje ime; to je poređenje sa trećim licima, često uz mehanizam obaveštenja, revizije i povraćaja. LEGAL-BERT je ovde najbolji prvi stepen, a rerank ga obara. 28 upita. **Pravnik:** da li su delovi o reviziji i povraćaju deo klauzule ili posebna odredba.
+- **Change Of Control** (promena kontrole). Primer: „A Change of Control shall be deemed an assignment for purposes of this Agreement.“ Klauzula je vezana za definiciju „Change of Control“ i za zabranu ustupanja (Anti-Assignment, gde rerank jako pomaže). Hipoteza: reranker meša susedne odredbe (definiciju, opštu zabranu ustupanja) sa odredbom koja promeni kontrole daje posledicu. Jedina gubitnička kategorija na koju šablon ne utiče. **Pravnik i O11:** da li su pasusi koje reranker podiže upravo definicija i opšta klauzula o ustupanju.
+- **Covenant Not To Sue** (obaveza da se ne tuži, odnosno da se ne osporava pravo). Primer po pravilu: „The parties desire to resolve disputes arising out of this Agreement without litigation.“ To je izjava namere, a ne obaveza; CUAD kategoriju shvata široko. Najveći obrt sa šablonom i bez njega. Hipoteza: šablon vuče ka svim odredbama o sporovima (arbitraža, nadležnost, sudska zabrana, advokatski troškovi), koje potiskuju samu obavezu. **Pravnik:** da li ovakva izjava spada u kategoriju.
+- **Rofr/Rofo/Rofn**, novi primer po pravilu: „Pretzel Time shall have the unrestricted right to assign this option to purchase.“ (franšizerova opcija kupovine imovine franšize po prestanku ugovora, odredba 20.H). Rečenica sama ne kaže šta je opcija; to je u prethodnoj rečenici iste odredbe. **Pravnik:** da li opcija kupovine po prestanku ugovora spada u Rofr/Rofo/Rofn.

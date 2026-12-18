@@ -1,0 +1,221 @@
+"""One example per span type for the A1 guidelines appendix of the journal.
+
+The examples are chosen by a fixed rule, not by hand: for each type, among the
+pilot spans whose final label set (annotations/a1/pilot_konacno.csv) contains
+that type and whose text has at most MAX_CHARS characters after collapsing
+whitespace, take the span with the fewest types; ties go to the smaller
+span_id. Types are handled in the order of TYPE_KEYS, and a span already used
+for an earlier type is taken again only if no other short span has the type.
+If no span is short enough, the shortest span with the type is taken and the
+log says so.
+
+Span texts come from the exported pilot spreadsheet (the text the annotators
+saw); document ids from annotations/a1/sample.csv.
+
+    python -m src.annotation.guideline_examples                     # writes ../journal/tables/appendix_a1_examples.tex
+    python -m src.annotation.guideline_examples --latex-out PATH
+
+Log: runs/a1-guideline-examples.log.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from src.annotation.span_types import (
+    OUT_DIR,
+    SAMPLE_FILE,
+    TYPE_KEYS,
+    Log,
+    read_annotations,
+    read_sample,
+    read_table,
+)
+
+MAX_CHARS = 300
+FINAL_LABELS = OUT_DIR / "pilot_konacno.csv"
+SPAN_TEXTS = OUT_DIR / "pilot_anotator_1.csv"
+LATEX_OUT = Path("../journal/tables/appendix_a1_examples.tex")
+LOG_FILE = Path("runs/a1-guideline-examples.log")
+
+TYPE_NAMES = {
+    "obligation": "Obligation",
+    "prohibition_rule": "Prohibition or rule",
+    "exception": "Exception",
+    "condition": "Condition",
+    "definition": "Definition",
+    "deadline_duration": "Term or duration",
+    "cross_reference": "Cross-reference",
+    "other": "Other",
+}
+
+SOURCE_NAMES = {
+    "cuad": "CUAD",
+    "legalbenchrag_cuad": "LegalBench-RAG, CUAD part",
+    "legalbenchrag_contractnli": "LegalBench-RAG, ContractNLI",
+    "legalbenchrag_maud": "LegalBench-RAG, MAUD",
+    "legalbenchrag_privacy_qa": "LegalBench-RAG, PrivacyQA",
+}
+
+
+@dataclass(frozen=True)
+class Example:
+    type_key: str
+    span_id: str
+    text: str  # whitespace collapsed
+    labels: tuple[str, ...]  # final type keys, in TYPE_KEYS order
+    source: str
+    category: str
+    doc_id: str
+    short: bool  # True if len(text) <= max_chars
+
+
+def collapse(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def choose(spans: Sequence[dict], max_chars: int = MAX_CHARS) -> dict[str, dict | None]:
+    """type key -> chosen span (or None if no span has the type).
+
+    Each span is a dict with 'span_id', 'text' and 'labels' (set of type keys).
+    Rule, per type in TYPE_KEYS order: short spans (len(text) <= max_chars)
+    with the type; among them spans not yet used for an earlier type first,
+    then fewest types, then smallest span_id. Without a short span, the
+    shortest span with the type (then smallest span_id)."""
+    out: dict[str, dict | None] = {}
+    used: set[str] = set()
+    for key in TYPE_KEYS:
+        having = [s for s in spans if key in s["labels"]]
+        short = [s for s in having if len(s["text"]) <= max_chars]
+        if short:
+            pick = min(short, key=lambda s: (s["span_id"] in used, len(s["labels"]), s["span_id"]))
+        elif having:
+            pick = min(having, key=lambda s: (len(s["text"]), s["span_id"]))
+        else:
+            pick = None
+        out[key] = pick
+        if pick is not None:
+            used.add(pick["span_id"])
+    return out
+
+
+_LATEX_SPECIAL = {
+    "\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
+    "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
+    "\u2018": "`", "\u2019": "'", "\u2013": "--", "\u2014": "---",
+    "\u2026": r"\ldots{}", "\u00a7": r"\S{}", "\u00a0": " ", "<": r"\textless{}", ">": r"\textgreater{}",
+}
+
+
+def latex_escape(text: str) -> str:
+    out = []
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if ch in '"\u201c\u201d':
+            # double quotes inside the excerpt become single quotes, since the
+            # excerpt itself is set in double quotes; opening after start,
+            # space or bracket, else closing
+            prev = text[i - 1] if i else " "
+            out.append("`" if prev in " ([{" else "'")
+        elif ch in _LATEX_SPECIAL:
+            out.append(_LATEX_SPECIAL[ch])
+        elif ord(ch) > 127:
+            raise ValueError(f"no LaTeX mapping for {ch!r} (U+{ord(ch):04X})")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def source_label(source: str, category: str) -> str:
+    name = SOURCE_NAMES.get(source, source)
+    return f"{name}, category {category}" if category else name
+
+
+def render_latex(examples: Sequence[Example], max_chars: int = MAX_CHARS) -> str:
+    lines = [
+        "% Generated by python -m src.annotation.guideline_examples; do not edit by hand.",
+        f"% Rule: for each type, the pilot span with that final label and at most {max_chars} characters",
+        "% that has the fewest types, preferring spans not used for an earlier type (ties: smallest span id);",
+        "% final labels from annotations/a1/pilot_konacno.csv.",
+        "\\begin{description}",
+    ]
+    for ex in examples:
+        labels = ", ".join(TYPE_NAMES[k].lower() for k in ex.labels)
+        body = latex_escape(ex.text)
+        # thin space between the outer and an inner quote, as in ``\,`a' ...'\,''
+        if body.startswith("`"):
+            body = "\\," + body
+        if body.endswith("'"):
+            body = body + "\\,"
+        lines.append(f"\\item[{TYPE_NAMES[ex.type_key]}] ``{body}''")
+        lines.append(f"({latex_escape(source_label(ex.source, ex.category))}; span {latex_escape(ex.span_id)}.)"
+                     f" Final labels: {latex_escape(labels)}.")
+    lines.append("\\end{description}")
+    return "\n".join(lines) + "\n"
+
+
+def build_examples(final_path: Path, texts_path: Path, sample_path: Path,
+                   max_chars: int = MAX_CHARS) -> tuple[list[Example], list[str]]:
+    final = read_annotations(final_path)
+    _, text_rows = read_table(texts_path)
+    texts = {r["span_id"].strip(): r for r in text_rows if (r.get("span_id") or "").strip()}
+    sample = {s.span_id: s for s in read_sample(sample_path)}
+    missing = sorted(set(final) - set(texts))
+    if missing:
+        raise ValueError(f"{texts_path}: no text for {missing}")
+    spans = [{"span_id": sid, "text": collapse(texts[sid]["span_text"]),
+              "labels": {k for k in TYPE_KEYS if lab[k]}} for sid, lab in final.items()]
+    chosen = choose(spans, max_chars)
+    examples, notes = [], []
+    for key in TYPE_KEYS:
+        s = chosen[key]
+        if s is None:
+            notes.append(f"{key}: no pilot span has this type")
+            continue
+        row, ref = texts[s["span_id"]], sample.get(s["span_id"])
+        ex = Example(type_key=key, span_id=s["span_id"], text=s["text"],
+                     labels=tuple(k for k in TYPE_KEYS if k in s["labels"]),
+                     source=row.get("source", ""), category=row.get("category", ""),
+                     doc_id=ref.doc_id if ref else "", short=len(s["text"]) <= max_chars)
+        if not ex.short:
+            notes.append(f"{key}: no span of at most {max_chars} characters; took the shortest ({len(ex.text)})")
+        examples.append(ex)
+    return examples, notes
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--final", type=Path, default=FINAL_LABELS)
+    p.add_argument("--texts", type=Path, default=SPAN_TEXTS)
+    p.add_argument("--sample", type=Path, default=SAMPLE_FILE)
+    p.add_argument("--max-chars", type=int, default=MAX_CHARS)
+    p.add_argument("--latex-out", type=Path, default=LATEX_OUT)
+    p.add_argument("--log", type=Path, default=LOG_FILE)
+    args = p.parse_args(argv)
+    log = Log(args.log)
+    try:
+        log(f"start: final={args.final} texts={args.texts} max_chars={args.max_chars}")
+        examples, notes = build_examples(args.final, args.texts, args.sample, args.max_chars)
+        for i, ex in enumerate(examples, 1):
+            log(f"[{i}/{len(examples)}] {ex.type_key}: {ex.span_id} ({len(ex.text)} chars, labels "
+                f"{','.join(ex.labels)}; {ex.source} {ex.category} | {ex.doc_id})")
+        for n in notes:
+            log(f"note: {n}")
+        args.latex_out.parent.mkdir(parents=True, exist_ok=True)
+        args.latex_out.write_text(render_latex(examples, args.max_chars), encoding="utf-8")
+        log(f"wrote {args.latex_out} ({len(examples)} examples)")
+    except Exception as e:
+        log(f"error: {e!r}")
+        raise
+    finally:
+        log.close()
+
+
+if __name__ == "__main__":
+    main()

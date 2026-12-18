@@ -46,6 +46,8 @@
 % Until the file exists every \res{key} prints as a red ??key??; the keys the
 % sections use are listed in sections/KEYS_NEEDED.md.
 \IfFileExists{tables/numbers.tex}{\input{tables/numbers.tex}}{}
+% Example clauses per CUAD category (src.eval.category_examples), keys cex-*.
+\IfFileExists{tables/category_examples_numbers.tex}{\input{tables/category_examples_numbers.tex}}{}
 \makeatletter
 \providecommand{\res}[1]{\@ifundefined{res@#1}{\textcolor{red}{??#1??}}{\@nameuse{res@#1}}}
 \makeatother
@@ -136,7 +138,51 @@ We asked which pipelines return the evidence a contract reviewer needs, measured
 \begin{appendices}
 
 \section{Span-type annotation guidelines}\label{app:typology}
-\todo{A1 guidelines with one example per type.}
+This appendix gives the annotation guidelines (version~0.2) in English; the annotators used the same text in Serbian. Section~\ref{sec:typology} describes the sample and the pilot.
+
+\paragraph{What is annotated.} A span is the part of a contract or privacy policy that the collection marks as the answer to a question. The annotator records the legal content of the span: whether it imposes an obligation, prohibits something or sets a rule, makes an exception, states a condition, defines a term, sets a time, or refers to other text. The labels serve to test whether retrieval loses qualifications (exceptions and conditions) more often than general rules, so every exception and condition in a span is labelled, also when it is not the main point of the span. Each row of the spreadsheet shows the question, up to 300 characters of context before and after the span, and the span itself. Only the text of the span is labelled: the context helps to understand it, and a type that occurs only in the context is not labelled. The question helps to understand the span but does not decide its type. Every span gets at least one type.
+
+\paragraph{Types.} A span can have several types, and all that apply are marked; the only exception is \emph{other}, which is used only when no other type applies.
+\begin{description}
+\item[Obligation.] The span requires a party to do or ensure something: to pay, deliver, maintain, notify or make efforts. Typical cues are \emph{shall}, \emph{must}, \emph{agrees to}, \emph{will} (when it orders an act), \emph{is responsible for} and \emph{undertakes to}. Representations and warranties (\emph{warrants that}, \emph{represents and warrants}) are labelled as obligations, because the party is liable for them. A promise in a privacy policy that the company will do something (\emph{we will notify you}) is an obligation.
+\item[Prohibition or rule.] (a) A prohibition forbids an act or limits a liability or a right (\emph{shall not}, \emph{may not}, \emph{in no event}, \emph{no party shall}, \emph{liability shall not exceed}). (b) A rule is a normative provision that does not order a party to act but regulates the relation: the governing law, a power or right (\emph{may}, \emph{is entitled to}, \emph{hereby grants \ldots{} a license}), a consequence (\emph{any assignment \ldots{} shall be void}, \emph{this Agreement shall terminate}) or a rule of interpretation. In privacy policies, statements of what the company does or may do with data (\emph{we may share}, \emph{we collect}, \emph{you can opt out}) belong here.
+\item[Exception.] The span removes cases from a rule or narrows its reach: \emph{except}, \emph{unless}, \emph{other than}, \emph{excluding}, \emph{notwithstanding}, \emph{shall not apply to}, \emph{provided, however, that} (when it narrows the rule) and \emph{save as}. It is labelled also when the rule it qualifies lies outside the span.
+\item[Condition.] The span makes a legal consequence depend on an event or a requirement: \emph{if}, \emph{in the event that}, \emph{upon} (an event), \emph{provided that} (when it states a prerequisite), \emph{subject to} (when it states a prerequisite), \emph{to the extent that}, \emph{only if} and \emph{conditioned upon}.
+\item[Definition.] The span fixes the meaning of a term (\emph{``X'' means}, \emph{``X'' shall mean}, \emph{``X'' includes} when it defines), introduces a defined term in parentheses (\emph{\ldots{} (the ``Effective Date'')}), or states what counts as something (\emph{\ldots{} is ``Confidential Information''}).
+\item[Term or duration.] The span sets a time: a deadline for an act (\emph{within thirty (30) days}), the duration of the agreement or of a right (\emph{for a period of five years}), a notice period, a renewal period, the time for which something survives (\emph{survive for two years}), or the date from or until which the agreement applies (effective date, expiration date). The signing date alone is not a term (see \emph{other}).
+\item[Cross-reference.] The span refers to text outside itself whose content is needed to understand it: an article, section, exhibit or schedule of the same document (\emph{Section 4.2}, \emph{Article III}, \emph{Exhibit A}, \emph{Schedule 1}, \emph{Company Disclosure Letter}), another document (\emph{the Primary Agreement}, another company's privacy policy), or a passage described in words (\emph{the foregoing}, \emph{as described below}, \emph{set forth above}). Generic phrases (\emph{this Agreement}, \emph{herein}, \emph{hereunder}) are not cross-references, nor is a reference to the section that contains the span when the whole of that section is in the span.
+\item[Other.] None of the types above: the name of the agreement, the names of the parties, the signing date, a heading, an address, recitals (\emph{WHEREAS \ldots}) without normative content, or a statement of facts. \emph{Other} is never combined with another type.
+\end{description}
+
+\paragraph{Decision rules.} Rules 1--13 were in version~0.1; rules 14--21 were added after the pilot, each from the decision on one disagreement (Section~\ref{sec:typology}).
+\begin{enumerate}
+\item \emph{Several types.} Every type that occurs anywhere in the span is marked; a span of three sentences with an obligation, a deadline and an exception gets all three.
+\item \emph{Obligation or prohibition.} What is ordered decides: an act (obligation) or a refraining (prohibition or rule). \emph{Shall not fail to} and \emph{shall use commercially reasonable efforts} are obligations.
+\item \emph{Limitation of liability} (\emph{liability shall not exceed}, \emph{in no event shall \ldots{} be liable}) is a prohibition or rule; with \emph{except for} an exception is added.
+\item \emph{Exception or condition.} An exception removes cases from the rule (``applies, except when \ldots''); a condition says when the rule applies at all (``applies only if \ldots''). \emph{Unless} is an exception. \emph{Provided that} is an exception when it narrows the rule and a condition when it sets a prerequisite; if it does both, both are marked.
+\item \emph{Subject to.} \emph{Subject to Section~X} is a cross-reference and an exception (the other provision prevails and narrows the rule). \emph{Subject to the payment of fees} (a prerequisite) is a condition.
+\item \emph{Upon, following.} \emph{Upon termination} and similar phrases that attach a consequence to an event are conditions; if a time is also given (\emph{within 30 days after termination}), term or duration is added.
+\item \emph{Generic phrases.} \emph{Unless sooner terminated as provided herein} is an exception; cross-reference is added only if a specific section is named.
+\item \emph{Dates.} The signing date (the CUAD category Agreement Date) is \emph{other}; the effective date and the expiration date are terms.
+\item \emph{Licences and rights.} Granting a licence or a right (\emph{hereby grants}, \emph{shall have the right to}) is a prohibition or rule (a rule), and so is a restriction of a licence (\emph{non-transferable}, \emph{non-sublicensable}).
+\item \emph{Spans cut mid-sentence.} Only what is in the span is labelled, and the comment says that the span is cut.
+\item \emph{Redacted text} (\texttt{[***]}) is read from the structure of the sentence.
+\item \emph{Privacy policies.} Statements on collecting, using and sharing data are prohibitions or rules (\emph{we will not share} is a prohibition; \emph{we may share} and \emph{we collect} are rules); a promise that the company will do something (\emph{we will notify you}) is an obligation.
+\item \emph{Uncertainty.} The annotator gives the best guess and writes ``uncertain:'' and the reason in the comment; no row is left empty.
+\item \emph{Provided that: condition or exception.} \emph{Provided that} is a condition when it requires that something be fulfilled first, and an exception only when it carves cases out of a rule already stated.
+\item \emph{As follows.} \emph{As follows} is a cross-reference when it announces a list outside the span without which the cases in which the rule applies cannot be known.
+\item \emph{Right granted outside the span.} When a span is a single item of a list and contains only the holder of a right and the conditions for using it, the right itself is not labelled if it is granted only in the lead-in sentence outside the span.
+\item \emph{Alternative legal qualification.} An alternative consequence that applies if the first legal qualification fails is a condition when it does not lift the rule it follows.
+\item \emph{Quantitative limits of a performance.} A quantitative limit of the performance itself does not get a separate prohibition or rule, and hours that measure the amount of a service are not a term or duration.
+\item \emph{Restricted circle of recipients.} \emph{Will provide access only to} restricts the circle of recipients (prohibition or rule); obligation is added only if the text separately requires access to be given.
+\item \emph{General reference to the law.} A general reference to the law of a state is not a cross-reference unless it names a specific legal source whose content is needed to read the span.
+\item \emph{Prohibition with consent.} A prohibition phrased as \emph{shall not \ldots{} without approval} gets a condition for the required consent; an exception is added only if the text explicitly carves a case out of the wider prohibition.
+\end{enumerate}
+
+\paragraph{Boundary cases.} The rules above settle the cases on which annotators are most likely to differ. Between obligation and prohibition or rule, the test is whether an act is ordered (rules 2, 9, 12 and 19); a cap on the amount of a performance stays part of the obligation (rule 18). Between exception and condition, the test is whether the clause removes cases from a rule that already applies or states when the rule applies at all (rules 4, 14, 17 and 21); this was the boundary with the lowest agreement in the pilot. \emph{Subject to} and \emph{unless sooner terminated} combine an exception with a cross-reference only when a specific provision is named (rules 5 and 7), and generic references to the agreement or to the law of a state are not cross-references (rule 20). Dates are \emph{other} when they only record the signing and term or duration when they bound the agreement (rule 8). Spans cut from a list or mid-sentence are labelled only for what they contain (rules 10 and 16), so the label describes the span that retrieval has to find, not the whole provision.
+
+\paragraph{Examples.} The examples below are not chosen by hand. For each type, the script \texttt{src/annotation/guideline\_examples.py} takes, among the pilot spans whose final label set contains the type and whose text has at most 300 characters, the span with the fewest types, preferring spans not already used for an earlier type and breaking ties by the span identifier. Each example therefore also carries the other types of its span, given after it as the final pilot labels. Whitespace is collapsed and double quotes in the span are printed as single quotes.
+\input{tables/appendix_a1_examples}
 
 \section{Manual check of parser boundaries}\label{app:boundaries}
 \todo{O8.3: sample, instructions, precision and recall of boundaries per sub-collection.}
@@ -172,6 +218,17 @@ Table~\ref{tab:app-subsets-budgets} repeats the per-source analysis of LegalBenc
 \fittable{\textwidth}{tables/appendix_subsets_budgets}
 \end{table}
 
+\section{Macro average over LegalBench-RAG sources}\label{app:macro}
+
+Table~\ref{tab:app-macro} compares, at $B = 2500$, the mean over all LegalBench-RAG queries (w) with the macro mean over its four sources (m), for every first stage and splitter: the first stage alone, with MS MARCO reranking, the effect of reranking, and the splitter minus fixed windows without reranking. Documents are resampled within each source, so every source keeps its weight; Holm runs within each kind of comparison.
+
+\begin{table}[htbp]
+\caption{LegalBench-RAG, $\Runique$ at $B = 2500$: query-weighted mean (w) and macro mean over sources (m); * significant after Holm (sign-flip test over documents within sources, 10{,}000 sign flips).}
+\label{tab:app-macro}
+\centering\scriptsize
+\fittable{\textwidth}{tables/appendix_macro_sources}
+\end{table}
+
 \section{Sensitivity to repeated questions}\label{app:question-clusters}
 
 Table~\ref{tab:app-question-clusters} gives, for the main comparisons at $B = 2500$, the 95\% interval of the main analysis (documents resampled), with question clusters resampled, and with documents and question clusters resampled together (crossed bootstrap); the definitions are in Section~\ref{sec:statistics}.
@@ -180,7 +237,7 @@ Table~\ref{tab:app-question-clusters} gives, for the main comparisons at $B = 25
 \caption{Main comparisons at $B = 2500$ ($\Runique$): mean paired difference and 95\% bootstrap intervals resampling documents (main analysis), question clusters, and both (crossed); * significant after Holm (documents: as in the main tables; questions: sign-flip test over question clusters; crossed: bootstrap $p$-value; for these two, Holm over the 20 comparisons of each kind).}
 \label{tab:app-question-clusters}
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
-\input{tables/appendix_question_clusters}
+\fittable{\textwidth}{tables/appendix_question_clusters}
 \end{table}
 
 \section{Standard IR metrics}\label{app:ir}
@@ -191,7 +248,7 @@ Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the r
 \caption{Graded nDCG@10 per splitter (columns Fixed to C) and recall of the right document in the top 10 for fixed windows (docR F) and A (docR A), per first stage, with and without reranking.}
 \label{tab:app-ir}
 \centering\scriptsize\setlength{\tabcolsep}{3.5pt}
-\input{tables/appendix_ir_compact}
+\fittable{\textwidth}{tables/appendix_ir_compact}
 \end{table}
 
 \section{Reranker lift from deep candidates}\label{app:lift}
@@ -221,6 +278,13 @@ Table~\ref{tab:app-legal-reranker} gives $\Runique$ at $B = 2500$ on the held-ou
 \input{tables/appendix_legal_reranker_dev}
 \end{table}
 
+\begin{table}[htbp]
+\caption{Unique precision $P^{\mathrm{unique}}$ at $B = 2500$ on the held-out documents: legal reranker minus MS MARCO and legal reranker minus no reranking (mean over three seeds; superscript: number of seeds in which the difference is significant after Holm correction).}
+\label{tab:app-legal-reranker-punique}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_legal_reranker_punique}
+\end{table}
+
 \section{Results per CUAD category}\label{app:cuad}
 
 Table~\ref{tab:app-cuad} gives, per CUAD category, the mean effect of reranking with fixed windows and with A and the mean effect of A against fixed windows, each over the five first stages, with the number of first stages where the effect is significantly positive and negative. Intervals and tests use only the contracts of the category, and Holm's correction runs over the 41 categories of each comparison. Table~\ref{tab:app-template-categories} gives the same for the query-template ablation of Section~\ref{sec:res-template}, over the ten settings of fixed windows and A with five first stages.
@@ -229,14 +293,14 @@ Table~\ref{tab:app-cuad} gives, per CUAD category, the mean effect of reranking 
 \caption{Per CUAD category, $\Runique$ at $B = 2500$: mean effect over five first stages (significantly positive / negative first stages in parentheses).}
 \label{tab:app-cuad}
 \centering\scriptsize
-\input{tables/appendix_cuad_categories_compact}
+\fittable{\textwidth}{tables/appendix_cuad_categories_compact}
 \end{table}
 
 \begin{table}[p]
 \caption{Query-template ablation per CUAD category, $\Runique$ at $B = 2500$: mean over ten settings of reranking with the original question and with the ``Details'' part only (each against the first stage), and of the difference between the two (significantly positive / negative settings in parentheses).}
 \label{tab:app-template-categories}
 \centering\scriptsize\setlength{\tabcolsep}{2.5pt}
-\input{tables/appendix_template_categories_compact}
+\fittable{\textwidth}{tables/appendix_template_categories_compact}
 \end{table}
 
 \section{Definitions and cross-references}\label{app:expansion}
@@ -247,7 +311,7 @@ Tables~\ref{tab:app-expansion-cuad} and~\ref{tab:app-expansion-lbr} give the eff
 \caption{Expansion on standalone CUAD: definitions (defs), referenced provisions (refs) or both, minus no expansion, $\Runique$ at $B = 2500$.}
 \label{tab:app-expansion-cuad}
 \centering\scriptsize
-\input{tables/appendix_expansion_cuad}
+\fittable{\textwidth}{tables/appendix_expansion_cuad}
 \end{table}
 
 \begin{table}[p]
@@ -261,7 +325,7 @@ Tables~\ref{tab:app-expansion-cuad} and~\ref{tab:app-expansion-lbr} give the eff
 \caption{Expansion per CUAD category: mean effect over 30 settings (significantly positive / negative settings in parentheses); $^\dagger$ marks the four categories whose gold span lies in the preamble.}
 \label{tab:app-expansion-categories}
 \centering\scriptsize\setlength{\tabcolsep}{4pt}
-\input{tables/appendix_expansion_categories_compact}
+\fittable{\textwidth}{tables/appendix_expansion_categories_compact}
 \end{table}
 
 \end{appendices}

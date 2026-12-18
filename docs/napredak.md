@@ -83,7 +83,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### O5 · Veći uzorak i rezultati po pod-skupu
 - [x] 1. LegalBench-RAG: ceo skup (6.889 upita, 714 dokumenata) umesto uzorka.
 - [x] 2. Samostalni CUAD: ceo skup (6.702 upita, 510 ugovora).
-- [x] 3. Rezultati po pod-skupu: tabela 6 rada 2 (`src/eval/subsets.py`).
+- [x] 3. Rezultati po pod-skupu: tabela 6 rada 2 (`src/eval/subsets.py`). Makro prosek preko četiri izvora LBR-a pored proseka po upitima (B = 500, 2500, 5000; bootstrap dokumenata unutar izvora, sign-flip po dokumentu, 10.000, Holm po budžetu i vrsti poređenja): `python -m src.eval.macro_sources runs/paper2-corpus --out runs/macro-sources --log runs/macro-sources.log`; ključevi `macro-*` i tabela `appendix_macro_sources` (`runs/journal-tables-v8`), tekst u `results.tex` (Macro average over sources). Zaključci se ne menjaju (najbolja A + MPNet, A > fiksni za MPNet i BM25+MPNet, smer reranka isti); dobitak reranka posle LEGAL-BERT-a slabi, posle BM25+LEGAL-BERT-a ostaje (nosi ga i PrivacyQA, 7 dokumenata).
 - [x] 4. Broj upita, dokumenata i distraktora po pod-skupu: `runs/paper2-corpus/dataset_counts.csv` (`src/eval/dataset_counts.py`).
 - [x] 5. Provera nalaza rada 1 na novom uzorku (O3.6).
 
@@ -114,6 +114,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 2. Fino podešavanje ms-marco-MiniLM-L-6-v2, seedovi 42–44 (`models/legal_reranker/split/`); dev R_unique@5 0,41 → 0,556.
 - [~] 3. Isti top-50 kandidata: svih pet sistema gotovo (`runs/o10-minilm-seed*`); modeli iz O7 i O9 kad se ti runovi završe.
 - [x] 4. Poređenje tri stanja (none/msmarco/legal) sa intervalima i Holm-om, po seedu; u časopisu tabela `results_legal_reranker` i prilog.
+- [x] 4a. Isto poređenje za P_unique pri B = 2500 (iz `stats_comparisons.csv` O10 runova, bez novog računanja): ključevi `o10pu-*`, tabela `appendix_legal_reranker_punique` (`runs/journal-tables-v8`), tekst u `results.tex`. Isti obrazac kao R_unique.
 
 ### A3 · Definisani pojmovi i unakrsna upućivanja
 - [x] 1. Ekstrakcija definisanih pojmova (`src/chunking/definitions.py`): CUAD 13.292 pojma, medijana 15 po ugovoru (`runs/a3-extraction/cuad_stats_v2.csv`).
@@ -123,9 +124,9 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [ ] 5. Promena R_unique ukupno i po tipu spana iz A1.
 
 ### A1 · Pravna tipologija ciljnih spanova
-- [x] 1. Šema tipova sa definicijama i primerima: `annotations/a1/smernice.md` (verzija 0.2 posle pilota).
+- [x] 1. Šema tipova sa definicijama i primerima: `annotations/a1/smernice.md` (verzija 0.2 posle pilota). U časopisu: smernice v0.2 na engleskom u Prilogu `app:typology` (`journal/main.tex`), sa po jednim primerom po tipu iz pilota, izabranim pravilom, ne ručno (`python -m src.annotation.guideline_examples` → `journal/tables/appendix_a1_examples.tex`, log `runs/a1-guideline-examples.log`).
 - [x] 2. Uzorak 500 spanova (`annotations/a1/sample.csv`, `src/annotation/span_types.py sample`, seed 2027): samostalni CUAD 5 × 41 kategorija, LBR pod-skupovi bar 40, ostatak po korenu broja upita.
-- [x] 3. Pilot (18. 12. 2026): dva anotatora nezavisno, prosečna kappa 0,956 (po tipu 0,878–1,000), tačno poklapanje 84% (`annotations/a1/kappa_pilot.csv`). 8 neslaganja rešeno dogovorom (`annotations/a1/neslaganja_pilot_odluke.xlsx`); konačne oznake `annotations/a1/pilot_konacno.csv`; smernice v0.2 sa pravilima 14–21.
+- [x] 3. Pilot (18. 12. 2026): dva anotatora nezavisno, prosečna kappa 0,956 (po tipu 0,878–1,000), tačno poklapanje 84% (`annotations/a1/kappa_pilot.csv`). 8 neslaganja rešeno dogovorom (`annotations/a1/neslaganja_pilot_odluke.xlsx`); konačne oznake `annotations/a1/pilot_konacno.csv`; smernice v0.2 sa pravilima 14–21. Izmene v0.1 → v0.2 i koje neslaganje je dalo koje pravilo opisane u `journal/sections/data.tex` (paragraf „Changes to the guidelines after the pilot“). Podela tipova na opšta pravila i kvalifikacije još nije fiksirana (predlog u `neslaganja_pilot_odluke.xlsx`, list „Predlozi za v0.2“; TODO u `data.tex` ostaje).
 - [~] 4. Paketi `A1_glavna_anotacija.zip` (450) i `Pravnik.zip` (100) u korenu, sa smernicama v0.2; spajanje: `span_types merge`.
 - [-] 5. Predanotacija: ne radi se, sve oznake rade ljudi (odluka 18. 12. 2026).
 - [~] 6. Alat gotov (`span_types span-recall`, recall po spanu sa intervalom); čeka oznake.
@@ -134,7 +135,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### A2 · Analiza po CUAD kategorijama
 - [x] 1. Rezultati po 41 kategoriji: `runs/paper2-doc-fixed/cuad_categories/` (`src/eval/cuad_categories.py`), B = 2500, Holm po kategorijama.
 - [x] 2. Kategorije sa malo upita: nijedna nema manje od 5 (najmanja Source Code Escrow, 13).
-- [~] 3. Pravno tumačenje 6 kategorija: nacrt `docs/a2/tumacenja.md` (izbor `implementacija/scripts/a2_select.py`, `docs/a2/selected_categories.md`, primeri `docs/a2/primeri.md`); čeka pravnika.
+- [~] 3. Pravno tumačenje 8 kategorija u časopisu (`journal/sections/results.tex`, „What the categories mean legally“, tabela `tab:res-category-examples`): Price Restrictions, Most Favored Nation, Change Of Control (gube i bez šablona), Minimum Commitment, Rofr/Rofo/Rofn, Covenant Not To Sue (gubitak postaje dobitak), Governing Law, Agreement Date (formulaične). Primeri i opisni brojevi: `python -m src.eval.category_examples --template-effects runs/journal-tables-v7/template_category_effects.csv --latex-out ../journal/tables/results_category_examples.tex --numbers-out ../journal/tables/category_examples_numbers.tex` (ključevi `cex-*`, log `runs/category-examples.log`, izlaz `runs/category-examples/`). Nacrt na srpskom `docs/a2/tumacenja.md`; čeka pravnika (A4).
 - [x] 4. Puna tabela u prilogu: `runs/journal-tables/appendix_cuad_categories`.
 
 ### O11 · Analiza grešaka
