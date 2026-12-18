@@ -71,7 +71,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### O8 · Chunking po strukturi dokumenta
 - [x] 1. Parser za ugovore (`src/chunking/structure.py`).
 - [x] 2. Parser za politike privatnosti.
-- [ ] 3. Ručna provera granica (prebačeno u časopis, uz A3): zip `implementacija/annotations/o8_3_provera_granica.zip`; ko radi nije određeno.
+- [ ] 3. Ručna provera granica (prebačeno u časopis, uz A3): zip `O8_3_provera_granica.zip` u korenu repozitorijuma; ko radi nije određeno.
 - [x] 4. Varijanta A (`struct_a`).
 - [x] 5. Varijanta B (`struct_b`).
 - [x] 6. Varijanta C (`struct_c`, `src/chunking/parent_child.py`).

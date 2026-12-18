@@ -176,7 +176,7 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
 
   - Kod MAUD-a A pomaže malo, jer su njegovi spanovi dugi; kod PrivacyQA ni B ne pomaže, jer spanovi prelaze više pasusa.
 - **O8.3, ručna provera granica:**
-  - Zip je u `implementacija/annotations/o8_3_provera_granica.zip`: 87 dokumenata (20 po pod-skupu, PrivacyQA svih 7), uputstvo na srpskom, `pregled.csv` za raspodelu i podešavanja za VS Code. Izvoz je napravljen sa `--seed 0` iz commita `0416f6d`.
+  - Zip je `O8_3_provera_granica.zip` u korenu repozitorijuma: 87 dokumenata (20 po pod-skupu, PrivacyQA svih 7), uputstvo na srpskom, `pregled.csv` za raspodelu i podešavanja za VS Code. Izvoz je napravljen sa `--seed 0` iz commita `0416f6d`.
   - Obim je oko 3.270 strana, od čega MAUD oko 2.290, a parser je postavio 12.146 oznaka. Ko radi proveru još nije određeno; radi se za časopis, ne za rad 2 (odluka iznad).
   - Vraćeni folder se ocenjuje sa `python -m src.chunking.boundary_review score --out <folder>/boundaries`, kada su svi fajlovi u `pregled.csv` označeni kao gotovi.
 - **O9, podaci za trening (odlučeno 18. 12. 2026, opcija b):** LegalBench-CUAD (462) je ceo podskup CUAD-a (510), pa pravilo „evaluacioni ugovori van treninga“ za cele kolekcije ne ostavlja ništa. Zato se kolekcije dele po grupi ugovora: 30% grupa je test za O9, zaključan u `splits/o9_test.json`; ostatak i ContractNLI idu u trening i dev.

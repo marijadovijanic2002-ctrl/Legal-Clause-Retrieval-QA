@@ -12,7 +12,7 @@ Sve ostalo (runovi, analize, kod) radi se automatski; ovo ne može bez ljudi.
 
 ## Ručni rad
 
-Spremni paketi (uputstvo u PDF-u + fajlovi) su u `implementacija/annotations/paketi/`.
+Spremni paketi (uputstvo u PDF-u + fajlovi) su zipovi u korenu repozitorijuma. U O11 paketu su `demoted.csv` i `missed.csv` preimenovani u `potisnuti.csv` i `promaseni.csv`; vraćene fajlove staviti pod originalnim imenima u `implementacija/annotations/o11/`.
 
 | Zadatak | Fajl | Obim | Ko |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ Spremni paketi (uputstvo u PDF-u + fajlovi) su u `implementacija/annotations/pak
 | A1 pravnikov podskup | `implementacija/annotations/a1/pravnik.csv` | 100 spanova | pravnik (A4) |
 | O11 uzroci grešaka: potisnuti pasusi | `implementacija/annotations/o11/demoted.csv` | 40 primera | član tima |
 | O11 uzroci grešaka: promašeni spanovi | `implementacija/annotations/o11/missed.csv` | 40 primera | član tima |
-| O8.3 ručna provera granica parsera | `implementacija/annotations/o8_3_provera_granica.zip` | 87 dokumenata (~3.270 strana, MAUD ~2.290) | treba odrediti; može se smanjiti MAUD |
+| O8.3 ručna provera granica parsera | `O8_3_provera_granica.zip` u korenu repozitorijuma | 87 dokumenata (~3.270 strana, MAUD ~2.290) | treba odrediti; može se smanjiti MAUD |
 | A2.3 pregled pravnih tumačenja | `docs/a2/tumacenja.md`, `docs/a2/primeri.md` | 6 kategorija | pravnik (A4) |
 
 Uputstva su u samim fajlovima (`smernice.md`, zaglavlja CSV-ova, uputstvo u zip-u). Kolona uzroka u O11: `general_answer`, `boundary_cut`, `needs_definition`, `lexical_mismatch`, `other`. Kad je neki fajl popunjen, samo ga vratiti u isti folder; ocenjivanje (kappa, spajanje, statistika) je automatsko.
