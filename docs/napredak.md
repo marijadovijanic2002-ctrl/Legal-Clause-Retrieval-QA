@@ -110,10 +110,10 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [~] 9. Tri seeda (42, 43, 44): u redu treninga.
 
 ### O10 · Pravno prilagođen reranker
-- [ ] 1. Isti parovi i podela kao O9.
-- [ ] 2. Fino podešavanje ms-marco-MiniLM-L-6-v2.
-- [ ] 3. Isti top-50 kandidata, svih pet sistema i novi modeli iz O7 i O9.
-- [ ] 4. Poređenje tri stanja sa intervalima.
+- [x] 1. Isti parovi i podela kao O9 (47.295 parova, `src/training/rerank_train.py`).
+- [x] 2. Fino podešavanje ms-marco-MiniLM-L-6-v2, seedovi 42–44 (`models/legal_reranker/split/`); dev R_unique@5 0,41 → 0,556.
+- [~] 3. Isti top-50 kandidata: svih pet sistema gotovo (`runs/o10-minilm-seed*`); modeli iz O7 i O9 kad se ti runovi završe.
+- [x] 4. Poređenje tri stanja (none/msmarco/legal) sa intervalima i Holm-om, po seedu; u časopisu tabela `results_legal_reranker` i prilog.
 
 ### A3 · Definisani pojmovi i unakrsna upućivanja
 - [x] 1. Ekstrakcija definisanih pojmova (`src/chunking/definitions.py`): CUAD 13.292 pojma, medijana 15 po ugovoru (`runs/a3-extraction/cuad_stats_v2.csv`).

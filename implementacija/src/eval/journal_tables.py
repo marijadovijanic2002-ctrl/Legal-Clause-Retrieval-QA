@@ -32,6 +32,19 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   30 settings, with the number of settings where it is significant.
 - appendix_dataset_counts: queries and documents per source
   (``dataset_counts.csv`` of the corpus run).
+- results_legal_reranker, appendix_legal_reranker(_dev), o10_rows.csv: O10,
+  the legal reranker (one run per training seed, ``runs/o10-minilm-seed*``,
+  held-out documents of splits/o9_test.json) against no reranking and the
+  MS MARCO reranker, R_unique at B = 2500 and k = 10. As for the trained
+  encoders of O9 (plan O9.9), the legal level is the mean over seeds with
+  the range of single-seed means; a difference is the mean over seeds of
+  the per-seed paired difference, with the number of seeds in which it is
+  significant after Holm (per-seed intervals and Holm from each run's
+  ``tables/stats_comparisons.csv``); dev R_unique@5 per seed from
+  ``training_run.json``.
+- text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
+  A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
+  and pairs (splits/o9_test.json, runs/o9-pairs.log).
 
 Main results (journal v3; each dataset from its main-scope run, stats_* from
 --stats-dir, i.e. 100,000 permutations):
@@ -59,6 +72,7 @@ refused unless --overwrite is given (runs/ is never overwritten by default).
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import time
@@ -958,6 +972,304 @@ def main_results(runs: dict[str, Path], stats_dir: str, out: Path, sample: Path 
     return tables, numbers, figures
 
 
+# --- O10: legal reranker over seeds --------------------------------------------
+
+O10_LEVELS = {"none": "no rerank", "msmarco": "MS MARCO", "legal": "legal"}
+O10_COMPARISONS = {  # slug -> (baseline, variant, label)
+    "mn": ("none", "msmarco", "MS MARCO $-$ none"),
+    "ln": ("none", "legal", "legal $-$ none"),
+    "lm": ("msmarco", "legal", "legal $-$ MS MARCO"),
+}
+O10_DEPTHS = {"b2500": ("chars", BUDGET), "k10": ("k", 10)}
+O10_DEV = ("dev_rerank_recall_unique@5", "dev_rerank_recall_unique@5_corpus", "dev_rerank_recall_unique@5_document")
+
+
+def o10_runs(run_dirs: list[Path]) -> dict[int, dict]:
+    """seed -> {summary, comparisons, training_run, run} of each O10 run (one run per training seed).
+    A run without its stats is refused, so that a seed still running is never silently left out."""
+    out: dict[int, dict] = {}
+    for run in run_dirs:
+        cfg = json.loads((run / "run_config.json").read_text(encoding="utf-8"))
+        seed = int(cfg["training_run"]["seed"])
+        tdir = run / "tables"
+        for f in ("summary.csv", "stats_comparisons.csv"):
+            if not (tdir / f).exists():
+                raise FileNotFoundError(f"{tdir / f} missing; is the O10 run of seed {seed} finished?")
+        if seed in out:
+            raise ValueError(f"two O10 runs for seed {seed}")
+        model = Path(cfg["model"])
+        training = json.loads((model / "training_run.json").read_text(encoding="utf-8"))
+        if int(training["seed"]) != seed or cfg["training_run"]["dev_best"] != training["dev_best"]:
+            raise ValueError(f"{run}: training_run.json of {model} does not match the run config")
+        out[seed] = {"summary": pd.read_csv(tdir / "summary.csv"), "comparisons": pd.read_csv(tdir / "stats_comparisons.csv"),
+                     "training_run": training, "run": run}
+    return dict(sorted(out.items()))
+
+
+def o10_rows(by_seed: dict[int, dict]) -> pd.DataFrame:
+    """One row per dataset, splitter, retriever and depth (B = 2500, k = 10), R_unique.
+
+    Levels: none and MS MARCO are the same in every seed (checked); legal is the mean over seeds of the
+    per-seed means, with the lowest and highest seed mean (as O9 reports trained cells). Comparisons:
+    mean over seeds of the per-seed mean paired difference, its seed range, each seed's 95% document
+    bootstrap interval, and the number of seeds where it is significant after Holm, by sign."""
+    seeds = list(by_seed)
+    rows = []
+    first = by_seed[seeds[0]]
+    for dname, (cut, depth) in O10_DEPTHS.items():
+        def at(df, cut=cut, depth=depth):
+            return df[(df["cut"] == cut) & (df["depth"] == depth)]
+
+        level = {s: at(by_seed[s]["summary"]).set_index(["dataset", "chunking", "retriever", "rerank"])["recall_unique"]
+                 for s in seeds}
+        comp = {}
+        for s in seeds:
+            c = at(by_seed[s]["comparisons"])
+            c = c[(c["family"] == "rerank") & (c["metric"] == "recall_unique")].copy()
+            c["significant"] = as_bool(c["significant"])
+            comp[s] = c.set_index(["dataset", "chunking", "retriever", "baseline", "variant"])
+        keys = at(first["summary"])[["dataset", "chunking", "retriever"]].drop_duplicates()
+        for ds, chunk, ret in keys.itertuples(index=False):
+            row = {"dataset": ds, "chunking": chunk, "retriever": ret, "depth": dname, "n_seeds": len(seeds)}
+            for lv in ("none", "msmarco"):
+                vals = [float(level[s].loc[(ds, chunk, ret, lv)]) for s in seeds]
+                if max(vals) - min(vals) > 1e-12:
+                    raise ValueError(f"O10: {lv} differs between seeds for {ds}/{chunk}/{ret}/{dname}")
+                row[lv] = vals[0]
+            legal = [float(level[s].loc[(ds, chunk, ret, "legal")]) for s in seeds]
+            row.update({"legal": float(np.mean(legal)), "legal_min": min(legal), "legal_max": max(legal)})
+            for slug_, (base, var, _) in O10_COMPARISONS.items():
+                rs = [comp[s].loc[(ds, chunk, ret, base, var)] for s in seeds]
+                diffs = [float(r["mean_diff"]) for r in rs]
+                row.update({
+                    f"{slug_}_diff": float(np.mean(diffs)), f"{slug_}_min": min(diffs), f"{slug_}_max": max(diffs),
+                    f"{slug_}_nsig_pos": sum(bool(r["significant"]) and r["mean_diff"] > 0 for r in rs),
+                    f"{slug_}_nsig_neg": sum(bool(r["significant"]) and r["mean_diff"] < 0 for r in rs),
+                    f"{slug_}_n_docs": int(rs[0]["n_docs"]), f"{slug_}_n_queries": int(rs[0]["n_queries"]),
+                })
+                for s, r in zip(seeds, rs):
+                    row[f"{slug_}_ci_low_s{s}"] = float(r["ci_low"])
+                    row[f"{slug_}_ci_high_s{s}"] = float(r["ci_high"])
+                    row[f"{slug_}_p_holm_s{s}"] = float(r["p_holm"])
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def seed_cell(diff: float, n_pos: int, n_neg: int) -> str:
+    """Signed mean over seeds; superscript = seeds in which the difference is significant (Holm) with that sign."""
+    n = n_pos if diff >= 0 else n_neg
+    return signed(diff) + (f"$^{{{n}}}$" if n else "")
+
+
+def seed_range(mean: float, lo: float, hi: float, sign: bool = False) -> str:
+    f = signed if sign else plain
+    return f"{f(mean)} ({f(lo)}--{f(hi)})"
+
+
+def o10_table(rows: pd.DataFrame, depth: str = "b2500") -> pd.DataFrame:
+    """Compact: legal minus MS MARCO and legal minus none per dataset and retriever (rows) and splitter."""
+    r = rows[rows["depth"] == depth]
+    out = []
+    for cmp_ in ("lm", "ln"):
+        for ds in pt.DATASETS:
+            for ret in RETRIEVERS:
+                row = {"comparison": O10_COMPARISONS[cmp_][2], "dataset": pt.SHORT_NAMES[ds], "retriever": RETRIEVER_NAMES[ret]}
+                for c in CHUNKINGS:
+                    x = r[(r["dataset"] == ds) & (r["retriever"] == ret) & (r["chunking"] == c)]
+                    row[CHUNKING_NAMES[c]] = (seed_cell(x[f"{cmp_}_diff"].iloc[0], x[f"{cmp_}_nsig_pos"].iloc[0],
+                                                        x[f"{cmp_}_nsig_neg"].iloc[0]) if len(x) else "--")
+                out.append(row)
+    return pd.DataFrame(out)
+
+
+def o10_appendix(rows: pd.DataFrame) -> pd.DataFrame:
+    """Levels at B = 2500 (legal: mean and seed range) and legal minus MS MARCO at B = 2500 and k = 10."""
+    b, k = rows[rows["depth"] == "b2500"], rows[rows["depth"] == "k10"]
+    out = []
+    for ds in pt.DATASETS:
+        for ret in RETRIEVERS:
+            for c in CHUNKINGS:
+                x = b[(b["dataset"] == ds) & (b["retriever"] == ret) & (b["chunking"] == c)]
+                y = k[(k["dataset"] == ds) & (k["retriever"] == ret) & (k["chunking"] == c)]
+                if not len(x):
+                    continue
+                x, y = x.iloc[0], y.iloc[0]
+                out.append({
+                    "dataset": pt.SHORT_NAMES[ds], "retriever": RETRIEVER_NAMES[ret], "splitter": CHUNKING_NAMES[c],
+                    "none": x["none"], "MS MARCO": x["msmarco"],
+                    "legal (range)": seed_range(x["legal"], x["legal_min"], x["legal_max"]),
+                    "legal $-$ MS MARCO": seed_cell(x["lm_diff"], x["lm_nsig_pos"], x["lm_nsig_neg"]),
+                    "same, $k = 10$": seed_cell(y["lm_diff"], y["lm_nsig_pos"], y["lm_nsig_neg"]),
+                })
+    return pd.DataFrame(out)
+
+
+def o10_dev_table(by_seed: dict[int, dict]) -> pd.DataFrame:
+    rows = []
+    for s, d in by_seed.items():
+        t = d["training_run"]
+        step = re.search(r"checkpoint-(\d+)$", str(t.get("best_checkpoint", "")))
+        rows.append({"seed": s, "BM25": t["dev_bm25"][O10_DEV[0]], "MS MARCO": t["dev_before"][O10_DEV[0]],
+                     "legal (best)": t["dev_best"], "best step": int(step.group(1)) if step else None,
+                     "steps": int(t["steps"])})
+    return pd.DataFrame(rows)
+
+
+def o10_numbers(rows: pd.DataFrame, by_seed: dict[int, dict]) -> Numbers:
+    n = Numbers()
+    seeds = list(by_seed)
+    n.add("o10-n-seeds", str(len(seeds)), "O10: training seeds of the legal reranker")
+    n.add("o10-seeds", ", ".join(map(str, seeds)), "O10: the seeds")
+    runs = [d["training_run"] for d in by_seed.values()]
+    for field, key, what in (("train_pairs", "o10-train-pairs", "query-passage training pairs after removing repeats"),
+                             ("train_triplets", "o10-train-triplets", "O9 training triplets the pairs come from"),
+                             ("train_positives", "o10-train-positives", "positive pairs"),
+                             ("dev_queries", "o10-dev-queries", "development queries"),
+                             ("steps", "o10-steps", "training steps")):
+        vals = {int(t[field]) for t in runs}
+        if len(vals) != 1:
+            raise ValueError(f"O10: {field} differs between seeds: {vals}")
+        n.add(key, f"{vals.pop():,}", f"O10: {what} (training_run.json, same for every seed)")
+    for field, key in (("dev_bm25", "bm25"), ("dev_before", "msmarco")):
+        for metric, suffix in zip(O10_DEV, ("", "-corpus", "-document")):
+            vals = {round(float(t[field][metric]), 12) for t in runs}
+            if len(vals) != 1:
+                raise ValueError(f"O10: {field} differs between seeds")
+            n.add(f"o10-dev-{key}{suffix}", plain(vals.pop()),
+                  f"O10: dev R_unique@5 ({'BM25 top 5' if key == 'bm25' else 'BM25 top 50 reranked by MS MARCO'})"
+                  f"{', ' + suffix[1:] + ' scope part' if suffix else ''}")
+    best = [float(t["dev_best"]) for t in runs]
+    n.add("o10-dev-legal", plain(float(np.mean(best))), "O10: dev R_unique@5 of the best legal checkpoint, mean over seeds")
+    n.add("o10-dev-legal-range", f"{plain(min(best))}--{plain(max(best))}", "O10: dev R_unique@5 of the best checkpoint, seed range")
+    for s, v in zip(seeds, best):
+        n.add(f"o10-dev-legal-s{s}", plain(v), f"O10: dev R_unique@5 of the best checkpoint, seed {s}")
+
+    for ds in rows["dataset"].unique():
+        r = rows[(rows["dataset"] == ds) & (rows["depth"] == "b2500")]
+        n.add(f"o10-{DS_SLUG[ds]}-docs", f"{int(r['lm_n_docs'].iloc[0]):,}", "O10: held-out documents of this collection")
+        n.add(f"o10-{DS_SLUG[ds]}-queries", f"{int(r['lm_n_queries'].iloc[0]):,}", "O10: queries on the held-out documents")
+
+    for row in rows.to_dict("records"):
+        key = f"o10-{DS_SLUG[row['dataset']]}-{RETR_SLUG[row['retriever']]}-{CHUNK_SLUG[row['chunking']]}"
+        d = row["depth"]
+        for lv in ("none", "msmarco", "legal"):
+            n.add(f"{key}-{lv}-{d}", plain(row[lv]), f"O10: R_unique ({d}) with reranker '{lv}'" + (", mean over seeds" if lv == "legal" else ""))
+        n.add(f"{key}-legal-{d}-range", f"{plain(row['legal_min'])}--{plain(row['legal_max'])}", "O10: legal reranker, seed range")
+        for c in O10_COMPARISONS:
+            what = f"O10: {O10_COMPARISONS[c][2]}, R_unique ({d})"
+            n.add(f"{key}-{c}-{d}-diff", signed(row[f"{c}_diff"]), f"{what}, mean over seeds")
+            n.add(f"{key}-{c}-{d}-range", f"{signed(row[f'{c}_min'])} to {signed(row[f'{c}_max'])}", f"{what}, seed range")
+            n.add(f"{key}-{c}-{d}-nsig", str(int(row[f"{c}_nsig_pos"] if row[f"{c}_diff"] >= 0 else row[f"{c}_nsig_neg"])),
+                  f"{what}: seeds where significant (Holm) with the sign of the mean")
+            for s in seeds:
+                n.add(f"{key}-{c}-{d}-ci-s{s}", ci(row[f"{c}_ci_low_s{s}"], row[f"{c}_ci_high_s{s}"]),
+                      f"{what}: 95% document bootstrap interval, seed {s}")
+
+    # Counts over settings: per collection, per collection and retriever, per collection and splitter.
+    k_all = len(seeds)
+    for d in O10_DEPTHS:
+        r = rows[rows["depth"] == d]
+        for group in (["dataset"], ["dataset", "retriever"], ["dataset", "chunking"]):
+            for keys, part in r.groupby(group):
+                keys = keys if isinstance(keys, tuple) else (keys,)
+                parts = [DS_SLUG[keys[0]]] + [RETR_SLUG.get(k, CHUNK_SLUG.get(k, k)) for k in keys[1:]]
+                base = "o10-" + "-".join(parts)
+                for c in O10_COMPARISONS:
+                    what = f"O10: {O10_COMPARISONS[c][2]}, R_unique ({d}), over {'/'.join(group)}"
+                    n.add(f"{base}-{c}-{d}-n", str(len(part)), f"{what}: settings")
+                    n.add(f"{base}-{c}-{d}-npos", str(int((part[f"{c}_diff"] > 0).sum())), f"{what}: settings with a positive mean over seeds")
+                    n.add(f"{base}-{c}-{d}-nneg", str(int((part[f"{c}_diff"] < 0).sum())), f"{what}: settings with a negative mean over seeds")
+                    n.add(f"{base}-{c}-{d}-nsigpos-all", str(int((part[f"{c}_nsig_pos"] == k_all).sum())),
+                          f"{what}: settings significantly positive in every seed")
+                    n.add(f"{base}-{c}-{d}-nsigneg-all", str(int((part[f"{c}_nsig_neg"] == k_all).sum())),
+                          f"{what}: settings significantly negative in every seed")
+                    n.add(f"{base}-{c}-{d}-nsigpos-any", str(int((part[f"{c}_nsig_pos"] > 0).sum())),
+                          f"{what}: settings significantly positive in at least one seed")
+                    n.add(f"{base}-{c}-{d}-nsigneg-any", str(int((part[f"{c}_nsig_neg"] > 0).sum())),
+                          f"{what}: settings significantly negative in at least one seed")
+                    n.add(f"{base}-{c}-{d}-min", signed(part[f"{c}_diff"].min()), f"{what}: smallest mean over seeds")
+                    n.add(f"{base}-{c}-{d}-max", signed(part[f"{c}_diff"].max()), f"{what}: largest mean over seeds")
+    return n
+
+
+# --- other text numbers: A1 pilot, A3 extraction, O9 split and pairs ------------
+
+def a1_numbers(a1_dir: Path) -> Numbers:
+    """Pilot agreement (A1): Cohen's kappa per type between the two pilot annotators' returned files."""
+    from src.annotation import span_types as st
+
+    n = Numbers()
+    files = [a1_dir / "odgovori" / f"pilot_anotator_{i}.xlsx" for i in (1, 2)]
+    if not all(f.exists() for f in files):
+        return n
+    rows, info = st.agreement(*(st.read_annotations(f) for f in files))
+    kappas = {r["type"]: r["kappa"] for r in rows if not np.isnan(r["kappa"])}
+    lo, hi = min(kappas, key=kappas.get), max(kappas, key=kappas.get)
+    n.add("a1-pilot-n", str(info["compared"]), "A1 pilot: spans annotated by both annotators")
+    n.add("a1-kappa-pilot", f"{info['mean_kappa']:.2f}", "A1 pilot: mean Cohen's kappa over the span types")
+    n.add("a1-kappa-pilot-min", f"{kappas[lo]:.2f}", "A1 pilot: lowest per-type kappa")
+    n.add("a1-kappa-pilot-min-type", lo.replace("_", " "), "A1 pilot: type with the lowest kappa")
+    n.add("a1-kappa-pilot-max", f"{kappas[hi]:.2f}", "A1 pilot: highest per-type kappa")
+    n.add("a1-kappa-pilot-n-perfect", str(sum(v >= 1 - 1e-12 for v in kappas.values())), "A1 pilot: types with kappa 1")
+    n.add("a1-kappa-pilot-n-types", str(len(kappas)), "A1 pilot: span types")
+    for t, v in kappas.items():
+        n.add(f"a1-kappa-pilot-{slug(t)}", f"{v:.2f}", f"A1 pilot: kappa for {t}")
+    n.add("a1-pilot-exact-match", f"{100 * info['exact_match']:.0f}\\%", "A1 pilot: spans with the same set of types")
+    n.add("a1-pilot-n-disagree", str(len(info["disagreements"])), "A1 pilot: spans whose type sets differ")
+    final = a1_dir / "pilot_konacno.csv"
+    if final.exists():
+        n.add("a1-pilot-final-n", str(len(st.read_annotations(final))), "A1 pilot: spans with final (agreed) labels")
+    return n
+
+
+def a3_numbers(stats_csv: Path) -> Numbers:
+    n = Numbers()
+    if not stats_csv.exists():
+        return n
+    s = pd.read_csv(stats_csv)
+    n.add("a3-n-contracts-cuad", f"{len(s):,}", "A3 extraction: standalone CUAD contracts")
+    n.add("a3-n-terms-cuad", f"{int(s['n_terms'].sum()):,}", "A3 extraction: defined terms on standalone CUAD")
+    n.add("a3-median-terms-per-contract", f"{s['n_terms'].median():g}", "A3 extraction: median defined terms per contract")
+    n.add("a3-n-refs-cuad", f"{int(s['n_references'].sum()):,}", "A3 extraction: cross-references on standalone CUAD")
+    n.add("a3-ref-resolved-share", f"{100 * s['n_resolved'].sum() / s['n_references'].sum():.0f}\\%",
+          "A3 extraction: share of cross-references resolved to a parser unit")
+    return n
+
+
+def o9_numbers(split_json: Path, pairs_log: Path) -> Numbers:
+    n = Numbers()
+    if split_json.exists():
+        docs = json.loads(split_json.read_text(encoding="utf-8"))["documents"]
+        n.add("o9-heldout-docs", f"{sum(len(v) for v in docs.values()):,}", "O9 split: held-out test documents (both collections)")
+        for ds, v in docs.items():
+            n.add(f"o9-heldout-docs-{DS_SLUG.get(ds, ds)}", f"{len(v):,}", f"O9 split: held-out test documents of {ds}")
+    if pairs_log.exists():
+        stats, _ = json.JSONDecoder().raw_decode(pairs_log.read_text(encoding="utf-8").lstrip())
+        n.add("o9-excluded-docs", f"{int(stats['held_out']):,}",
+              "O9 split: documents kept out of training (held-out test documents and their copies in full ContractNLI)")
+        for part in ("train", "dev"):
+            p = stats[part]
+            n.add(f"o9-{part}-pairs", f"{int(p['pairs']):,}", f"O9 pairs: {part} triplets")
+            n.add(f"o9-{part}-docs", f"{int(p['documents']):,}", f"O9 pairs: {part} documents")
+            n.add(f"o9-{part}-distinct-questions", f"{int(p['distinct_questions']):,}", f"O9 pairs: distinct {part} questions")
+            q = sum(v["queries"] for v in p["by_source"].values())
+            ok = sum(v["ok"] for v in p["by_source"].values())
+            n.add(f"o9-{part}-queries", f"{q:,}", f"O9 pairs: {part} queries")
+            if part == "train":
+                n.add("o9-share-queries-with-positive", f"{100 * ok / q:.0f}\\%",
+                      "O9 pairs: share of training queries with a positive passage (span-coverage rule)")
+    return n
+
+
+def write_aligned(out: Path, name: str, df: pd.DataFrame, align: str) -> None:
+    """paper_tables.write, then the column alignment of the LaTeX table set explicitly
+    (cells with a superscript are strings that latex() would left-align)."""
+    write(out, name, df)
+    tex = (out / f"{name}.tex").read_text(encoding="utf-8")
+    tex = re.sub(r"\\begin\{tabular\}\{[a-z]+\}", lambda m: f"\\begin{{tabular}}{{{align}}}", tex, count=1)
+    (out / f"{name}.tex").write_text(tex, encoding="utf-8")
+
+
 # --- output ------------------------------------------------------------------
 
 def write_numbers(path: Path, numbers: Numbers) -> None:
@@ -1000,6 +1312,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--overwrite", action="store_true", help="Allow writing into a non-empty --out")
     parser.add_argument("--latex-out", type=Path, help="Also copy the .tex tables and numbers.tex here (journal/tables)")
+    parser.add_argument("--o10", type=Path, nargs="*", default=None,
+                        help="O10 runs, one per training seed (default: runs/o10-minilm-seed*)")
+    parser.add_argument("--a1-dir", type=Path, default=Path("annotations/a1"))
+    parser.add_argument("--a3-stats", type=Path, default=Path("runs/a3-extraction/cuad_stats_v2.csv"))
+    parser.add_argument("--o9-split", type=Path, default=Path("splits/o9_test.json"))
+    parser.add_argument("--o9-pairs-log", type=Path, default=Path("runs/o9-pairs.log"))
     args = parser.parse_args(argv)
     log = lambda msg: print(msg, flush=True)  # noqa: E731
 
@@ -1062,6 +1380,23 @@ def main(argv: list[str] | None = None) -> int:
         tables["appendix_expansion"] = expansion_table(rows, pre)
         numbers.update(expansion_numbers(rows, pre))
 
+    aligned: dict[str, str] = {}
+    o10_dirs = args.o10 if args.o10 is not None else sorted(Path("runs").glob("o10-minilm-seed*"))
+    if o10_dirs:
+        by_seed = o10_runs(o10_dirs)
+        rows = o10_rows(by_seed)
+        rows.to_csv(args.out / "o10_rows.csv", index=False)
+        tables["results_legal_reranker"] = o10_table(rows)
+        tables["appendix_legal_reranker"] = o10_appendix(rows)
+        tables["appendix_legal_reranker_dev"] = o10_dev_table(by_seed)
+        aligned.update({"results_legal_reranker": "lll" + "r" * len(CHUNKINGS),
+                        "appendix_legal_reranker": "lllrrrrr"})
+        numbers.update(o10_numbers(rows, by_seed))
+        log(f"journal_tables: O10 seeds {list(by_seed)}: {len(rows)} rows")
+    numbers.update(a1_numbers(args.a1_dir))
+    numbers.update(a3_numbers(args.a3_stats))
+    numbers.update(o9_numbers(args.o9_split, args.o9_pairs_log))
+
     compact = {
         "appendix_cuad_categories": ("appendix_cuad_categories_compact",
                                      {"rerank Fixed": "rerank, Fixed", "rerank A": "rerank, A", "A - Fixed": "A $-$ Fixed"}, None),
@@ -1085,7 +1420,10 @@ def main(argv: list[str] | None = None) -> int:
     if "appendix_rerank_lift" in tables:
         tables["appendix_rerank_lift_compact"] = lift_compact(tables["appendix_rerank_lift"])
     for name, df in tables.items():
-        write(args.out, name, df)
+        if name in aligned:
+            write_aligned(args.out, name, df, aligned[name])
+        else:
+            write(args.out, name, df)
         log(f"journal_tables: {name}: {len(df)} rows")
     write_numbers(args.out / "numbers.tex", numbers)
     write_keys(args.out / "keys.md", numbers)

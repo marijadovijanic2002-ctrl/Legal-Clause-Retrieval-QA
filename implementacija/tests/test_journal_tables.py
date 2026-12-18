@@ -307,3 +307,94 @@ def test_compact_appendix_tables():
     row = jt.intervals_compact(long3).iloc[0]
     assert row["dataset"] == "CUAD" and row["difference"] == "-0.014*" and row["Holm $p$"] == "0.012"
     assert row["95% interval"] == "[$-$0.020, $-$0.010]"
+
+
+# --- O10 -------------------------------------------------------------------------
+
+def o10_run(tmp_path, seed, legal_shift, significant=True, msmarco=0.30):
+    """One synthetic O10 run (CUAD, A, two retrievers) with its model's training_run.json."""
+    import json
+
+    model = tmp_path / "models" / f"minilm-seed{seed}"
+    model.mkdir(parents=True)
+    training = {"seed": seed, "train_pairs": 100, "train_triplets": 40, "train_positives": 40, "dev_queries": 7,
+                "steps": 50, "dev_best": 0.5 + seed / 1000, "best_checkpoint": f"{model}/checkpoints/checkpoint-25",
+                "dev_bm25": {m: 0.3 for m in jt.O10_DEV}, "dev_before": {m: 0.4 for m in jt.O10_DEV}}
+    (model / "training_run.json").write_text(json.dumps(training))
+    run = tmp_path / f"o10-minilm-seed{seed}"
+    (run / "tables").mkdir(parents=True)
+    (run / "run_config.json").write_text(json.dumps({"model": str(model), "training_run": {
+        "seed": seed, "dev_best": training["dev_best"]}}))
+    summ, comp = [], []
+    levels = {"none": 0.2, "msmarco": msmarco, "legal": msmarco + legal_shift}
+    for ret in ("bm25", "dense_generic"):
+        for cut, depth in (("chars", 2500), ("k", 10), ("k", 5)):
+            for rr, v in levels.items():
+                summ.append({"dataset": "cuad", "chunking": "struct_a", "retriever": ret, "rerank": rr, "cut": cut,
+                             "depth": depth, "recall_unique": v})
+            for base, var in (("none", "msmarco"), ("none", "legal"), ("msmarco", "legal")):
+                d = levels[var] - levels[base]
+                comp.append({"family": "rerank", "dataset": "cuad", "chunking": "struct_a", "retriever": ret,
+                             "cut": cut, "depth": depth, "baseline": base, "variant": var, "metric": "recall_unique",
+                             "n_queries": 30, "n_docs": 6, "mean_diff": d, "ci_low": d - 0.01, "ci_high": d + 0.01,
+                             "p_holm": 0.01, "significant": significant})
+    pd.DataFrame(summ).to_csv(run / "tables" / "summary.csv", index=False)
+    pd.DataFrame(comp).to_csv(run / "tables" / "stats_comparisons.csv", index=False)
+    return run
+
+
+def test_o10_mean_range_and_significant_seeds(tmp_path):
+    runs = [o10_run(tmp_path, 42, 0.10), o10_run(tmp_path, 43, 0.20, significant=False), o10_run(tmp_path, 44, 0.30)]
+    by_seed = jt.o10_runs(runs)
+    rows = jt.o10_rows(by_seed)
+    assert len(rows) == 4  # 2 retrievers x (B = 2500, k = 10); k = 5 is not reported
+    row = rows[(rows["retriever"] == "bm25") & (rows["depth"] == "b2500")].iloc[0]
+    assert row["legal"] == pytest.approx(0.5) and row["legal_min"] == pytest.approx(0.4)
+    assert row["lm_diff"] == pytest.approx(0.2) and row["lm_max"] == pytest.approx(0.3)
+    assert row["lm_nsig_pos"] == 2 and row["lm_nsig_neg"] == 0
+    assert row["lm_ci_low_s43"] == pytest.approx(0.19)
+
+    table = jt.o10_table(rows)
+    cuad = table[(table["dataset"] == "CUAD") & (table["comparison"] == jt.O10_COMPARISONS["lm"][2])]
+    assert cuad["A"].tolist()[:2] == ["+0.200$^{2}$"] * 2 and cuad["Fixed"].tolist() == ["--"] * 5
+    assert jt.o10_appendix(rows).iloc[0]["legal (range)"] == "0.500 (0.400--0.600)"
+    assert jt.o10_dev_table(by_seed)["best step"].tolist() == [25, 25, 25]
+
+    n = jt.o10_numbers(rows, by_seed)
+    assert n.values["o10-cuad-mpnet-a-lm-b2500-diff"] == "+0.200"
+    assert n.values["o10-cuad-mpnet-a-lm-b2500-nsig"] == "2"
+    assert n.values["o10-cuad-lm-b2500-npos"] == "2" and n.values["o10-cuad-lm-b2500-nsigpos-all"] == "0"
+    assert n.values["o10-cuad-lm-b2500-nsigpos-any"] == "2"
+    assert n.values["o10-train-pairs"] == "100" and n.values["o10-dev-legal-range"] == "0.542--0.544"
+    assert all(k in n.meanings for k in n.values)
+
+
+def test_o10_refuses_unfinished_runs_and_differing_baselines(tmp_path):
+    a, b = o10_run(tmp_path, 42, 0.1), o10_run(tmp_path, 43, 0.1, msmarco=0.31)
+    with pytest.raises(ValueError, match="differs between seeds"):
+        jt.o10_rows(jt.o10_runs([a, b]))
+    (b / "tables" / "stats_comparisons.csv").unlink()
+    with pytest.raises(FileNotFoundError):
+        jt.o10_runs([a, b])
+
+
+def test_a3_and_o9_numbers(tmp_path):
+    import json
+
+    stats = tmp_path / "cuad_stats.csv"
+    pd.DataFrame({"n_terms": [1, 3, 10], "n_references": [4, 4, 2], "n_resolved": [4, 2, 2]}).to_csv(stats, index=False)
+    n = jt.a3_numbers(stats)
+    assert n.values["a3-n-terms-cuad"] == "14" and n.values["a3-median-terms-per-contract"] == "3"
+    assert n.values["a3-ref-resolved-share"] == "80\\%"
+
+    split = tmp_path / "split.json"
+    split.write_text(json.dumps({"documents": {"legalbenchrag": ["a", "b"], "cuad": ["c"]}}))
+    src = {"queries": 10, "ok": 9, "pairs": 12, "no_positive": 1}
+    log = tmp_path / "pairs.log"
+    log.write_text(json.dumps({"held_out": 4, **{p: {"documents": 5, "pairs": 12, "distinct_questions": 3,
+                                                       "by_source": {"x": src}} for p in ("train", "dev")}}, indent=1)
+                   + "\nWrote x\nPAIRS_DONE\n")
+    n = jt.o9_numbers(split, log)
+    assert n.values["o9-heldout-docs"] == "3" and n.values["o9-heldout-docs-cuad"] == "1"
+    assert n.values["o9-excluded-docs"] == "4" and n.values["o9-share-queries-with-positive"] == "90\\%"
+    assert n.values["o9-train-pairs"] == "12"

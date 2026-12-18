@@ -154,6 +154,24 @@ Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the r
 \input{tables/appendix_rerank_lift_compact}
 \end{table}
 
+\section{Legal reranker per setting}\label{app:legal-reranker}
+
+Table~\ref{tab:app-legal-reranker} gives $\Runique$ at $B = 2500$ on the held-out documents for the first stage alone, the MS MARCO reranker and the legal reranker (mean over three seeds, range of the seed means in parentheses), and the difference between the two rerankers at $B = 2500$ and at $k = 10$; the superscript is the number of seeds in which the difference is significant after Holm correction. Table~\ref{tab:app-legal-reranker-dev} gives the development recall used to select the checkpoint of each seed.
+
+\begin{table}[htbp]
+\caption{Legal reranker against MS MARCO on the held-out documents, per collection, retriever and splitter.}
+\label{tab:app-legal-reranker}
+\centering\footnotesize
+\resizebox{\textwidth}{!}{\input{tables/appendix_legal_reranker}}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Development $\Runique$@5 after reranking the BM25 top 50, per seed: first stage, MS MARCO, and the selected legal reranker checkpoint.}
+\label{tab:app-legal-reranker-dev}
+\centering\footnotesize
+\input{tables/appendix_legal_reranker_dev}
+\end{table}
+
 \section{Results per CUAD category}\label{app:cuad}
 
 Table~\ref{tab:app-cuad} gives, per CUAD category, the mean effect of reranking with fixed windows and with A and the mean effect of A against fixed windows, each over the five first stages, with the number of first stages where the effect is significantly positive and negative. Intervals and tests use only the contracts of the category, and Holm's correction runs over the 41 categories of each comparison. Table~\ref{tab:app-template-categories} gives the same for the query-template ablation of Section~\ref{sec:res-template}, over the ten settings of fixed windows and A with five first stages.
