@@ -2,6 +2,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{newtxtext}
 \usepackage[varvw]{newtxmath}
+\usepackage{graphicx}
 \input{tables/numbers.tex}
 \begin{document}
 \title{When Does Reranking Help?\\A Study of Chunking and Retrieval for Legal Evidence}
@@ -93,8 +94,8 @@ Table~\ref{runs} compares the full collections with the 75-query sample. \res{to
 Figure~\ref{fig:recall} separates the two collections. On LegalBench-RAG, MPNet recovers far more evidence than any other system: its mean recall is \res{m-lbr-mpnet-r}, against \res{m-lbr-hybmpnet-r} for its fusion with BM25 and \res{m-lbr-bm25-r} for BM25. On CUAD the five systems are much closer, and the fusion leads with \res{m-cuad-hybmpnet-r}, ahead of MPNet (\res{m-cuad-mpnet-r}) and BM25 (\res{m-cuad-bm25-r}). Once the contract is known, lexical matching of the clause category is nearly as useful as the sentence encoder.
 
 \begin{figure}[tb]
-\centering\footnotesize\setlength{\unitlength}{1pt}
-\input{tables/recall.tex}
+\centering
+\includegraphics[width=\textwidth]{tables/figure_recall.pdf}
 \Description{MPNet has the highest mean recall on LegalBench-RAG by a wide margin. On CUAD the systems are close and BM25 with MPNet leads.}
 \caption{Mean character recall by collection. Each bar averages both splitters, both ranking modes and all three cutoffs. The panels use the same scale.}
 \label{fig:recall}
@@ -128,14 +129,32 @@ Table~\ref{changes} reports the mean change over the 12 settings of each retriev
 These averages hide a reversal between the collections (Fig.~\ref{fig:rerank}). Both MPNet systems lose recall on LegalBench-RAG (\res{rrds-lbr-mpnet-r} for MPNet and \res{rrds-lbr-hybmpnet-r} for the fusion, significant in \res{rrds-lbr-mpnet-r-nsigneg} and \res{rrds-lbr-hybmpnet-r-nsigneg} of their 6 settings) and gain on CUAD (\res{rrds-cuad-mpnet-r} and \res{rrds-cuad-hybmpnet-r}). The other three systems gain on both collections. On CUAD, where the cross-encoder only reorders passages of the right contract, every retriever improves. On LegalBench-RAG it reorders candidates from many documents and, for the strongest first stages, demotes more evidence than it promotes.
 
 \begin{figure}[tb]
-\centering\footnotesize\setlength{\unitlength}{1pt}
-\input{tables/reranking.tex}
+\centering
+\includegraphics[width=\textwidth]{tables/figure_rerank.pdf}
 \Description{Reranking reduces recall for both MPNet systems on LegalBench-RAG and increases it for every system on CUAD. BM25, LEGAL-BERT and their fusion gain on both collections.}
-\caption{Change in mean character recall after reranking. Bars to the left of zero indicate losses. Each value averages six paired differences across splitters and cutoffs.}
+\caption{Change in mean character recall after reranking. Bars left of zero are losses. Each value averages six paired differences across splitters and cutoffs.}
 \label{fig:rerank}
 \end{figure}
 
-The 75-query sample gave a different picture on CUAD: there, reranking lowered recall for \res{samplerr-cuad-nneg} of the five systems, including BM25 (\res{samplerr-cuad-bm25}) and its fusion with LEGAL-BERT (\res{samplerr-cuad-hyblegalbert}). Its 15 CUAD queries came from one contract and were searched over 15 contracts, so the sample could not support a conclusion about the collection.
+The reversal is not an artefact of averaging (Fig.~\ref{fig:rerank-settings}). On LegalBench-RAG, every MPNet setting loses recall, with intervals well clear of zero, while on CUAD nearly every setting of every retriever gains. The intervals are narrow because each comparison rests on several hundred documents.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\textwidth]{tables/figure_rerank_settings.pdf}
+\Description{For each retriever, six markers per collection show the change in recall after reranking with confidence intervals. MPNet systems lose on LegalBench-RAG and gain on CUAD; the other systems gain on both.}
+\caption{Change in $R_k$ after reranking in each setting, with 95\% document-level bootstrap intervals. Within a retriever, markers run from $k=1$ (top) to $k=10$ for fixed windows (circles), then for RCTS (squares). Hollow markers are not significant after Holm correction.}
+\label{fig:rerank-settings}
+\end{figure}
+
+The 75-query sample gave a different picture on CUAD: there, reranking lowered recall for \res{samplerr-cuad-nneg} of the five systems, including BM25 (\res{samplerr-cuad-bm25}) and its fusion with LEGAL-BERT (\res{samplerr-cuad-hyblegalbert}). Figure~\ref{fig:sample} compares the change after reranking on the sample and on the full collections for every combination of splitter, retriever and cutoff. On LegalBench-RAG the points lie near the diagonal, and the sign differs in only \res{signflips-lbr} of \res{signall-lbr} cases. On CUAD it differs in \res{signflips-cuad} of \res{signall-cuad}. The sample's 15 CUAD queries came from one contract and were searched over 15 contracts, so it could not support a conclusion about the collection.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\textwidth]{tables/figure_sample.pdf}
+\Description{Scatter plots of the recall change after reranking on the 75-query sample against the full collections. On LegalBench-RAG the points follow the diagonal; on CUAD most lie in the upper left quadrant, where the sample showed a loss and the full collection a gain.}
+\caption{Change in $R_k$ after reranking on the 75-query sample (horizontal) and on the full collections (vertical), one point per splitter, retriever and cutoff. Points in the upper left and lower right quadrants change sign.}
+\label{fig:sample}
+\end{figure}
 
 A comparison at the same cutoff shows how the first stage shapes the effect. On LegalBench-RAG with recursive splitting at $k=5$, MPNet recall falls from \res{v-lbr-rcts-mpnet-first-k5-r} to \res{v-lbr-rcts-mpnet-rr-k5-r} after reranking, while LEGAL-BERT recall rises from \res{v-lbr-rcts-legalbert-first-k5-r} to \res{v-lbr-rcts-legalbert-rr-k5-r}. Comparing just the reranked systems would obscure most of the difference in the original rankings.
 
@@ -144,13 +163,15 @@ The improvement for LEGAL-BERT implies that some useful passages were available 
 \subsection{Passage Boundaries and Retrieval Depth}
 Recursive splitting changed recall much less than reranking (Table~\ref{changes}). It raised precision for every retriever, which is consistent with RCTS passages that end at a separator before the 500-character limit. Its effect on recall depended on the retriever: it lowered recall for dense LEGAL-BERT (\res{sp-legalbert-r-diff}, 95\% CI \res{sp-legalbert-r-ci}), raised it for BM25 (\res{sp-bm25-r-diff}) and for BM25 with MPNet (\res{sp-hybmpnet-r-diff}), and left MPNet unchanged (\res{sp-mpnet-r-diff}, \res{sp-mpnet-r-ci}).
 
-\begin{table}[t]
-\caption{Character precision and recall at three passage budgets with recursive splitting and no reranking. Hybrid combines BM25 and MPNet.}
-\label{depth}\centering\small
-\input{tables/table_depth.tex}
-\end{table}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{tables/figure_depth.pdf}
+\Description{Recall and precision at one, five and ten passages for each retriever. On LegalBench-RAG MPNet is far ahead; on CUAD the systems are close and BM25 with MPNet leads.}
+\caption{Character recall (top) and precision (bottom) at $k\in\{1,5,10\}$ with recursive splitting, for the original ranking (solid) and after reranking (dotted).}
+\label{fig:depth}
+\end{figure}
 
-Table~\ref{depth} follows the two leading systems across cutoffs. On LegalBench-RAG, MPNet leads its fusion with BM25 at every cutoff and by a wide margin, \res{v-lbr-rcts-mpnet-first-k10-r} against \res{v-lbr-rcts-hybmpnet-first-k10-r} in recall at ten passages. BM25 alone recovers little evidence when the whole corpus is searched (Table~\ref{weights}), and fusion passes some of its passages on. On CUAD the fusion leads at every cutoff on both metrics. The sample had shown a crossover on CUAD, with the fusion ahead at five passages and MPNet at ten; the full collection does not.
+Figure~\ref{fig:depth} follows all five systems across cutoffs. On LegalBench-RAG, MPNet leads its fusion with BM25 at every cutoff and by a wide margin, \res{v-lbr-rcts-mpnet-first-k10-r} against \res{v-lbr-rcts-hybmpnet-first-k10-r} in recall at ten passages. BM25 alone recovers little evidence when the whole corpus is searched (Table~\ref{weights}), and fusion passes some of its passages on. On CUAD the fusion leads at every cutoff on both metrics, but the first stages are close together, and after reranking even LEGAL-BERT approaches them. Reranking moves the LegalBench-RAG curves of the two MPNet systems down at every cutoff, and the CUAD curves up everywhere except for BM25 + MPNet at ten passages, where it changes little. The sample had shown a crossover on CUAD, with the fusion ahead at five passages and MPNet at ten; the full collection does not.
 
 \subsection{Selecting a Configuration for a Fixed Passage Budget}
 A reviewer who can inspect a single passage faces a different choice from a system that can pass ten candidates to a reader. To examine this distinction, we compare all 20 combinations of splitter, retriever and ranking mode separately for each collection and cutoff. Table~\ref{best} lists the configurations attaining the largest observed precision or recall. Selecting and evaluating on the same queries makes these maxima optimistic estimates of future performance.
