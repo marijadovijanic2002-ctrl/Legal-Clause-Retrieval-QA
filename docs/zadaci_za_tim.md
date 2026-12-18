@@ -4,14 +4,15 @@ Sve ostalo (runovi, analize, kod) radi se automatski; ovo ne može bez ljudi.
 
 ## Odluke tima (brzo, bez većeg rada)
 
-1. **Redosled autora u časopisu.** `journal/sections/authors.tex` sada ima Tufegdžića kao prvog autora, a u radu 2 je prvi Dodović. Koji važi?
-2. **A3, stop-lista za definicije.** Proširenje definicijama ne pomaže; dobitak na CUAD-u dolazi samo iz Agreement Date, Document Name, Parties i Effective Date (definicija „Agreement“/„Party“ dovlači preambulu). Da li uvodimo stop-listu za opšte pojmove (Agreement, Party, Effective Date…) i da li ostaje granica od 1000 znakova po dodatku? Posle odluke ide novi run.
-3. **O9, dužina ulaza.** Trenirani modeli čitaju 256 tokena, netrenirani (a, c) 512. Razlika pogađa 0,2–0,4% pasusa. Ostaviti ili ograničiti i a i c na 256 (čist 2×2)?
-4. **A1, otvorena pitanja u smernicama** (`implementacija/annotations/a1/smernice.md`): obim tipa „zabrana ili pravilo“; da li su izjave i garancije obaveza; „Subject to Section X“ kao upućivanje + izuzetak; podela „opšte pravilo“ prema „kvalifikacija“ za test u A1.7 — fiksirati pre analize.
-5. **A1, predanotacija lokalnim LLM-om (Ollama)?** Preporuka: samo za glavnih 450 spanova, pilot i pravnikov deo ručno.
-6. **Ko radi šta** od anotacija ispod.
+1. **A3, stop-lista za definicije.** Proširenje definicijama ne pomaže; dobitak na CUAD-u dolazi samo iz Agreement Date, Document Name, Parties i Effective Date (definicija „Agreement“/„Party“ dovlači preambulu). Da li uvodimo stop-listu za opšte pojmove (Agreement, Party, Effective Date…) i da li ostaje granica od 1000 znakova po dodatku? Posle odluke ide novi run.
+2. **O9, dužina ulaza.** Trenirani modeli čitaju 256 tokena, netrenirani (a, c) 512. Razlika pogađa 0,2–0,4% pasusa. Ostaviti ili ograničiti i a i c na 256 (čist 2×2)?
+3. **A1, otvorena pitanja u smernicama** (`implementacija/annotations/a1/smernice.md`): obim tipa „zabrana ili pravilo“; da li su izjave i garancije obaveza; „Subject to Section X“ kao upućivanje + izuzetak; podela „opšte pravilo“ prema „kvalifikacija“ za test u A1.7 — fiksirati pre analize.
+4. **A1, predanotacija lokalnim LLM-om (Ollama)?** Preporuka: samo za glavnih 450 spanova, pilot i pravnikov deo ručno.
+5. **Ko radi šta** od anotacija ispod.
 
 ## Ručni rad
+
+Spremni paketi (uputstvo u PDF-u + fajlovi) su u `implementacija/annotations/paketi/`.
 
 | Zadatak | Fajl | Obim | Ko |
 | --- | --- | --- | --- |
