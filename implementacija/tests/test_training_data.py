@@ -136,3 +136,44 @@ def test_contractnli_loader(tmp_path):
     documents, queries = load_contractnli(tmp_path)
     assert list(documents) == ["contractnli_full/7/a.pdf"]
     assert [(q.question, q.gold_spans) for q in queries] == [("H1", [GoldSpan(5, 9)])]
+
+
+def _collections():
+    """Ten CUAD contracts, each with a LegalBench-RAG copy, and ten MAUD ones."""
+    cuad = {f"c{i}": Document(f"c{i}", _text(f"c{i}w"), "cuad") for i in range(10)}
+    lbr = {f"cuad/c{i}": Document(f"cuad/c{i}", _text(f"c{i}w"), "legalbenchrag_cuad") for i in range(10)}
+    lbr |= {f"maud/m{i}": Document(f"maud/m{i}", _text(f"m{i}w"), "legalbenchrag_maud") for i in range(10)}
+    nli = {f"n{i}": Document(f"n{i}", _text(f"n{i}w"), "contractnli_full") for i in range(5)}
+    return {"legalbenchrag": lbr, "cuad": cuad}, {**cuad, **lbr, **nli}
+
+
+def test_test_documents_keep_copies_together_and_each_source_its_share():
+    full, documents = _collections()
+    test = splitting.choose_test_ids(documents, {*full["cuad"], *full["legalbenchrag"]}, 0.3, seed=1, threshold=0.5)
+    assert len(test) == 9  # 3 CUAD contracts with their copies, 3 MAUD
+    assert {d for d in test if "/" not in d} == {d.removeprefix("cuad/") for d in test if d.startswith("cuad/")}
+    assert sum(d.startswith("maud/") for d in test) == 3
+
+
+def test_test_file_is_written_once_then_read(tmp_path):
+    full, documents = _collections()
+    held_out = {"scope": "split", "test_fraction": 0.3, "test_file": str(tmp_path / "test.json")}
+    params = {"seed": 1, "threshold": 0.5}
+    with pytest.raises(SystemExit, match="does not exist"):
+        splitting.evaluation_doc_ids(held_out, full)
+    first = splitting.evaluation_doc_ids(held_out, full, documents, params)
+    # A different seed does not redraw a locked file.
+    assert splitting.evaluation_doc_ids(held_out, full, documents, {"seed": 2, "threshold": 0.5}) == first
+    locked = json.loads((tmp_path / "test.json").read_text())
+    assert set(locked["documents"]) == {"legalbenchrag", "cuad"}
+    split = splitting.split_documents(documents, first)
+    splitting.check_split(split, splitting.group_documents(documents), first)
+    assert set(split["held_out"]) == first
+
+
+def test_test_file_with_unknown_documents_is_refused(tmp_path):
+    full, _ = _collections()
+    path = tmp_path / "test.json"
+    path.write_text(json.dumps({"documents": {"cuad": ["nope"]}}))
+    with pytest.raises(ValueError, match="not in the collections"):
+        splitting.evaluation_doc_ids({"scope": "split", "test_file": str(path)}, full)

@@ -241,3 +241,13 @@ def test_resume_refuses_a_changed_scope_and_reads_old_runs_as_corpus(toy_run):
     del stored["retrieval_scope"]  # a run made before the option existed
     runlog.write_run_config(run_dir, stored)
     run(resume=True)
+
+
+def test_restrict_keeps_listed_documents_and_their_queries():
+    from src.data.schema import Document, Query
+    from src.eval.run_experiments import restrict
+
+    documents = {d: Document(d, "text", "s") for d in ("a", "b")}
+    queries = [Query("q1", "a", "?"), Query("q2", "b", "?")]
+    kept_docs, kept_queries = restrict(documents, queries, {"b"})
+    assert list(kept_docs) == ["b"] and [q.query_id for q in kept_queries] == ["q2"]

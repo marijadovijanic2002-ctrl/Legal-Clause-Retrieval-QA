@@ -10,9 +10,10 @@ are divided into train and dev within each source.
 
 - ``collections``: every document of LegalBench-RAG and standalone CUAD.
   Nothing of either is left for training, which then rests on ContractNLI.
-- ``sample``: the corpus of one evaluation sample (gold documents and
-  distractors), selected by the runner's own ``load_dataset``. Valid only
-  for runs on that sample or a smaller one.
+- ``split``: a share of the groups of both collections, drawn once within
+  each combination of sources and locked in ``held_out.test_file``. Legal
+  SBERT is evaluated on those documents only (``run_experiments
+  --documents``); the rest of both collections may be trained on.
 """
 
 from __future__ import annotations
@@ -24,11 +25,12 @@ import re
 import zlib
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
+from pathlib import Path
 
 from src.data.schema import Document
 
 EVAL_DATASETS = ("legalbenchrag", "cuad")
-SCOPES = ("collections", "sample")
+SCOPES = ("collections", "split")
 PARTS = ("train", "dev", "held_out")
 
 SHINGLE_WORDS = 8
@@ -138,14 +140,66 @@ def split_sha256(split: Mapping[str, list[str]]) -> str:
     return hashlib.sha256(json.dumps({p: split[p] for p in PARTS}, sort_keys=True).encode()).hexdigest()
 
 
-def evaluation_doc_ids(held_out: Mapping, full: Mapping[str, Mapping[str, Document]]) -> set[str]:
-    """``full``: evaluation dataset name -> all of its documents."""
-    from src.eval.run_experiments import load_dataset
+def choose_test_ids(
+    documents: Mapping[str, Document], eval_ids: Iterable[str], fraction: float, seed: int, threshold: float
+) -> set[str]:
+    """Evaluation documents of ``fraction`` of the groups that hold any,
+    drawn within each combination of sources (e.g. a CUAD contract with its
+    LegalBench-RAG copy), so every sub-collection keeps its share."""
+    eval_ids = set(eval_ids)
+    members: dict[str, list[str]] = defaultdict(list)
+    for doc_id, group in group_documents(documents, threshold).items():
+        members[group].append(doc_id)
+    strata: dict[tuple[str, ...], list[str]] = defaultdict(list)
+    for group, doc_ids in members.items():
+        if eval_ids.intersection(doc_ids):
+            strata[tuple(sorted({documents[d].source for d in doc_ids}))].append(group)
+    rng = random.Random(seed)
+    test: set[str] = set()
+    for key in sorted(strata):
+        groups = sorted(strata[key])
+        rng.shuffle(groups)
+        for group in groups[: round(fraction * len(groups))]:
+            test.update(d for d in members[group] if d in eval_ids)
+    return test
 
+
+def evaluation_doc_ids(
+    held_out: Mapping,
+    full: Mapping[str, Mapping[str, Document]],
+    documents: Mapping[str, Document] | None = None,
+    split_params: Mapping | None = None,
+) -> set[str]:
+    """``full``: evaluation dataset name -> all of its documents. For
+    ``split`` the test file is read; it is drawn from ``documents`` (every
+    document of the pool) and written only if it does not exist yet."""
     scope = held_out["scope"]
     if scope not in SCOPES:
         raise ValueError(f"Unknown held_out scope '{scope}'; known: {', '.join(SCOPES)}")
+    all_eval = {doc_id for docs in full.values() for doc_id in docs}
     if scope == "collections":
-        return {doc_id for documents in full.values() for doc_id in documents}
-    subset = {key: held_out[key] for key in ("max_docs", "max_queries_per_source")}
-    return {doc_id for name in full for doc_id in load_dataset(name, subset)[0]}
+        return all_eval
+
+    path = Path(held_out["test_file"])
+    if not path.is_file():
+        if documents is None or split_params is None:
+            raise SystemExit(f"{path} does not exist; run python -m src.training.pairs first")
+        test = choose_test_ids(
+            documents, all_eval, held_out["test_fraction"], split_params["seed"], split_params["threshold"]
+        )
+        locked = {
+            "rule": "groups of identical or near-identical documents, drawn within each combination of sources",
+            "test_fraction": held_out["test_fraction"],
+            "seed": split_params["seed"],
+            "threshold": split_params["threshold"],
+            "documents": {name: sorted(d for d in docs if d in test) for name, docs in full.items()},
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(locked, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"Wrote {path}: the O9 test documents. Commit it before training.")
+    locked = json.loads(path.read_text(encoding="utf-8"))
+    test = {doc_id for ids in locked["documents"].values() for doc_id in ids}
+    unknown = test - all_eval
+    if unknown:
+        raise ValueError(f"{path} lists documents that are not in the collections: {sorted(unknown)[:3]}")
+    return test

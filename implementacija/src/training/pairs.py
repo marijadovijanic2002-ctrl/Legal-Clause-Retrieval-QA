@@ -139,7 +139,9 @@ def build(config: Mapping) -> Path:
         raise ValueError("Two datasets share a doc_id")
 
     held_out, params = config["held_out"], config["split"]
-    eval_ids = splitting.evaluation_doc_ids(held_out, {n: pool[n] for n in splitting.EVAL_DATASETS})
+    eval_ids = splitting.evaluation_doc_ids(
+        held_out, {n: pool[n] for n in splitting.EVAL_DATASETS}, documents, params
+    )
     split = splitting.split_documents(documents, eval_ids, params["dev_fraction"], params["seed"], params["threshold"])
     splitting.check_split(split, splitting.group_documents(documents, params["threshold"]), eval_ids)
     if not split["train"] or not split["dev"]:

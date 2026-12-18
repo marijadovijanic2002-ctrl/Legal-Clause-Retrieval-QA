@@ -1,13 +1,14 @@
 # Legal SBERT, 2x2 design (plan step O9): data split, training pairs, training.
 
 # What counts as an evaluation document (src/training/split.py).
+# split: test_fraction of the groups of LegalBench-RAG and CUAD, locked in
+# test_file on first use; Legal SBERT is evaluated on those documents only
+# (run_experiments --documents). Chosen by the team on 18. 12. 2026.
 # collections: all of LegalBench-RAG and CUAD; training rests on ContractNLI.
-# sample: only the corpus of the sample below. It must match the evaluation
-# run's --max-docs and --max-queries-per-source, or be larger.
 held_out:
-  scope: collections
-  max_docs: 60
-  max_queries_per_source: 60
+  scope: split
+  test_fraction: 0.3
+  test_file: splits/o9_test.json
 
 split:
   dev_fraction: 0.1
@@ -47,7 +48,7 @@ training:
   epochs: 3
   # A batch never repeats a question. ContractNLI has only 17, unevenly used:
   # batches of 8 reach 99.9% of the pairs per epoch, batches of 16 only 71%.
-  batch_size: {collections: 8, sample: 32}
+  batch_size: {collections: 8, split: 32}
   learning_rate: 2.0e-5
   warmup_fraction: 0.1
   weight_decay: 0.01

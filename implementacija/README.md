@@ -214,7 +214,7 @@ python -m src.training.train --model d --seed 42  # b, d or e; seeds 42, 43, 44
 
 Settings are in `configs/legal_sbert.yaml`.
 
-- **Split** (`src/training/split.py`): documents with mostly shared text form one group, and a group is never divided. A group with any evaluation document is held out; the rest is divided 90/10 into train and dev within each source. `held_out.scope` (or `--scope`) says what counts as an evaluation document: `collections` (all of LegalBench-RAG and CUAD) or `sample` (the corpus of one evaluation sample).
+- **Split** (`src/training/split.py`): documents with mostly shared text form one group, and a group is never divided. `held_out.scope: split` draws 30% of the groups of LegalBench-RAG and CUAD as test, within each combination of sources, and locks them in `splits/o9_test.json` on first use; the rest of the pool is divided 90/10 into train and dev within each source. Evaluate the models on the test documents only: `python -m src.eval.run_experiments ... --documents splits/o9_test.json`. `collections` holds out all of both collections instead.
 - **Pairs** (`src/training/pairs.py`): a positive covers at least 50% of a gold span; two hard negatives come from the BM25 top 10 of the same document and share no character with the gold spans. `stats.json` counts the queries that yield no pair.
 - **Training** (`src/training/train.py`): MultipleNegativesRankingLoss, mean pooling, the same settings for every model. The checkpoint with the best dev recall is kept. Training stops if the triplets were built with other settings or an evaluation document is in train or dev.
 
