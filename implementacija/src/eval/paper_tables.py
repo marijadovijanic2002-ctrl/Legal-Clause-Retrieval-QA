@@ -339,6 +339,78 @@ def subset_numbers(comp: pd.DataFrame, lv: pd.DataFrame) -> dict[str, str]:
     return out
 
 
+def candidate_budget_numbers(runs_of: dict[str, Path]) -> dict[str, str]:
+    """Candidate recall at a character budget, from ``src.eval.candidate_budget``,
+    each collection from its own run: candb-{ds}-{ret}-{chunk}-{budget}k,
+    candbd-... (splitter minus fixed windows), candbsig-{ds}-{chunk}-{budget}k
+    (significant gains over fixed windows, out of candbn-...) and
+    candbshort-{ds}-{budget}k (largest share of queries whose top 100 is shorter
+    than the budget, in percent)."""
+    out: dict[str, str] = {}
+    for ds, run in runs_of.items():
+        folder = run / STATS_DIR
+        if not (folder / "candidate_budget_levels.csv").exists():
+            continue
+        d = SLUG[DATASET_NAMES[ds]]
+        lv = pd.read_csv(folder / "candidate_budget_levels.csv")
+        lv = lv[lv["dataset"] == ds]
+        for row in lv.to_dict("records"):
+            key = f"{d}-{SLUG[RETRIEVER_NAMES[row['retriever']]]}-{SLUG[CHUNKING_NAMES[row['chunking']]]}-{row['budget'] // 1000}k"
+            out[f"candb-{key}"] = plain(row["recall_unique"])
+        for b, rows in lv.groupby("budget"):
+            out[f"candbshort-{d}-{b // 1000}k"] = f"{100 * rows['share_short'].max():.0f}\%"
+        comp = pd.read_csv(folder / "candidate_budget_comparisons.csv")
+        comp = comp[comp["dataset"] == ds]
+        for row in comp.to_dict("records"):
+            key = f"{d}-{SLUG[RETRIEVER_NAMES[row['retriever']]]}-{SLUG[CHUNKING_NAMES[row['variant']]]}-{row['budget'] // 1000}k"
+            out[f"candbd-{key}"] = signed(row["mean_diff"])
+        for (variant, b), rows in comp.groupby(["variant", "budget"]):
+            key = f"{d}-{SLUG[CHUNKING_NAMES[variant]]}-{b // 1000}k"
+            sig = rows["significant"].astype(str).eq("True")
+            out[f"candbsig-{key}"] = str(int((sig & (rows["mean_diff"] > 0)).sum()))
+            out[f"candbworse-{key}"] = str(int((sig & (rows["mean_diff"] < 0)).sum()))
+            out[f"candbn-{key}"] = str(len(rows))
+    return out
+
+
+def parent_window_numbers(runs_of: dict[str, Path], summary: pd.DataFrame) -> dict[str, str]:
+    """Variant C with the cut around the hit clause, from ``src.eval.parent_window``:
+    pw-{ds}-{ret}-{first|rr}-{budget}-{start|window}, pwd-... (window minus start),
+    pwsig-{ds}-{budget} / pwworse-{ds}-{budget} / pwn-{ds}-{budget} (significant gains,
+    significant losses, comparisons) and pwbelowa-{ds}-{budget} (settings where the
+    window still stays below A with the same retriever and rerank)."""
+    out: dict[str, str] = {}
+    for ds, run in runs_of.items():
+        folder = run / STATS_DIR
+        if not (folder / "parent_window_levels.csv").exists():
+            continue
+        d = SLUG[DATASET_NAMES[ds]]
+        lv = pd.read_csv(folder / "parent_window_levels.csv")
+        lv = lv[lv["dataset"] == ds]
+        a = summary[(summary["dataset"] == ds) & (summary["chunking"] == "struct_a") & (summary["cut"] == "chars")]
+        a = {(r["retriever"], str(r["rerank"]), int(r["depth"])): r["recall_unique"] for r in a.to_dict("records")}
+        below: dict[int, int] = {}
+        for row in lv.to_dict("records"):
+            rr = "rr" if str(row["rerank"]) == "True" else "first"
+            out[f"pw-{d}-{SLUG[RETRIEVER_NAMES[row['retriever']]]}-{rr}-{row['budget']}-{row['cut']}"] = plain(row["recall_unique"])
+            if row["cut"] == "window":
+                below[row["budget"]] = below.get(row["budget"], 0) + int(
+                    row["recall_unique"] < a[(row["retriever"], str(row["rerank"]), row["budget"])])
+        for b, n in below.items():
+            out[f"pwbelowa-{d}-{b}"] = str(n)
+        comp = pd.read_csv(folder / "parent_window_comparisons.csv")
+        comp = comp[comp["dataset"] == ds]
+        for row in comp.to_dict("records"):
+            rr = "rr" if str(row["rerank"]) == "True" else "first"
+            out[f"pwd-{d}-{SLUG[RETRIEVER_NAMES[row['retriever']]]}-{rr}-{row['budget']}"] = signed(row["mean_diff"])
+        for b, rows in comp.groupby("budget"):
+            sig = rows["significant"].astype(str).eq("True")
+            out[f"pwsig-{d}-{b}"] = str(int((sig & (rows["mean_diff"] > 0)).sum()))
+            out[f"pwworse-{d}-{b}"] = str(int((sig & (rows["mean_diff"] < 0)).sum()))
+            out[f"pwn-{d}-{b}"] = str(len(rows))
+    return out
+
+
 def paper_style(plt) -> None:
     """Figures are drawn at the LNCS text width (12.2 cm, 4.8 in) so that LaTeX
     does not scale them and the 8 pt text stays 8 pt."""
@@ -688,6 +760,8 @@ def main() -> None:
     values = numbers(outputs, read_rows)
     if subsets is not None:
         values.update(subset_numbers(*subsets))
+    values.update(candidate_budget_numbers({d: runs[scope_of[d]] for d in DATASETS}))
+    values.update(parent_window_numbers({d: runs[scope_of[d]] for d in DATASETS}, read_rows("summary")))
     write_numbers(args.out / "numbers.tex", values, scope_of)
     print(f"numbers.tex: {len(values)} values", flush=True)
     best = figure2_budget(read_rows, args.out, scope_of)
