@@ -12,16 +12,23 @@ swaps the two. Every table is per dataset, since its rows can come from
 different runs.
 
 Writes one CSV, one Markdown and one LaTeX (booktabs tabular) file per
-table, and figure1 as PNG and SVG. Nothing is typed in by hand.
+table and each figure as PNG, SVG and PDF; ``--latex-out`` copies the files
+the paper includes (``PAPER_FILES``) into the paper folder. Nothing is typed
+in by hand.
 
-- table1_fragmentation: share of gold spans inside one passage, per splitter and sub-collection (RQ2)
-- table2_double_credit: rerank and fixed->RCTS differences under R_k and R_unique, at depth k and budget (RQ1)
-- figure1_budget: R_unique against the character budget per splitter, one retriever, no rerank (RQ1, RQ2)
-- table3_chunking: each splitter minus fixed windows at budget B, no rerank, with interval and Holm p (RQ2)
+In the paper:
+- figure1_fragmentation: share of gold spans inside one passage and mean passage length, per splitter and source (RQ2)
+- table2_compact: rerank and fixed->RCTS differences under R_k and R_unique at depth k (RQ1)
+- figure2_budget: R_unique against the character budget per splitter, one retriever, no rerank (RQ1, RQ2)
+- table3_chunking: each splitter minus fixed windows at budget B, no rerank, * for Holm p < .05 (RQ2)
 - table4a_candidates: candidate recall (R_unique of the first-stage top 20/50/100) (RQ3)
-- table4b_rerank: rerank decomposition at budget B (RQ3)
-- table5_scope: R_unique at budget B, no rerank, in both scopes and their difference
-- numbers.tex: every number the paper's text quotes, as \\res{key}, taken from the tables above
+- figure3_rerank: rerank decomposition at budget B with variant A (RQ3)
+- table5_compact: R_unique at budget B in both scopes, fixed windows and A
+- table6_subsets: LegalBench-RAG per source, A minus fixed and rerank with A, with Holm stars (O5)
+- numbers.tex: every number the paper's text quotes, as \\res{key}
+
+Only in runs/paper-tables/: the full tables they are cut from (table1_fragmentation,
+table2_double_credit, table3_chunking_intervals, table4b_rerank, table5_scope, ...).
 """
 
 import argparse
@@ -88,8 +95,8 @@ def reader(run_of: dict[str, Path]) -> Reader:
 
 # The files main.tex includes; only these are copied into the paper folder.
 PAPER_FILES = [
-    "numbers.tex", "table1_fragmentation.tex", "table2_compact.tex", "table3_chunking.tex",
-    "table4a_candidates.tex", "table5_compact.tex", "table6_subsets.tex", "figure1_budget.pdf", "figure2_rerank.pdf",
+    "numbers.tex", "figure1_fragmentation.pdf", "table2_compact.tex", "table3_chunking.tex",
+    "table4a_candidates.tex", "table5_compact.tex", "table6_subsets.tex", "figure2_budget.pdf", "figure3_rerank.pdf",
 ]
 
 SIGNED = re.compile(r"^[+-]\d+\.\d+\*?$")
@@ -348,7 +355,7 @@ RERANK_PARTS = [
 ]
 
 
-def figure2_rerank(read_rows: Reader, out: Path, scope_of: dict[str, str], budget: int, chunking: str = "struct_a") -> None:
+def figure3_rerank(read_rows: Reader, out: Path, scope_of: dict[str, str], budget: int, chunking: str = "struct_a") -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -390,11 +397,60 @@ def figure2_rerank(read_rows: Reader, out: Path, scope_of: dict[str, str], budge
                handlelength=1.4, columnspacing=1.2)
     fig.tight_layout(rect=(0, 0.17, 0.96, 1), w_pad=3.2)
     for ext in ("png", "svg", "pdf"):
-        fig.savefig(out / f"figure2_rerank.{ext}", dpi=600)
+        fig.savefig(out / f"figure3_rerank.{ext}", dpi=600)
     plt.close(fig)
 
 
-def figure1_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> str:
+FRAGMENT_ROWS = [  # (source in fragmentation.csv, label); sub-collections indented under their benchmark
+    ("all", "LegalBench-RAG"), ("legalbenchrag_contractnli", "ContractNLI"), ("legalbenchrag_cuad", "CUAD part"),
+    ("legalbenchrag_maud", "MAUD"), ("legalbenchrag_privacy_qa", "PrivacyQA"), ("cuad", "CUAD"),
+]
+FRAGMENT_CHUNKINGS = ["naive", "rcts", "struct_a", "struct_b"]  # C returns B's passages
+
+
+def figure1_fragmentation(read_rows: Reader, out: Path) -> None:
+    """Share of gold spans inside one passage (left) and mean passage length
+    (right) per splitter, for each collection and LegalBench-RAG source."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    frag = read_rows("fragmentation").set_index(["source", "chunking"])
+    paper_style(plt)
+    fig, axes = plt.subplots(1, 2, figsize=(4.8, 2.5), sharey=True, gridspec_kw={"width_ratios": [1, 1]})
+    y = np.arange(len(FRAGMENT_ROWS))[::-1].astype(float)
+    y[-1] -= 0.4  # a gap between LegalBench-RAG and standalone CUAD
+    offsets = np.linspace(0.21, -0.21, len(FRAGMENT_CHUNKINGS))
+    for ax, column in zip(axes, ["share_intact", "mean_passage_len"]):
+        for yi in y:
+            ax.axhline(yi, color="#eeeeee", linewidth=0.6, zorder=0)
+        for chunking, dy in zip(FRAGMENT_CHUNKINGS, offsets):
+            color, marker = SERIES[chunking]
+            values = [frag.loc[(src, chunking), column] for src, _ in FRAGMENT_ROWS]
+            ax.scatter(values, y + dy, color=color, marker=marker, s=20, zorder=3, edgecolor="white", linewidth=0.4,
+                       label=CHUNKING_NAMES[chunking])
+        ax.tick_params(colors="#555555", length=2)
+        ax.tick_params(axis="y", length=0)
+        ax.spines["left"].set_visible(False)
+    axes[0].set_xlim(0, 1.02)
+    axes[0].set_xticks([0, 0.25, 0.5, 0.75, 1])
+    axes[0].set_xlabel("share of gold spans inside one passage")
+    axes[1].set_xlim(0, None)
+    axes[1].set_xlabel("mean passage length (characters)")
+    labels = [label if src in ("all", "cuad") else "   " + label for src, label in FRAGMENT_ROWS]
+    axes[0].set_yticks(y, labels)
+    for tick, (src, _) in zip(axes[0].get_yticklabels(), FRAGMENT_ROWS):
+        tick.set_color("#000000" if src in ("all", "cuad") else "#555555")
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, names, loc="lower center", ncol=len(names), frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0))
+    fig.tight_layout(rect=(0, 0.07, 1, 1), w_pad=1.5)
+    for ext in ("png", "svg", "pdf"):
+        fig.savefig(out / f"figure1_fragmentation.{ext}", dpi=600)
+    plt.close(fig)
+
+
+def figure2_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> str:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -428,7 +484,7 @@ def figure1_budget(read_rows: Reader, out: Path, scope_of: dict[str, str]) -> st
                frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0))
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     for ext in ("png", "svg", "pdf"):
-        fig.savefig(out / f"figure1_budget.{ext}", dpi=600)
+        fig.savefig(out / f"figure2_budget.{ext}", dpi=600)
     plt.close(fig)
     return best
 
@@ -459,7 +515,10 @@ def numbers(outputs: dict[str, pd.DataFrame], read_rows: Reader) -> dict[str, st
         for col, v in row.items():
             if col in SLUG and col != "chunking":
                 out[f"frag-{SLUG[col]}-{c}"] = f"{100 * v:.1f}\\%"
-        out[f"len-{c}"] = f"{row['length']:.0f}"
+    frag = read_rows("fragmentation")
+    for row in frag.to_dict("records"):
+        slug = {"all": "lbr", "cuad": "cuad"}.get(row["source"], SOURCE_SLUGS.get(row["source"]))
+        out[f"len-{slug}-{SLUG[CHUNKING_NAMES[row['chunking']]]}"] = f"{row['mean_passage_len']:,.0f}"
     t2 = outputs["table2_double_credit"]
     for row in t2.to_dict("records"):
         key = f"{row['family']}-{SLUG[row['dataset']]}-{SLUG[row['retriever']]}-{row['cut']}"
@@ -585,10 +644,12 @@ def main() -> None:
         values.update(subset_numbers(*subsets))
     write_numbers(args.out / "numbers.tex", values, scope_of)
     print(f"numbers.tex: {len(values)} values", flush=True)
-    best = figure1_budget(read_rows, args.out, scope_of)
-    print(f"figure1_budget: {best}", flush=True)
-    figure2_rerank(read_rows, args.out, scope_of, args.budget)
-    print("figure2_rerank", flush=True)
+    best = figure2_budget(read_rows, args.out, scope_of)
+    print(f"figure2_budget: {best}", flush=True)
+    figure3_rerank(read_rows, args.out, scope_of, args.budget)
+    figure1_fragmentation(read_rows, args.out)
+    print("figure1_fragmentation", flush=True)
+    print("figure3_rerank", flush=True)
     print(f"Wrote {args.out}", flush=True)
     if args.latex_out:
         args.latex_out.mkdir(parents=True, exist_ok=True)
