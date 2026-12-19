@@ -1687,3 +1687,69 @@ def test_o7_rerankers_wait_for_complete_runs(tmp_path):
 def test_o7_main_options_are_optional_and_paired(tmp_path):
     with pytest.raises(SystemExit):
         jt.main(["--corpus", "x", "--doc", "y", "--out", str(tmp_path / "out"), "--o7-corpus", "runs/o7-corpus"])
+
+
+def o11tmpl_run(folder, gain=0.2):
+    """A fake template-ablation run: whole collection (stats_comparisons, summary) and per source."""
+    t = folder / "tables"
+    t.mkdir(parents=True)
+    level = {"none": 0.3, "msmarco": 0.2, "msmarco_core": 0.2 + gain}
+    comp, summ, src, lev = [], [], [], []
+    for c in jt.TEMPLATE_CHUNKINGS:
+        for r in jt.RETRIEVERS:
+            for state, v in level.items():
+                summ.append({"dataset": "legalbenchrag", "chunking": c, "retriever": r, "rerank": state,
+                             "cut": "chars", "depth": 2500, "recall_unique": v})
+                summ.append({"dataset": "legalbenchrag", "chunking": c, "retriever": r, "rerank": state,
+                             "cut": "k", "depth": 5, "recall_unique": 9.0})
+                for s in jt.SUBSET_SLUG:
+                    lev.append({"source": s, "chunking": c, "retriever": r, "rerank": state, "recall_unique": v})
+            for base, var in (("none", "msmarco"), ("none", "msmarco_core"), ("msmarco", "msmarco_core")):
+                d = level[var] - level[base]
+                for metric in ("recall_unique", "precision_unique"):
+                    comp.append({"family": "rerank", "dataset": "legalbenchrag", "chunking": c, "retriever": r,
+                                 "cut": "chars", "depth": 2500, "baseline": base, "variant": var, "metric": metric,
+                                 "n_queries": 100, "n_docs": 10, "mean_diff": d if metric == "recall_unique" else 5.0,
+                                 "ci_low": d - 0.01, "ci_high": d + 0.01, "p_holm": 0.01, "holm_m": 90,
+                                 "significant": True})
+            for fam, (base, var) in {"orig-none": ("none", "msmarco"), "rewrite-none": ("none", "msmarco_core"),
+                                     "rewrite-orig": ("msmarco", "msmarco_core")}.items():
+                for s in jt.SUBSET_SLUG:
+                    d = level[var] - level[base]
+                    src.append({"family": fam, "source": s, "retriever": r, "chunking": c, "baseline": base,
+                                "variant": var, "n_queries": 25, "n_docs": 3, "mean_diff": d, "ci_low": d - 0.02,
+                                "ci_high": d + 0.02, "p_holm": 0.2, "holm_m": 40,
+                                "significant": s != "legalbenchrag_privacy_qa"})
+    pd.DataFrame(comp).to_csv(t / "stats_comparisons.csv", index=False)
+    pd.DataFrame(summ).to_csv(t / "summary.csv", index=False)
+    pd.DataFrame(src).to_csv(t / "template_comparisons.csv", index=False)
+    pd.DataFrame(lev).to_csv(t / "template_levels.csv", index=False)
+    return folder
+
+
+def test_o11tmpl_numbers_and_table(tmp_path):
+    runs = {"doc": jt.read_o11tmpl(o11tmpl_run(tmp_path / "doc")),
+            "corpus": jt.read_o11tmpl(o11tmpl_run(tmp_path / "corpus", gain=-0.05))}
+    n = jt.o11tmpl_numbers(runs).values
+    assert n["o11tmpl-doc-nqueries"] == "100"
+    assert n["o11tmpl-doc-all-fixed-mpnet-gain-diff"] == "+0.200"
+    assert n["o11tmpl-doc-fixed-mpnet-core-ru"] == "0.400"
+    assert n["o11tmpl-doc-all-orig-nsigneg"] == "10"
+    assert n["o11tmpl-doc-src-gain-n"] == "40" and n["o11tmpl-doc-src-gain-nsigpos"] == "30"
+    assert n["o11tmpl-corpus-src-gain-nneg"] == "40" and n["o11tmpl-corpus-src-gain-nsigneg"] == "30"
+    assert n["o11tmpl-doc-src-mpnet-core-max"] == "+0.100"
+    assert n["o11tmpl-doc-best-core-val"] == "0.400" and n["o11tmpl-corpus-best-none-val"] == "0.300"
+    table = jt.o11tmpl_table(runs["doc"])
+    assert len(table) == 5 * len(jt.RETRIEVERS)
+    assert table.iloc[0]["Fixed, diff."] == "+0.200*"
+    assert table.iloc[-1]["A, diff."] == "+0.200"  # PrivacyQA rows not significant
+
+
+def test_o11tmpl_refuses_levels_that_do_not_match(tmp_path):
+    folder = o11tmpl_run(tmp_path / "doc")
+    lev = pd.read_csv(folder / "tables" / "template_levels.csv")
+    lev.loc[0, "recall_unique"] += 0.5
+    lev.to_csv(folder / "tables" / "template_levels.csv", index=False)
+    with pytest.raises(ValueError):
+        jt.read_o11tmpl(folder)
+    assert jt.read_o11tmpl(tmp_path / "missing") is None

@@ -4705,6 +4705,136 @@ def a3dc_table(m: dict[str, pd.DataFrame]) -> pd.DataFrame:
                      "precision": f"{p['value']:.3f}", "CI": f"[{p['ci_low']:.3f}, {p['ci_high']:.3f}]"})
     return pd.DataFrame(rows)
 
+# --- O11: query-template ablation on LegalBench-RAG -------------------------------
+
+# Rerank states of runs/o11-lbr-template-ablation-* and the three comparisons (slug -> baseline, variant, label).
+O11TMPL_STATES = {"none": "none", "msmarco": "orig", "msmarco_core": "core"}
+O11TMPL_COMPARISONS = {
+    "orig": ("none", "msmarco", "rerank with the original question - first stage"),
+    "core": ("none", "msmarco_core", "rerank without the document reference - first stage"),
+    "gain": ("msmarco", "msmarco_core", "rerank without the document reference - rerank with it"),
+}
+# template_ablation.py families (per source) -> comparison slugs above
+O11TMPL_FAMILIES = {"orig-none": "orig", "rewrite-none": "core", "rewrite-orig": "gain"}
+O11TMPL_SCOPES = {"doc": "document scope", "corpus": "corpus scope"}
+O11TMPL_SOURCES = {"all": "All", **{s: SOURCE_NAMES[s] for s in SUBSET_SLUG.values()}}
+O11TMPL_COLUMNS = {"orig": "orig.", "core": "w/o ref.", "gain": "diff."}
+
+
+def read_o11tmpl(folder: Path, budget: int = BUDGET) -> pd.DataFrame | None:
+    """One row per (source, chunking, retriever, comparison) at B = budget, R_unique: the
+    whole collection ('all') from rerank_compare's stats_comparisons.csv, the sources from
+    template_ablation's template_comparisons.csv; with the levels of both states compared."""
+    t = folder / "tables"
+    files = [t / f for f in ("stats_comparisons.csv", "summary.csv", "template_comparisons.csv", "template_levels.csv")]
+    if not all(f.exists() for f in files):
+        return None
+    comp, summ, src, lev = (pd.read_csv(f) for f in files)
+    comp = comp[(comp["cut"] == "chars") & (comp["depth"] == budget) & (comp["metric"] == "recall_unique")]
+    summ = summ[(summ["cut"] == "chars") & (summ["depth"] == budget)]
+    parts = []
+    for key, (base, var, _) in O11TMPL_COMPARISONS.items():
+        rows = comp[(comp["baseline"] == base) & (comp["variant"] == var)].copy()
+        rows["comparison"], rows["source"] = key, "all"
+        parts.append(rows)
+    src = src.copy()
+    src["comparison"] = src["family"].map(O11TMPL_FAMILIES)
+    src["source"] = src["source"].map(SUBSET_SLUG)
+    parts.append(src)
+    cols = ["source", "chunking", "retriever", "comparison", "baseline", "variant", "n_queries", "n_docs",
+            "mean_diff", "ci_low", "ci_high", "p_holm", "holm_m", "significant"]
+    out = pd.concat([p[cols] for p in parts], ignore_index=True)
+    if out["comparison"].isna().any() or out["source"].isna().any():
+        raise ValueError(f"{folder}: unknown family or source in template_comparisons.csv")
+    out["significant"] = as_bool(out["significant"])
+    levels = pd.concat([summ.assign(source="all")[["source", "chunking", "retriever", "rerank", "recall_unique"]],
+                        lev.assign(source=lev["source"].map(SUBSET_SLUG))[["source", "chunking", "retriever", "rerank",
+                                                                            "recall_unique"]]])
+    lv = levels.set_index(["source", "chunking", "retriever", "rerank"])["recall_unique"]
+    for side in ("baseline", "variant"):
+        out[f"{side}_ru"] = [float(lv.loc[(s, c, r, b)]) for s, c, r, b in
+                             zip(out["source"], out["chunking"], out["retriever"], out[side])]
+    gap = float((out["variant_ru"] - out["baseline_ru"] - out["mean_diff"]).abs().max())
+    if gap > 1e-9:
+        raise ValueError(f"{folder}: mean differences do not match the levels (max |diff| {gap:.2e})")
+    return out
+
+
+def o11tmpl_numbers(by_scope: dict[str, pd.DataFrame], budget: int = BUDGET) -> Numbers:
+    n = Numbers()
+    for scope, rows in by_scope.items():
+        sc = O11TMPL_SCOPES[scope]
+        p = f"o11tmpl-{scope}"
+        allq = rows[rows["source"] == "all"]
+        n.add(f"{p}-nqueries", f"{int(allq['n_queries'].iloc[0]):,}", f"O11 template ablation ({sc}): LegalBench-RAG queries")
+        n.add(f"{p}-ndocs", str(int(allq["n_docs"].iloc[0])), f"O11 template ablation ({sc}): documents")
+        for row in rows.to_dict("records"):
+            key = f"{p}-{row['source']}-{CHUNK_SLUG[row['chunking']]}-{RETR_SLUG[row['retriever']]}-{row['comparison']}"
+            what = O11TMPL_COMPARISONS[row["comparison"]][2]
+            n.add(f"{key}-diff", signed(row["mean_diff"]), f"O11 template ({sc}, {row['source']}): {what}, R_unique B={budget}")
+            n.add(f"{key}-ci", ci(row["ci_low"], row["ci_high"]), f"O11 template ({sc}, {row['source']}): {what}, 95% doc bootstrap CI")
+            if row["source"] == "all":
+                for side in ("baseline", "variant"):
+                    state = O11TMPL_STATES[row[side]]
+                    lkey = f"{p}-{CHUNK_SLUG[row['chunking']]}-{RETR_SLUG[row['retriever']]}-{state}-ru"
+                    n.add(lkey, plain(row[f"{side}_ru"]), f"O11 template ({sc}): R_unique at B={budget}, rerank state {row[side]}")
+        groups = {"all": rows[rows["source"] == "all"], "src": rows[rows["source"] != "all"],
+                  **{s: rows[rows["source"] == s] for s in O11TMPL_SOURCES if s != "all"}}
+        for gname, g in groups.items():
+            for cmp_, rs in g.groupby("comparison"):
+                what = O11TMPL_COMPARISONS[cmp_][2]
+                where = "whole collection" if gname == "all" else ("4 sources x 10 settings" if gname == "src" else gname)
+                k = f"{p}-{gname}-{cmp_}"
+                sig = rs["significant"]
+                n.add(f"{k}-min", signed(rs["mean_diff"].min()), f"O11 template ({sc}, {where}): smallest '{what}'")
+                n.add(f"{k}-max", signed(rs["mean_diff"].max()), f"O11 template ({sc}, {where}): largest '{what}'")
+                n.add(f"{k}-n", str(len(rs)), f"O11 template ({sc}, {where}): settings")
+                n.add(f"{k}-npos", str(int((rs["mean_diff"] > 0).sum())), f"O11 template ({sc}, {where}): settings with '{what}' > 0")
+                n.add(f"{k}-nneg", str(int((rs["mean_diff"] < 0).sum())), f"O11 template ({sc}, {where}): settings with '{what}' < 0")
+                n.add(f"{k}-nsigpos", str(int((sig & (rs["mean_diff"] > 0)).sum())),
+                      f"O11 template ({sc}, {where}): '{what}' significantly positive (Holm)")
+                n.add(f"{k}-nsigneg", str(int((sig & (rs["mean_diff"] < 0)).sum())),
+                      f"O11 template ({sc}, {where}): '{what}' significantly negative (Holm)")
+                if gname not in ("all", "src"):
+                    continue
+                for r, rr in rs.groupby("retriever"):  # per first stage over splitters (and sources)
+                    kr = f"{p}-{gname}-{RETR_SLUG[r]}-{cmp_}"
+                    n.add(f"{kr}-min", signed(rr["mean_diff"].min()), f"O11 template ({sc}, {where}, {r}): smallest '{what}'")
+                    n.add(f"{kr}-max", signed(rr["mean_diff"].max()), f"O11 template ({sc}, {where}, {r}): largest '{what}'")
+                    n.add(f"{kr}-nsigpos", str(int((rr["significant"] & (rr["mean_diff"] > 0)).sum())),
+                          f"O11 template ({sc}, {where}, {r}): '{what}' significantly positive")
+                    n.add(f"{kr}-nsigneg", str(int((rr["significant"] & (rr["mean_diff"] < 0)).sum())),
+                          f"O11 template ({sc}, {where}, {r}): '{what}' significantly negative")
+                    n.add(f"{kr}-n", str(len(rr)), f"O11 template ({sc}, {where}, {r}): settings")
+        # best configuration per rerank state, whole collection
+        lv = pd.concat([allq[["chunking", "retriever", "baseline", "baseline_ru"]].set_axis(["chunking", "retriever", "state", "ru"], axis=1),
+                        allq[["chunking", "retriever", "variant", "variant_ru"]].set_axis(["chunking", "retriever", "state", "ru"], axis=1)]
+                       ).drop_duplicates(["chunking", "retriever", "state"])
+        for state, g in lv.groupby("state"):
+            best = g.sort_values("ru", ascending=False).iloc[0]
+            k = f"{p}-best-{O11TMPL_STATES[state]}"
+            n.add(f"{k}-config", f"{CHUNKING_NAMES[best['chunking']]}, {RETRIEVER_NAMES[best['retriever']]}",
+                  f"O11 template ({sc}): configuration with the highest R_unique at B={budget}, state {state}")
+            n.add(f"{k}-val", plain(best["ru"]), f"O11 template ({sc}): its R_unique")
+    return n
+
+
+def o11tmpl_table(rows: pd.DataFrame) -> pd.DataFrame:
+    """Source x first stage; per splitter (fixed windows, A) the three comparisons, * = significant (Holm)."""
+    out = []
+    for s, sname in O11TMPL_SOURCES.items():
+        for r in RETRIEVERS:
+            rec = {"source": sname if r == RETRIEVERS[0] else "", "first stage": RETRIEVER_NAMES[r]}
+            for c in TEMPLATE_CHUNKINGS:
+                for cmp_, label in O11TMPL_COLUMNS.items():
+                    x = rows[(rows["source"] == s) & (rows["chunking"] == c) & (rows["retriever"] == r) & (rows["comparison"] == cmp_)]
+                    rec[f"{CHUNKING_NAMES[c]}, {label}"] = (
+                        signed(float(x["mean_diff"].iloc[0])) + ("*" if bool(x["significant"].iloc[0]) else "")
+                        if len(x) else "--")
+            out.append(rec)
+    return pd.DataFrame(out)
+
+
 def write_numbers(path: Path, numbers: Numbers) -> None:
     """Same \\res macro as icist_2/tables/numbers.tex: an unknown key prints ??key?? in red."""
     lines = [
@@ -4852,6 +4982,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--a3-defcheck", type=Path, default=None,
                         help="src.annotation.definitions_check score output (A3.4): keys a3dc-*, "
                              "table appendix_a3_defcheck")
+    parser.add_argument("--o11-template", type=Path, nargs=2, default=None, metavar=("DOC", "CORPUS"),
+                        help="O11 template ablation runs on LegalBench-RAG: document scope (main), corpus scope "
+                             "(runs/o11-lbr-template-ablation-doc runs/o11-lbr-template-ablation-corpus); o11tmpl-* keys")
     parser.add_argument("--o11-translations", type=Path, default=Path("annotations/o11/komentari_en.csv"),
                         help="English translations of the O11 example comments (sample_id, comment_sr, comment_en)")
     args = parser.parse_args(argv)
@@ -5239,6 +5372,17 @@ def main(argv: list[str] | None = None) -> int:
         log(f"journal_tables: O11 manual labels from {args.o11_manual}")
     elif args.o11_manual:
         log(f"journal_tables: {args.o11_manual} incomplete, o11m-* keys skipped")
+    if args.o11_template:
+        o11tmpl = {scope: read_o11tmpl(f) for scope, f in zip(O11TMPL_SCOPES, args.o11_template)}
+        missing = [str(f) for f, v in zip(args.o11_template, o11tmpl.values()) if v is None]
+        if missing:
+            parser.error(f"--o11-template: incomplete tables in {missing}")
+        numbers.update(o11tmpl_numbers(o11tmpl))
+        tables["results_lbr_template"] = o11tmpl_table(o11tmpl["doc"])
+        tables["appendix_lbr_template_corpus"] = o11tmpl_table(o11tmpl["corpus"])
+        for name in ("results_lbr_template", "appendix_lbr_template_corpus"):
+            aligned[name] = "ll" + "r" * (2 * len(O11TMPL_COLUMNS))
+        log(f"journal_tables: O11 template ablation from {[str(f) for f in args.o11_template]}")
     o83 = read_o83(args.o83) if args.o83 else None
     if o83 is not None:
         numbers.update(o83_numbers(o83))
