@@ -1381,3 +1381,28 @@ def test_o11m_numbers_and_tables(tmp_path):
     ex = jt.o11m_examples_table(m, tr)
     assert ex.iloc[0]["text (where)"].startswith("``The `Cap' applies.'' (LegalBench-RAG, 81% into the document; A, MPNet")
     assert ex.iloc[0]["question"] == "Is there a cap?"
+
+
+def test_o83_keys_and_table(tmp_path):
+    def summary(source, n_docs, det, kept, miss):
+        return {"source": source, "n_docs": n_docs, "n_detected": det, "n_kept": kept, "n_missing": miss,
+                "precision": kept / det, "recall": kept / (kept + miss), "n_deleted": det - kept,
+                "precision_lo": 0.5, "precision_hi": 1.0, "recall_lo": 0.1, "recall_hi": 0.9,
+                "n_missing_at_document_start": 0}
+    sources = list(jt.O83_ORDER[:-1])
+    rows = [summary(s, 2, 10, 9, 3) for s in sources] + [summary("all", 10, 50, 45, 15)]
+    pd.DataFrame(rows).to_csv(tmp_path / "summary.csv", index=False)
+    pd.DataFrame([{"source": s, "kind": "heading", "n_detected": 10, "n_kept": 9, "n_deleted": 1, "precision": 0.9}
+                  for s in sources + ["all"]]).to_csv(tmp_path / "parser_kinds.csv", index=False)
+    pd.DataFrame([{"source": s, "kind": "enumerated", "context": "inside_sentence", "n_missing": 2, "share_of_missing": 2 / 3}
+                  for s in sources + ["all"]]).to_csv(tmp_path / "missed_kinds.csv", index=False)
+    m = jt.read_o83(tmp_path)
+    n = jt.o83_numbers(m)
+    assert n.values["o83-n-docs"] == "10"
+    assert n.values["o83-precision-all"] == "0.900" and n.values["o83-recall-all"] == "0.750"
+    assert n.values["o83-maud-recall"] == "0.750" and n.values["o83-maud-precision-ci"] == "[0.500, 1.000]"
+    assert n.values["o83-all-missed-enum-share"] == "66.7\\%"
+    assert n.values["o83-maud-missed-enum-inline-share"] == "66.7\\%"
+    table = jt.o83_table(m)
+    assert list(table["source"])[-1] == "All" and list(table["missed enum."]) == ["67"] * 6
+    assert jt.read_o83(tmp_path / "missing") is None

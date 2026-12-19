@@ -133,6 +133,13 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   comments and the examples o11m-ex-<i>-* (comments translated in
   --o11-translations); tables results_error_manual, results_error_examples
   and appendix_error_manual. Descriptive: counts and shares, no tests.
+- O8.3, the manual check of the parser's boundaries (--o83 runs/o83-score,
+  src.chunking.boundary_review score --csv-dir): keys o83-n-docs,
+  o83-<precision|recall>-all[-ci] and o83-<source>-* per sub-collection
+  (precision and recall with 95% document-bootstrap intervals, counts of
+  detected, deleted and missing boundaries), the kinds of the deleted parser
+  boundaries o83-<source>-kind-<kind>-* and of the missed ones
+  o83-<source>-missed-<kind|context>-share; table appendix_o83_boundaries.
 - text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
   A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
   and pairs (splits/o9_test.json, runs/o9-pairs.log), and the O9 encoders'
@@ -3751,6 +3758,95 @@ def o11m_examples_table(m: dict[str, pd.DataFrame], translations: dict[str, dict
 
 
 
+# --- O8.3: manual check of the parser's boundaries (src.chunking.boundary_review) ------------------
+
+O83_FILES = ("summary", "parser_kinds", "missed_kinds")
+O83_SLUG = {"cuad": "cuad", "legalbenchrag_contractnli": "contractnli", "legalbenchrag_cuad": "lbrcuad",
+            "legalbenchrag_maud": "maud", "legalbenchrag_privacy_qa": "privacyqa", "all": "all"}
+O83_ORDER = ("legalbenchrag_contractnli", "legalbenchrag_cuad", "legalbenchrag_maud", "legalbenchrag_privacy_qa",
+             "cuad", "all")
+O83_NAMES = {**{k: SOURCE_NAMES[v] for k, v in O83_SLUG.items() if v in SOURCE_NAMES}, "all": "All"}
+O83_MISSED_KINDS = {"enumerated": "enum", "definition": "def", "numbered": "num", "recital": "recital",
+                    "heading": "heading", "article_exhibit": "article", "other": "other"}
+O83_CONTEXTS = {"inside_sentence": "inside", "after_colon_semicolon": "colon", "after_sentence": "sentence",
+                "line_start": "line", "document_start": "docstart"}
+
+
+def read_o83(folder: Path) -> dict[str, pd.DataFrame] | None:
+    """Outputs of src.chunking.boundary_review score --csv-dir; None if a file is missing."""
+    folder = Path(folder)
+    if not all((folder / f"{n}.csv").exists() for n in O83_FILES):
+        return None
+    return {n: pd.read_csv(folder / f"{n}.csv") for n in O83_FILES}
+
+
+def o83_numbers(m: dict[str, pd.DataFrame]) -> Numbers:
+    """Keys o83-*: precision (kept / detected) and recall (kept / (kept + missing)) of the parser's
+    boundaries against one reviewer, 95% bootstrap intervals over documents (within sub-collection)."""
+    n = Numbers()
+    for r in m["summary"].to_dict("records"):
+        s, what = O83_SLUG[r["source"]], f"O8.3 boundary check, {O83_NAMES[r['source']]}"
+        if s == "all":
+            n.add("o83-n-docs", str(int(r["n_docs"])), "O8.3 boundary check: documents reviewed")
+        for field in ("precision", "recall"):
+            n.add(f"o83-{field}-{s}" if s == "all" else f"o83-{s}-{field}", f"{r[field]:.3f}",
+                  f"{what}: boundary {field}")
+            n.add(f"o83-{field}-{s}-ci" if s == "all" else f"o83-{s}-{field}-ci",
+                  f"[{r[field + '_lo']:.3f}, {r[field + '_hi']:.3f}]",
+                  f"{what}: 95% bootstrap interval of the boundary {field} over documents")
+        for field in ("n_docs", "n_detected", "n_kept", "n_deleted", "n_missing", "n_missing_at_document_start"):
+            n.add(f"o83-{s}-{field[2:].replace('_', '-')}-n", f"{int(r[field]):,}", f"{what}: {field[2:].replace('_', ' ')}")
+        if r["n_detected"]:
+            n.add(f"o83-{s}-deleted-share", pct1(r["n_deleted"] / r["n_detected"]),
+                  f"{what}: share of the parser's boundaries deleted by the reviewer")
+    for r in m["parser_kinds"].to_dict("records"):
+        s, what = O83_SLUG[r["source"]], f"O8.3, {O83_NAMES[r['source']]}, parser boundaries of kind {r['kind']}"
+        n.add(f"o83-{s}-kind-{r['kind']}-n", f"{int(r['n_detected']):,}", f"{what}: detected")
+        n.add(f"o83-{s}-kind-{r['kind']}-deleted", f"{int(r['n_deleted']):,}", f"{what}: deleted")
+        n.add(f"o83-{s}-kind-{r['kind']}-precision", f"{r['precision']:.3f}", f"{what}: precision")
+    deleted = m["parser_kinds"].groupby("source")["n_deleted"].sum()
+    for (src, kind), d in m["parser_kinds"].groupby(["source", "kind"])["n_deleted"].sum().items():
+        if deleted[src]:
+            n.add(f"o83-{O83_SLUG[src]}-kind-{kind}-deleted-share", pct1(d / deleted[src]),
+                  f"O8.3, {O83_NAMES[src]}: share of the deleted boundaries that are of kind {kind}")
+    missed = m["missed_kinds"]
+    for col, names in (("kind", O83_MISSED_KINDS), ("context", O83_CONTEXTS)):
+        for (src, value), share in missed.groupby(["source", col])["share_of_missing"].sum().items():
+            n.add(f"o83-{O83_SLUG[src]}-missed-{names[value]}-share", pct1(share),
+                  f"O8.3, {O83_NAMES[src]}: share of the missed boundaries with {col} {value} (rule on the text)")
+    enum = missed[missed["kind"] == "enumerated"]
+    within = enum[enum["context"].isin(["inside_sentence", "after_colon_semicolon"])]
+    for src, share in within.groupby("source")["share_of_missing"].sum().items():
+        n.add(f"o83-{O83_SLUG[src]}-missed-enum-inline-share", pct1(share),
+              f"O8.3, {O83_NAMES[src]}: share of the missed boundaries that are enumeration items inside a sentence "
+              "or after a colon or semicolon")
+    return n
+
+
+def o83_table(m: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """appendix_o83_boundaries: per sub-collection documents, boundaries, precision and recall with intervals,
+    and the share of missed boundaries that are enumeration items."""
+    summary = m["summary"].set_index("source")
+    missed = m["missed_kinds"]
+    enum = missed[missed["kind"] == "enumerated"].groupby("source")["share_of_missing"].sum()
+    rows = []
+    for src in O83_ORDER:
+        r = summary.loc[src]
+        rows.append({
+            "source": O83_NAMES[src],
+            "docs": f"{int(r['n_docs'])}",
+            "parser": f"{int(r['n_detected']):,}",
+            "deleted": f"{int(r['n_deleted']):,}",
+            "missed": f"{int(r['n_missing']):,}",
+            "precision": f"{r['precision']:.3f}",
+            "precision CI": f"[{r['precision_lo']:.3f}, {r['precision_hi']:.3f}]",
+            "recall": f"{r['recall']:.3f}",
+            "recall CI": f"[{r['recall_lo']:.3f}, {r['recall_hi']:.3f}]",
+            "missed enum.": f"{100 * enum.get(src, 0.0):.0f}",
+        })
+    return pd.DataFrame(rows)
+
+
 def write_numbers(path: Path, numbers: Numbers) -> None:
     """Same \\res macro as icist_2/tables/numbers.tex: an unknown key prints ??key?? in red."""
     lines = [
@@ -3859,6 +3955,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--o11-manual", type=Path, default=None,
                         help="src.eval.error_labels output (O11.2, O11.4): keys o11m-*, results_error_manual, "
                              "results_error_examples, appendix_error_manual")
+    parser.add_argument("--o83", type=Path, default=None,
+                        help="src.chunking.boundary_review score --csv-dir output (O8.3): keys o83-*, "
+                             "table appendix_o83_boundaries")
     parser.add_argument("--o11-translations", type=Path, default=Path("annotations/o11/komentari_en.csv"),
                         help="English translations of the O11 example comments (sample_id, comment_sr, comment_en)")
     args = parser.parse_args(argv)
@@ -4119,6 +4218,14 @@ def main(argv: list[str] | None = None) -> int:
         log(f"journal_tables: O11 manual labels from {args.o11_manual}")
     elif args.o11_manual:
         log(f"journal_tables: {args.o11_manual} incomplete, o11m-* keys skipped")
+    o83 = read_o83(args.o83) if args.o83 else None
+    if o83 is not None:
+        numbers.update(o83_numbers(o83))
+        tables["appendix_o83_boundaries"] = o83_table(o83)
+        aligned["appendix_o83_boundaries"] = "lrrrrrlrlr"
+        log(f"journal_tables: O8.3 boundary check from {args.o83}")
+    elif args.o83:
+        log(f"journal_tables: {args.o83} incomplete, o83-* keys skipped")
 
     compact = {
         "appendix_cuad_categories": ("appendix_cuad_categories_compact",

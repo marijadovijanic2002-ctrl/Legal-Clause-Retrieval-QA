@@ -331,3 +331,37 @@ def test_review_score_tolerates_bom_crlf_and_final_newline_from_editors(tmp_path
     path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes().replace(b"\n", b"\r\n") + b"\r\n")
     (row,) = [r for r in boundary_review.score(tmp_path) if r["source"] == "all"]
     assert (row["precision"], row["recall"]) == (1.0, 1.0)
+
+
+def test_missed_boundary_kind_and_context():
+    text = "Terms:\n(a) first; and (b) second. “Affiliate” means any entity. 5.2 Price. WHEREAS X"
+    assert boundary_review.missed_kind(text, text.index("(a)")) == "enumerated"
+    assert boundary_review.missed_context(text, text.index("(a)")) == "line_start"
+    assert boundary_review.missed_context(text, text.index("(b)")) == "inside_sentence"
+    assert boundary_review.missed_kind(text, text.index("“Affiliate”")) == "definition"
+    assert boundary_review.missed_context(text, text.index("“Affiliate”")) == "after_sentence"
+    assert boundary_review.missed_kind(text, text.index("5.2")) == "numbered"
+    assert boundary_review.missed_kind(text, text.index("WHEREAS")) == "recital"
+    assert boundary_review.missed_context(text, 0) == "document_start"
+
+
+def test_review_tables_match_score_and_type_parser_boundaries(tmp_path):
+    documents = {f"d{i}": doc(CONTRACT, doc_id=f"d{i}") for i in range(3)}
+    boundary_review.export(documents, tmp_path, per_source=3, seed=1)
+    files = sorted((tmp_path / "cuad").glob("*.txt"))
+    text = files[0].read_text(encoding="utf-8")
+    first = text.index("⟦B:")
+    text = text[:first] + text[text.index("⟧", first) + 1:]
+    files[0].write_text(text.replace("Price list.", "⟦+⟧Price list."), encoding="utf-8")
+    tables = boundary_review.score_tables(tmp_path, n_boot=200, log=lambda m: None)
+    (row,) = [r for r in tables["summary"] if r["source"] == "all"]
+    (expected,) = [r for r in boundary_review.score(tmp_path) if r["source"] == "all"]
+    assert (row["precision"], row["recall"]) == (expected["precision"], expected["recall"])
+    assert row["precision_lo"] <= row["precision"] <= row["precision_hi"]
+    assert row["n_deleted"] == 1 and row["n_missing"] == 1
+    kinds = tables["parser_kinds"]
+    assert sum(r["n_detected"] for r in kinds if r["source"] == "all") == row["n_detected"]
+    assert sum(r["n_deleted"] for r in kinds if r["source"] == "all") == 1
+    assert sum(r["n_missing"] for r in tables["missed_kinds"] if r["source"] == "all") == 1
+    boundary_review.write_tables(tables, tmp_path / "csv")
+    assert (tmp_path / "csv" / "summary.csv").exists()

@@ -17,8 +17,8 @@ Every result in the journal text goes through `\res{key}`, defined by the genera
 
 ## Methods and protocol (methods.tex)
 
-- `o83-n-docs`: documents in the manual boundary check (O8.3).
-- `o83-precision-all`, `o83-recall-all`: boundary precision and recall over all checked documents (O8.3; per source in the appendix).
+- (done, v19) `o83-n-docs`: documents in the manual boundary check (O8.3).
+- (done, v19) `o83-precision-all`, `o83-recall-all` (and `-ci`): boundary precision and recall over all checked documents (O8.3). Per source `o83-<s>-precision|recall[-ci]`, counts `o83-<s>-<detected|kept|deleted|missing>-n`, deleted parser kinds `o83-<s>-kind-<kind>-*`, missed kinds and contexts `o83-<s>-missed-<enum|def|num|heading|...|inside|colon|sentence|line>-share`; table `appendix_o83_boundaries` (`--o83 runs/o83-score`, from `python -m src.chunking.boundary_review score --csv-dir runs/o83-score`).
 - `o7-bgererank-tie-share`: share of bge-reranker-v2-m3 scores that tie after fp16 logits (O7 calibration log).
 - `o7-ms-per-query-<model>`: mean time per query per model for table `tab:models` (O7 step 4); placeholder `o7-ms-per-query-*` in the todo.
 - (done, v4) `o9-share-queries-with-positive`: share of training queries that get a positive passage under the span-coverage rule (O9 pairs).
