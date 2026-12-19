@@ -1269,3 +1269,115 @@ def test_a3t_numbers_and_table(tmp_path):
     failed = jt.read_a3t(a3t_folder(tmp_path / "failed", status="FAILED"))
     with pytest.raises(ValueError, match="reproduction check"):
         jt.a3t_numbers(failed)
+
+
+def a4_folder(folder):
+    """Minimal outputs of usability analyze and usability_comments for one collection and two systems."""
+    import json as _json
+
+    (folder / "comments").mkdir(parents=True)
+    pd.DataFrame([{"dataset": d, "system": s, "n_queries": 2, "n_docs": 2, "mean_rating": m, "rating_ci_low": m - 0.5,
+                   "rating_ci_high": m + 0.5, "share_3": 0.5, "share_3_ci_low": 0.0, "share_3_ci_high": 1.0,
+                   "share_1": 0.25, "share_1_ci_low": 0.0, "share_1_ci_high": 0.5, "mean_r_unique": 0.4, "r_unique_ci_low": 0.1,
+                   "r_unique_ci_high": 0.7, "mean_p_unique": 0.1, "p_unique_ci_low": 0.0, "p_unique_ci_high": 0.2}
+                  for d in ("cuad", "all") for s, m in (("fixed", 2.0), ("a_rerank", 1.5))]).to_csv(folder / "by_system.csv", index=False)
+    pd.DataFrame([{"dataset": d, "baseline": "fixed", "variant": "a_rerank", "n_queries": 2, "n_docs": 2, "n_same_set": 0,
+                   "n_higher": 0, "n_lower": 1, "diff_rating": -0.5, "ci_low": -1.0, "ci_high": 0.0, "p_value": 0.5,
+                   "exact": True, "diff_r_unique": -0.1, "r_unique_ci_low": -0.2, "r_unique_ci_high": 0.0, "p_holm": 0.5,
+                   "holm_m": 1, "significant": False} for d in ("cuad", "all")]).to_csv(folder / "comparisons.csv", index=False)
+    pd.DataFrame([{"dataset": d, "scope": sc, "metric": m, "n": 4, "n_docs": 2, "rho": 0.8, "ci_low": 0.5, "ci_high": 0.9,
+                   "n_boot_valid": 10} for d in ("cuad", "all")
+                  for sc in ("all pairs", "system fixed", "system a_rerank", "differences within a query")
+                  for m in ("r_unique", "p_unique")]).to_csv(folder / "correlation.csv", index=False)
+    pd.DataFrame([{"dataset": d, "rating": k, "n": 2 if k < 3 else 0, "mean_r_unique": 0.1 * k, "mean_p_unique": 0.0,
+                   "share_r_unique_zero": 0.5} for d in ("cuad", "all") for k in (1, 2, 3)]).to_csv(folder / "by_rating.csv", index=False)
+    pd.DataFrame([{"rating_id": f"u{i}-s1", "dataset": "cuad", "query_id": f"q{i}", "doc_id": f"d{i}", "system": "fixed",
+                   "rating": 1, "r_unique": 0.0} for i in (1, 2)]).to_csv(folder / "ratings.csv", index=False)
+    (folder / "settings.json").write_text(_json.dumps({"n_sets": 4, "n_boot": 10, "n_perm": 10, "partial": False}))
+    pd.DataFrame([{"dataset": "all", "rating": k, "n_sets": 2, "n_comments": 2 if k < 3 else 0, "theme": t,
+                   "count": (2 if t == "absent" else 0) if k == 1 else (2 if t == "outside_text" else 0) if k == 2 else 0,
+                   "share_of_comments": ""} for k in (1, 2, 3) for t in ("other_document", "cut_off", "outside_text", "absent",
+                                                                       "not_answering", "incomplete")]
+                 ).to_csv(folder / "comments" / "theme_counts.csv", index=False)
+    pd.DataFrame([{"dataset": "all", "n_full": 1, "rating_1": 0, "rating_2": 1, "rating_3": 0}]).to_csv(
+        folder / "comments" / "full_coverage.csv", index=False)
+    pd.DataFrame([{"rule": "rating 1", "rating_id": "u1-s1", "dataset": "cuad", "rating": 1, "r_unique": 0.0,
+                   "systems": "fixed", "theme": "absent", "theme_count": 2, "n_rows": 2, "n_sets_same_text": 2,
+                   "comment": "Nema X.", "question": 'Highlight ... Details: Is there a "cap" & a 5% limit?'}]
+                 ).to_csv(folder / "comments" / "selection.csv", index=False)
+    return folder
+
+
+def test_a4u_numbers_and_tables(tmp_path):
+    assert jt.read_a4(tmp_path / "missing") is None
+    a4 = jt.read_a4(a4_folder(tmp_path / "a4"))
+    tr_path = tmp_path / "tr.csv"
+    pd.DataFrame([{"rating_id": "u1-s1", "comment_sr": "Nema X.", "comment_en": "There is no “X” & 5% of it."}]).to_csv(tr_path, index=False)
+    tr = jt.read_translations(tr_path, "rating_id")
+    v = jt.a4u_numbers(a4, tr).values
+    assert (v["a4u-n-sets"], v["a4u-n-queries"], v["a4u-cuad-n-docs"]) == ("4", "2", "2")
+    assert v["a4u-cuad-fixed-mean"] == "2.00" and v["a4u-cuad-arr-mean-ci"] == "[1.00, 2.00]"
+    assert v["a4u-cuad-fixed-share3"] == "50.0\\%" and v["a4u-cuad-fixed-share1-ci"] == "[0.0, 50.0]"
+    assert v["a4u-cuad-arr-fixed-diff"] == "$-$0.50" and v["a4u-cuad-arr-fixed-nlower"] == "1" and v["a4u-n-sig"] == "0"
+    assert v["a4u-cuad-rho-all"] == "0.80" and v["a4u-cuad-rhopu-diff-ci"] == "[0.50, 0.90]"
+    assert v["a4u-all-r1-share"] == "50.0\\%" and v["a4u-r1-absent"] == "2" and v["a4u-r2-outsidetext-share"] == "100.0\\%"
+    assert "a4u-r3-absent" not in v and v["a4u-all-full-r2"] == "1"
+    assert v["a4u-quote-1"] == "There is no ``X'' \\& 5\\% of it." and v["a4u-quote-1-system"] == "Fixed"
+    assert v["a4u-quote-1-question"] == "Is there a ``cap'' \\& a 5\\% limit?"
+    assert len(jt.a4u_table(a4)) == 4 and list(jt.a4u_theme_table(a4).columns) == ["theme", "rating 1", "rating 2"]
+    assert jt.a4u_comment_table(a4, tr).iloc[0]["comment (translated)"] == "There is no ``X'' & 5% of it."
+    with pytest.raises(ValueError, match="no translation"):
+        jt.a4u_numbers(a4, {})
+    with pytest.raises(ValueError, match="another text"):
+        jt.a4u_numbers(a4, {"u1-s1": {"comment_sr": "Nema Y.", "comment_en": "x"}})
+
+
+def test_o11m_numbers_and_tables(tmp_path):
+    folder = tmp_path / "o11m"
+    folder.mkdir()
+    assert jt.read_o11m(folder) is None
+    causes = []
+    for kind in ("demoted", "missed"):
+        for group, value, n in (("all", "all", 4), ("dataset", "cuad", 2), ("dataset", "legalbenchrag", 2)):
+            for cause in jt.O11M_CAUSES:
+                c = 2 if cause == "boundary_cut" and group == "all" else 1 if cause == "boundary_cut" else 0
+                causes.append({"kind": kind, "group": group, "value": value, "n": n, "cause": cause, "count": c,
+                               "share": c / n})
+    causes.append({"kind": "demoted", "group": "chunking", "value": "struct_a", "n": 2, "cause": "boundary_cut",
+                   "count": 1, "share": 0.5})
+    pd.DataFrame(causes).to_csv(folder / "causes.csv", index=False)
+    pd.DataFrame([{"sample_id": "d1", "cause": "boundary_cut"}, {"sample_id": "d2", "cause": "other"}]).to_csv(folder / "labels.csv", index=False)
+    pd.DataFrame([
+        {"kind": "demoted", "dataset": "all", "cause": "boundary_cut", "measure": "binary indicator", "n": 4, "n_label": 2,
+         "n_indicator": 2, "fires_label": 2, "fires_other": 0, "share_fires_label": 1.0, "share_fires_other": 0.0,
+         "agreement": 1.0, "kappa": 1.0, "mean_label": "", "mean_other": ""},
+        {"kind": "missed", "dataset": "all", "cause": "boundary_cut", "measure": "binary indicator", "n": 4, "n_label": 0,
+         "n_indicator": 1, "fires_label": 0, "fires_other": 1, "share_fires_label": "", "share_fires_other": 0.25,
+         "agreement": 0.75, "kappa": 0.0, "mean_label": "", "mean_other": ""},
+        {"kind": "demoted", "dataset": "all", "cause": "lexical_mismatch", "measure": "query_coverage", "n": 4, "n_label": 1,
+         "n_indicator": "", "fires_label": "", "fires_other": "", "share_fires_label": "", "share_fires_other": "",
+         "agreement": "", "kappa": "", "mean_label": 0.2, "mean_other": 0.45},
+    ]).to_csv(folder / "agreement.csv", index=False)
+    pd.DataFrame([{"kind": "missed", "cause": c, "n": 4, "gold_questioned": 1, "no_visible_cause": 0, "either": 1}
+                  for c in ("all", "other")]).to_csv(folder / "flags.csv", index=False)
+    pd.DataFrame([{"rank": 1, "cause": "boundary_cut", "n_cause": 2, "indicator_agrees": 1, "sample_id": "d1",
+                   "kind": "demoted", "dataset": "legalbenchrag", "source": "s", "category": "c", "chunking": "struct_a",
+                   "retriever": "dense_generic", "first_rank": 3, "rerank_rank": 11, "length": 148, "position": 0.8085,
+                   "comment": "Uvod.", "question": "Consider X; Is there a cap?", "text": 'The  "Cap" applies.'}]
+                 ).to_csv(folder / "examples.csv", index=False)
+    m = jt.read_o11m(folder)
+    tr = {"d1": {"comment_sr": "Uvod.", "comment_en": "The introduction."}}
+    v = jt.o11m_numbers(m, tr).values
+    assert v["o11m-dem-all-cut"] == "2" and v["o11m-dem-all-cut-share"] == "50.0\\%" and v["o11m-miss-cuad-n"] == "2"
+    assert v["o11m-dem-a-cut-share"] == "50.0\\%" and v["o11m-both-cut"] == "1"
+    assert (v["o11m-dem-cut-ind-label"], v["o11m-dem-cut-ind-nlabel"], v["o11m-dem-cut-kappa"]) == ("2", "2", "1.00")
+    assert "o11m-miss-cut-kappa" not in v and "o11m-miss-cut-ind-label-share" not in v
+    assert v["o11m-dem-lex-qcov-label"] == "0.200" and v["o11m-miss-other-goldq"] == "1"
+    assert v["o11m-ex-1-pos"] == "81\\%" and v["o11m-ex-1-ranks"] == "3 $\\rightarrow$ 11"
+    t = jt.o11m_table(m)
+    assert t.iloc[1]["dropped, all"] == "2 (50)" and t.iloc[-1]["missed, CUAD"] == "2"
+    a = jt.o11m_agreement_table(m)
+    assert a.iloc[1]["kappa"] == "--" and a.iloc[0]["labelled cases"] == "2/2"
+    ex = jt.o11m_examples_table(m, tr)
+    assert ex.iloc[0]["text (where)"].startswith("``The `Cap' applies.'' (LegalBench-RAG, 81% into the document; A, MPNet")
+    assert ex.iloc[0]["question"] == "Is there a cap?"

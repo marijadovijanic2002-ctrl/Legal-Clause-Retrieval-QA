@@ -1,0 +1,9 @@
+\begin{tabular}{@{}p{0.13\textwidth}p{0.2\textwidth}p{0.38\textwidth}p{0.23\textwidth}@{}}
+\toprule
+cause (sample) & question & text (where) & annotator's comment (translated) \\
+\midrule
+boundary cut (dropped) & Is there a cap on liability under this contract? & ``Section 5.04 Limitations. The Indemnifying Party's liability for all claims made under this Agreement shall be subject to the following limitations:'' (LegalBench-RAG, 81\% into the document; A, MPNet, rank 3 $\rightarrow$ 11) & The introduction only announces the limitations. The specific limit has to be read in what follows. \\
+lexical mismatch (missed) & Is one party required to share revenue or profit with the counterparty for any technology, goods, or services? & ``Unless otherwise agreed by the Parties, IGER shall pay royalties to CERES under its non-exclusive right set forth in Article 5.2.1 at a rate equal to one half of the royalty rate in CERES' exclusive license agreement for the same RELEASED VARIETY, and CERES shall pay royalties at the same rate to IGER for sales by CERES, its AFFILIATED COMPANIES or licensees in the United Kingdom.'' (CUAD, 12\% into the document) & The question about revenue sharing corresponds to the royalties agreed between IGER and CERES. \\
+definition or provision elsewhere (missed) & What is the expiration date of this contract? & ``The term for Database Insights under Section 3.1.8 shall commence on the Effective Date and continue for five (5) years thereafter (the `Database Insights Term').'' (LegalBench-RAG, 31\% into the document) & The Effective Date is needed to compute the five years. The term applies only to Database Insights. \\
+\bottomrule
+\end{tabular}

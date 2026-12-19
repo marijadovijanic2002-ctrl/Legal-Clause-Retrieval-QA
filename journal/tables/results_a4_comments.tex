@@ -1,0 +1,9 @@
+\begin{tabular}{@{}p{0.15\textwidth}p{0.33\textwidth}p{0.15\textwidth}p{0.29\textwidth}@{}}
+\toprule
+rule & question (collection) & set & comment (translated) \\
+\midrule
+rating 1 & Does the document include a clause that prevents the Receiving Party from disclosing the fact that the Agreement was agreed upon or negotiated? (LegalBench-RAG) & Fixed, $\Runique$ = 0.00, rating 1 & There is no prohibition on disclosing the fact that negotiations took place or that the agreement was concluded. \\
+rating 2 & Is there a requirement for insurance that must be maintained by one party for the benefit of the counterparty? (CUAD) & A + rerank, $\Runique$ = 0.16, rating 2 & The obligation to maintain insurance is visible, but it is not clear whether the policy also covers the other contracting party. \\
+$\Runique$ = 1, rating below 3 & Is a party restricted from contracting or soliciting customers or partners of the counterparty, whether during the contract or after the contract ends (or both)? (CUAD) & Fixed, $\Runique$ = 1.00, rating 2 & The complete definition of ``Third-Party'', which determines which business partners the prohibition applies to, is missing. \\
+\bottomrule
+\end{tabular}

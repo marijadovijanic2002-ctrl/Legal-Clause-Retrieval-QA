@@ -115,6 +115,24 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   -nsigdown) and a3tp-* (unique precision of the span's query);
   appendix_expansion_types. The keys are written only if the reproduction
   check of expansion_types passed.
+- A4.3-A4.6, the usability ratings by the legal expert (--a4-usability
+  runs/a4-usability: src.annotation.usability analyze, fixed before the
+  ratings, and src.annotation.usability_comments in comments/): keys
+  a4u-<lbr|cuad|all>-<fixed|a|arr>-* (mean rating, shares of 3 and 1, mean
+  R_unique of the passages shown), a4u-<ds>-<variant>-<baseline>-* (paired
+  differences, sign-flip p over documents, Holm), a4u-<ds>-<rho|rhopu>-<scope>
+  (Spearman with R_unique or P_unique), a4u-<ds>-r<k>-* (by rating), comment
+  themes a4u-r<k>-<theme> and the quoted comments a4u-quote-<i>-*, translated
+  in --a4-translations (the Serbian text must equal the analysed one); tables
+  results_a4_usability, results_a4_comments, appendix_a4_correlation,
+  appendix_a4_comparisons and appendix_a4_themes.
+- O11.2 and O11.4, the manual cause labels of the 80 sampled errors
+  (--o11-manual runs/o11-manual, src.eval.error_labels): keys
+  o11m-<dem|miss>-<all|lbr|cuad|fixed|a>-<cause>[-share], agreement with the
+  rule-based indicators o11m-<dem|miss>-<cause>-*, keyword flags of the
+  comments and the examples o11m-ex-<i>-* (comments translated in
+  --o11-translations); tables results_error_manual, results_error_examples
+  and appendix_error_manual. Descriptive: counts and shares, no tests.
 - text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
   A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
   and pairs (splits/o9_test.json, runs/o9-pairs.log), and the O9 encoders'
@@ -3339,6 +3357,400 @@ def a3t_table(t: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# --- A4: usability ratings by the legal expert; O11: manual cause labels ---------------------
+
+A4_DS = {"legalbenchrag": "lbr", "cuad": "cuad", "all": "all"}
+A4_DS_NAMES = {"legalbenchrag": "LegalBench-RAG", "cuad": "CUAD", "all": "both"}
+A4_SYS = {"fixed": "fixed", "a": "a", "a_rerank": "arr"}
+A4_SYS_NAMES = {"fixed": "Fixed", "a": "A", "a_rerank": "A + rerank"}
+A4_SCOPE = {"all pairs": "all", "system fixed": "fixed", "system a": "a", "system a_rerank": "arr",
+            "differences within a query": "diff"}
+A4_SCOPE_NAMES = {"all": "all (query, system) pairs", "fixed": "Fixed only", "a": "A only", "arr": "A + rerank only",
+                  "diff": "differences within a query"}
+A4_THEMES = {"other_document": "passages from other documents", "cut_off": "provision cut off",
+             "outside_text": "definition or provision not shown", "absent": "provision asked for not shown",
+             "not_answering": "related provision that does not answer", "incomplete": "an element missing"}
+A4_FILES = ("by_system", "comparisons", "correlation", "by_rating", "ratings")
+A4_COMMENT_FILES = ("theme_counts", "full_coverage", "selection")
+O11M_CAUSES = {"general_answer": ("general", "general answer"), "boundary_cut": ("cut", "boundary cut"),
+               "needs_definition": ("def", "definition or provision elsewhere"),
+               "lexical_mismatch": ("lex", "lexical mismatch"), "other": ("other", "other")}
+O11M_KINDS = {"demoted": ("dem", "dropped"), "missed": ("miss", "missed")}
+O11M_FILES = ("labels", "causes", "agreement", "flags", "examples")
+O11M_INDICATOR_NAMES = {
+    ("demoted", "boundary_cut"): "passage cuts its span", ("missed", "boundary_cut"): "no fixed or A passage holds the span",
+    ("demoted", "needs_definition"): "outside definition or reference", ("missed", "needs_definition"): "outside definition or reference",
+    ("demoted", "lexical_mismatch"): "no content word of the question", ("missed", "lexical_mismatch"): "no content word of the question",
+}
+
+
+def f2(v: float) -> str:
+    return f"{v:.2f}".replace("-", "$-$")
+
+
+def ci2(lo: float, hi: float) -> str:
+    return f"[{f2(lo)}, {f2(hi)}]"
+
+
+def d2(v: float) -> str:
+    return f"+{v:.2f}" if v >= 0 else f"$-${-v:.2f}"
+
+
+def tex_quotes(s: str) -> str:
+    """Typographic quotes for pdflatex: “x” and „x“ and "x" become ``x''."""
+    s = re.sub(r"[„“]", "``", s).replace("”", "''")
+    s = re.sub(r'"([^"]*)"', r"``\1''", s)
+    return s.replace("’", "'")
+
+
+def tex_text(s: str) -> str:
+    """Free text for a \\res value: LaTeX special characters escaped, typographic quotes."""
+    s = s.replace("\\", r"\textbackslash{}")
+    for ch in "&%$#_{}":
+        s = s.replace(ch, "\\" + ch)
+    return tex_quotes(s.replace("~", r"\textasciitilde{}").replace("^", r"\textasciicircum{}"))
+
+
+def table_text(s: str) -> str:
+    """Free text for a cell written by paper_tables.latex, which escapes _, & and % itself."""
+    return tex_quotes(s.replace("$", r"\$").replace("#", r"\#"))
+
+
+def question_core(q: str) -> str:
+    """The question without its template: the Details part of a CUAD question, the part after the
+    document reference of a LegalBench-RAG question."""
+    if "Details:" in q:
+        return q.split("Details:", 1)[1].strip()
+    return q.split(";", 1)[1].strip() if ";" in q else q.strip()
+
+
+def read_translations(path: Path | None, id_field: str) -> dict[str, dict]:
+    if path is None or not Path(path).exists():
+        return {}
+    return {r[id_field]: r for r in pd.read_csv(path, dtype=str, keep_default_na=False).to_dict("records")}
+
+
+def translated(translations: dict[str, dict], rid: str, original: str) -> str:
+    """The English translation of a selected comment; the Serbian text must match the analysed one."""
+    if rid not in translations:
+        raise ValueError(f"no translation for the selected comment {rid}")
+    if translations[rid]["comment_sr"].strip() != original.strip():
+        raise ValueError(f"the translation of {rid} is for another text")
+    return translations[rid]["comment_en"].strip()
+
+
+def read_a4(folder: Path) -> dict | None:
+    """Outputs of src.annotation.usability analyze and usability_comments; None if a file is missing."""
+    folder = Path(folder)
+    paths = {n: folder / f"{n}.csv" for n in A4_FILES} | {n: folder / "comments" / f"{n}.csv" for n in A4_COMMENT_FILES}
+    if not all(p.exists() for p in paths.values()) or not (folder / "settings.json").exists():
+        return None
+    out = {n: pd.read_csv(p) for n, p in paths.items()}
+    out["settings"] = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
+    return out
+
+
+def a4u_numbers(a4: dict, translations: dict[str, dict]) -> Numbers:
+    """Keys a4u-*: the expert's usability ratings (plan A4.3-A4.6), analysis fixed before the ratings."""
+    n = Numbers()
+    s, ratings = a4["settings"], a4["ratings"]
+    if s.get("partial"):
+        raise ValueError("the A4 analysis was run on a partial file")
+    n.add("a4u-n-sets", str(s["n_sets"]), "A4: sets of passages rated by the expert")
+    n.add("a4u-n-queries", str(ratings["query_id"].nunique()), "A4: queries rated")
+    n.add("a4u-n-docs", str(ratings[["dataset", "doc_id"]].drop_duplicates().shape[0]), "A4: documents of the rated queries")
+    for ds in ("legalbenchrag", "cuad"):
+        r = ratings[ratings["dataset"] == ds]
+        n.add(f"a4u-{A4_DS[ds]}-n-queries", str(r["query_id"].nunique()), f"A4: queries rated, {ds}")
+        n.add(f"a4u-{A4_DS[ds]}-n-docs", str(r["doc_id"].nunique()), f"A4: documents of the rated queries, {ds}")
+    n.add("a4u-n-boot", f"{s['n_boot']:,}", "A4: bootstrap draws over documents")
+    sample_settings = Path(s.get("key", "")).parent / "settings.json"
+    if s.get("key") and sample_settings.exists():  # the drawing of the sets (usability sample)
+        drawn = json.loads(sample_settings.read_text(encoding="utf-8"))
+        n.add("a4u-n-shared", str(drawn["n_sets_shared_by_systems"]), "A4: sets shown once for several systems (same passages)")
+        n.add("a4u-n-otherdoc", str(drawn["n_passages_other_document"]), "A4: passages shown that come from another document")
+        n.add("a4u-k", str(drawn.get("design", {}).get("k", 5)), "A4: passages per system and query")
+        n.add("a4u-n-passages", str(int(pd.read_csv(s["key"])["n_passages"].sum())), "A4: passages shown over all sets")
+    n.add("a4u-n-perm", f"{s['n_perm']:,}", "A4: sign-flip permutations over documents")
+    for r in a4["by_system"].to_dict("records"):
+        key, what = f"a4u-{A4_DS[r['dataset']]}-{A4_SYS[r['system']]}", f"A4, {r['dataset']}, {r['system']}"
+        n.add(f"{key}-mean", f2(r["mean_rating"]), f"{what}: mean rating (1-3)")
+        n.add(f"{key}-mean-ci", ci2(r["rating_ci_low"], r["rating_ci_high"]), f"{what}: 95% bootstrap interval over documents")
+        for share in ("share_3", "share_1"):
+            n.add(f"{key}-{share.replace('_', '')}", pct1(r[share]), f"{what}: share of sets rated {share[-1]}")
+            n.add(f"{key}-{share.replace('_', '')}-ci", "[" + ", ".join(f"{100 * v:.1f}" for v in (r[f"{share}_ci_low"], r[f"{share}_ci_high"])) + "]",
+                  f"{what}: 95% bootstrap interval (percent)")
+        n.add(f"{key}-runique", plain(r["mean_r_unique"]), f"{what}: mean R_unique of the passages shown")
+        n.add(f"{key}-punique", plain(r["mean_p_unique"]), f"{what}: mean P_unique of the passages shown")
+    comp = a4["comparisons"]
+    for r in comp.to_dict("records"):
+        key = f"a4u-{A4_DS[r['dataset']]}-{A4_SYS[r['variant']]}-{A4_SYS[r['baseline']]}"
+        what = f"A4, {r['dataset']}: {r['variant']} minus {r['baseline']}"
+        n.add(f"{key}-diff", d2(r["diff_rating"]), f"{what}, mean rating")
+        n.add(f"{key}-ci", ci2(r["ci_low"], r["ci_high"]), f"{what}, 95% bootstrap interval")
+        n.add(f"{key}-p", pvalue(r["p_value"]), f"{what}, sign-flip p over documents")
+        n.add(f"{key}-pholm", pvalue(r["p_holm"]), f"{what}, Holm over the {r['holm_m']} pairs")
+        n.add(f"{key}-nhigher", str(r["n_higher"]), f"{what}: queries rated higher with the variant")
+        n.add(f"{key}-nlower", str(r["n_lower"]), f"{what}: queries rated lower with the variant")
+        n.add(f"{key}-runique-diff", signed(r["diff_r_unique"]), f"{what}, R_unique of the passages shown")
+        n.add(f"{key}-runique-ci", ci(r["r_unique_ci_low"], r["r_unique_ci_high"]), f"{what}, R_unique, 95% bootstrap interval")
+    n.add("a4u-n-comparisons", str(len(comp)), "A4: paired comparisons of systems (3 per collection and over both)")
+    n.add("a4u-n-sig", str(int(comp["significant"].astype(str).eq("True").sum())), "A4: comparisons significant after Holm")
+    n.add("a4u-pholm-min", pvalue(comp["p_holm"].min()), "A4: smallest Holm-adjusted p over the comparisons")
+    cor = a4["correlation"]
+    for r in cor.to_dict("records"):
+        key = f"a4u-{A4_DS[r['dataset']]}-{'rho' if r['metric'] == 'r_unique' else 'rhopu'}-{A4_SCOPE[r['scope']]}"
+        what = f"A4, {r['dataset']}: Spearman rho of the rating and {r['metric']}, {r['scope']}"
+        n.add(key, f2(r["rho"]), what)
+        n.add(f"{key}-ci", ci2(r["ci_low"], r["ci_high"]), f"{what}, 95% bootstrap interval over documents")
+        n.add(f"{key}-n", str(r["n"]), f"{what}: pairs")
+    per_sys = cor[(cor["metric"] == "r_unique") & cor["scope"].str.startswith("system")]
+    n.add("a4u-rho-sys-min", f2(per_sys["rho"].min()), "A4: smallest within-system Spearman rho with R_unique (per collection)")
+    n.add("a4u-rho-sys-max", f2(per_sys["rho"].max()), "A4: largest within-system Spearman rho with R_unique (per collection)")
+    n.add("a4u-rho-cilow-min", f2(cor[cor["metric"] == "r_unique"]["ci_low"].min()),
+          "A4: lowest lower interval bound of any Spearman rho with R_unique")
+    for r in a4["by_rating"].to_dict("records"):
+        key, what = f"a4u-{A4_DS[r['dataset']]}-r{r['rating']}", f"A4, {r['dataset']}, rating {r['rating']}"
+        n.add(f"{key}-n", str(r["n"]), f"{what}: (query, system) pairs")
+        n.add(f"{key}-runique", plain(r["mean_r_unique"]), f"{what}: mean R_unique")
+        n.add(f"{key}-zero", pct1(r["share_r_unique_zero"]), f"{what}: share with R_unique = 0")
+    total = int(a4["by_rating"].query("dataset == 'all'")["n"].sum())
+    for r in a4["by_rating"].query("dataset == 'all'").to_dict("records"):
+        n.add(f"a4u-all-r{r['rating']}-share", pct1(r["n"] / total), f"A4: share of all ratings that are {r['rating']}")
+    tc = a4["theme_counts"]
+    tc_all = tc[tc["dataset"] == "all"]
+    n.add("a4u-n-comments", str(int(tc_all.groupby("rating")["n_comments"].first().sum())), "A4: rated sets with a comment")
+    for rating, g in tc_all.groupby("rating"):
+        n.add(f"a4u-r{rating}-ncomments", str(int(g["n_comments"].iloc[0])), f"A4: sets rated {rating} with a comment")
+        n.add(f"a4u-r{rating}-nsets", str(int(g["n_sets"].iloc[0])), f"A4: sets rated {rating}")
+        for t in g.to_dict("records"):
+            if t["n_comments"]:
+                n.add(f"a4u-r{rating}-{slug(t['theme'])}", str(t["count"]), f"A4: comments of sets rated {rating} with theme {t['theme']}")
+                n.add(f"a4u-r{rating}-{slug(t['theme'])}-share", pct1(t["count"] / t["n_comments"]),
+                      f"A4: share of the comments of sets rated {rating} with theme {t['theme']}")
+    for r in a4["full_coverage"].to_dict("records"):
+        key = f"a4u-{A4_DS[r['dataset']]}-full"
+        n.add(f"{key}-n", str(r["n_full"]), f"A4, {r['dataset']}: sets whose passages hold every gold character (R_unique = 1)")
+        for k in (1, 2, 3):
+            n.add(f"{key}-r{k}", str(r[f"rating_{k}"]), f"A4, {r['dataset']}: of these, rated {k}")
+    for i, r in enumerate(a4["selection"].to_dict("records"), 1):
+        key, what = f"a4u-quote-{i}", f"A4.6 quoted comment {i} (rule: {r['rule']})"
+        n.add(key, tex_text(translated(translations, r["rating_id"], r["comment"])), f"{what}, translated from Serbian")
+        n.add(f"{key}-rating", str(r["rating"]), f"{what}: rating")
+        n.add(f"{key}-runique", plain(r["r_unique"]), f"{what}: R_unique of the set")
+        n.add(f"{key}-ds", A4_DS_NAMES[r["dataset"]], f"{what}: collection")
+        n.add(f"{key}-system", A4_SYS_NAMES[r["systems"].split(";")[0]], f"{what}: system")
+        n.add(f"{key}-theme", A4_THEMES[r["theme"]], f"{what}: theme")
+        n.add(f"{key}-nsame", str(r["n_sets_same_text"]), f"{what}: sets of the same rating with the same comment")
+        n.add(f"{key}-question", tex_text(question_core(str(r.get("question", "")))), f"{what}: the question without its template")
+    return n
+
+
+def a4u_table(a4: dict) -> pd.DataFrame:
+    """results_a4_usability: per collection and system the mean rating, the shares of 3 and 1, the mean
+    R_unique of the passages shown and Spearman's rho of rating and R_unique within the system."""
+    cor = a4["correlation"].set_index(["dataset", "scope", "metric"])
+    rows = []
+    for r in a4["by_system"].to_dict("records"):
+        c = cor.loc[(r["dataset"], f"system {r['system']}", "r_unique")]
+        rows.append({"collection": A4_DS_NAMES[r["dataset"]].replace("both", "Both"), "system": A4_SYS_NAMES[r["system"]],
+                     "n": int(r["n_queries"]), "mean rating": f2(r["mean_rating"]),
+                     "95% interval": ci2(r["rating_ci_low"], r["rating_ci_high"]),
+                     "rated 3 (%)": f"{100 * r['share_3']:.1f}", "rated 1 (%)": f"{100 * r['share_1']:.1f}",
+                     "$\\Runique$": plain(r["mean_r_unique"]), "$\\rho$": f2(c["rho"]), "$\\rho$ interval": ci2(c["ci_low"], c["ci_high"])})
+    return pd.DataFrame(rows)
+
+
+def a4u_correlation_table(a4: dict) -> pd.DataFrame:
+    """appendix_a4_correlation: Spearman's rho of the rating with R_unique and P_unique per scope."""
+    cor = a4["correlation"]
+    rows = []
+    for (dataset, scope), g in cor.groupby(["dataset", "scope"], sort=False):
+        g = g.set_index("metric")
+        row = {"collection": A4_DS_NAMES[dataset].replace("both", "Both"), "pairs": A4_SCOPE_NAMES[A4_SCOPE[scope]],
+               "n": int(g.loc["r_unique", "n"])}
+        for metric, label in (("r_unique", "$\\Runique$"), ("p_unique", "$P^{\\mathrm{unique}}$")):
+            row[f"$\\rho$, {label}"] = f2(g.loc[metric, "rho"])
+            row[f"{label} interval"] = ci2(g.loc[metric, "ci_low"], g.loc[metric, "ci_high"])
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def a4u_comparison_table(a4: dict) -> pd.DataFrame:
+    """appendix_a4_comparisons: paired differences of the mean rating and of R_unique between systems."""
+    rows = []
+    for r in a4["comparisons"].to_dict("records"):
+        rows.append({"collection": A4_DS_NAMES[r["dataset"]].replace("both", "Both"),
+                     "comparison": f"{A4_SYS_NAMES[r['variant']]} $-$ {A4_SYS_NAMES[r['baseline']]}",
+                     "higher": int(r["n_higher"]), "lower": int(r["n_lower"]), "rating": d2(r["diff_rating"]),
+                     "95% interval": ci2(r["ci_low"], r["ci_high"]), "p (Holm)": f"{r['p_holm']:.3f}",
+                     "$\\Runique$": signed(r["diff_r_unique"]), "$\\Runique$ interval": ci(r["r_unique_ci_low"], r["r_unique_ci_high"])})
+    return pd.DataFrame(rows)
+
+
+def a4u_theme_table(a4: dict) -> pd.DataFrame:
+    """appendix_a4_themes: themes of the comments by rating (both collections)."""
+    tc = a4["theme_counts"]
+    tc = tc[(tc["dataset"] == "all") & (tc["n_comments"] > 0)]
+    rows = []
+    for theme, label in A4_THEMES.items():
+        row = {"theme": label}
+        for rating, g in tc.groupby("rating"):
+            row[f"rating {rating}"] = int(g.set_index("theme").loc[theme, "count"])
+        rows.append(row)
+    total = {"theme": "comments"}
+    for rating, g in tc.groupby("rating"):
+        total[f"rating {rating}"] = int(g["n_comments"].iloc[0])
+    return pd.DataFrame(rows + [total])
+
+
+def a4u_comment_table(a4: dict, translations: dict[str, dict]) -> pd.DataFrame:
+    """results_a4_comments: the comments chosen by the fixed rule, translated."""
+    rows = []
+    for r in a4["selection"].to_dict("records"):
+        rows.append({"rule": r["rule"].replace("R_unique", "$\\Runique$"),
+                     "question (collection)": f"{table_text(question_core(str(r['question'])))} ({A4_DS_NAMES[r['dataset']]})",
+                     "set": f"{A4_SYS_NAMES[r['systems'].split(';')[0]]}, $\\Runique$ = {r['r_unique']:.2f}, rating {r['rating']}",
+                     "comment (translated)": table_text(translated(translations, r["rating_id"], r["comment"]))})
+    return pd.DataFrame(rows)
+
+
+def read_o11m(folder: Path) -> dict[str, pd.DataFrame] | None:
+    """Outputs of src.eval.error_labels; None if a file is missing."""
+    folder = Path(folder)
+    if not all((folder / f"{n}.csv").exists() for n in O11M_FILES):
+        return None
+    return {n: pd.read_csv(folder / f"{n}.csv", keep_default_na=False) for n in O11M_FILES}
+
+
+def o11m_numbers(m: dict[str, pd.DataFrame], translations: dict[str, dict]) -> Numbers:
+    """Keys o11m-*: manual cause labels of the 80 sampled errors (O11.2, O11.4) and their agreement with
+    the rule-based indicators. Descriptive: counts and shares, no intervals or tests."""
+    n = Numbers()
+    causes = m["causes"]
+    for kind, (ks, kname) in O11M_KINDS.items():
+        for r in causes[causes["kind"] == kind].to_dict("records"):
+            cs = O11M_CAUSES[r["cause"]][0]
+            if r["group"] == "all":
+                part = "all"
+            elif r["group"] == "dataset":
+                part = DS_SLUG[r["value"]]
+            elif r["group"] == "chunking":
+                part = CHUNK_SLUG[r["value"]]
+            else:
+                continue
+            key, what = f"o11m-{ks}-{part}", f"O11 manual labels, {kname} sample, {r['group']} {r['value']}"
+            n.add(f"{key}-n", str(r["n"]), f"{what}: cases")
+            n.add(f"{key}-{cs}", str(r["count"]), f"{what}: cases labelled {r['cause']}")
+            n.add(f"{key}-{cs}-share", pct1(float(r["share"])), f"{what}: share labelled {r['cause']}")
+    labels = m["labels"]
+    n.add("o11m-n", str(len(labels)), "O11 manual labels: cases labelled")
+    both = labels[labels["cause"] != "other"]["cause"].value_counts()
+    for cause, count in both.items():
+        n.add(f"o11m-both-{O11M_CAUSES[cause][0]}", str(count), f"O11 manual labels: cases labelled {cause} in both samples")
+    for r in m["agreement"].to_dict("records"):
+        if r["dataset"] != "all":
+            continue
+        key = f"o11m-{O11M_KINDS[r['kind']][0]}-{O11M_CAUSES[r['cause']][0]}"
+        what = f"O11, {O11M_KINDS[r['kind']][1]} sample, {r['cause']}"
+        if r["measure"] == "binary indicator":
+            n_label, n_other = int(r["n_label"]), int(r["n"]) - int(r["n_label"])
+            n.add(f"{key}-ind-label", str(r["fires_label"]), f"{what}: labelled cases where the indicator fires")
+            n.add(f"{key}-ind-nlabel", str(n_label), f"{what}: labelled cases")
+            n.add(f"{key}-ind-other", str(r["fires_other"]), f"{what}: other cases where the indicator fires")
+            n.add(f"{key}-ind-nother", str(n_other), f"{what}: other cases")
+            if n_label:
+                n.add(f"{key}-ind-label-share", pct1(float(r["share_fires_label"])), f"{what}: share of labelled cases where it fires")
+            if n_other:
+                n.add(f"{key}-ind-other-share", pct1(float(r["share_fires_other"])), f"{what}: share of other cases where it fires")
+            n.add(f"{key}-agree", pct1(float(r["agreement"])), f"{what}: agreement of indicator and label (binary)")
+            if r["kappa"] != "" and n_label:
+                n.add(f"{key}-kappa", f2(float(r["kappa"])), f"{what}: Cohen's kappa of indicator and label")
+        else:
+            field = "gen" if r["cause"] == "general_answer" else "qcov"
+            if r["mean_label"] != "":
+                n.add(f"{key}-{field}-label", plain(float(r["mean_label"])), f"{what}: mean {r['measure']} of labelled cases")
+            if r["mean_other"] != "":
+                n.add(f"{key}-{field}-other", plain(float(r["mean_other"])), f"{what}: mean {r['measure']} of other cases")
+    for r in m["flags"].to_dict("records"):
+        key = f"o11m-{O11M_KINDS[r['kind']][0]}" + ("" if r["cause"] == "all" else f"-{O11M_CAUSES[r['cause']][0]}")
+        what = f"O11, {O11M_KINDS[r['kind']][1]} sample, {r['cause']}: comments (keyword rule)"
+        n.add(f"{key}-goldq", str(r["gold_questioned"]), f"{what} that mention or question the gold annotation")
+        n.add(f"{key}-novis", str(r["no_visible_cause"]), f"{what} that see no cause in the text")
+        n.add(f"{key}-either", str(r["either"]), f"{what} with either remark")
+    for r in m["examples"].to_dict("records"):
+        key, what = f"o11m-ex-{r['rank']}", f"O11.4 example {r['rank']} (rule: shortest text of the cause, indicator agrees)"
+        n.add(f"{key}-cause", O11M_CAUSES[r["cause"]][1], f"{what}: cause")
+        n.add(f"{key}-kind", O11M_KINDS[r["kind"]][1], f"{what}: sample")
+        n.add(f"{key}-ds", DATASET_NAMES[r["dataset"]], f"{what}: collection")
+        n.add(f"{key}-pos", f"{100 * float(r['position']):.0f}\\%", f"{what}: relative position in the document")
+        n.add(f"{key}-len", str(r["length"]), f"{what}: characters")
+        n.add(f"{key}-comment", tex_text(translated(translations, r["sample_id"], r["comment"])), f"{what}: comment, translated")
+        if r["kind"] == "demoted":
+            n.add(f"{key}-ranks", f"{r['first_rank']} $\\rightarrow$ {r['rerank_rank']}", f"{what}: rank before and after reranking")
+    return n
+
+
+def o11m_table(m: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """results_error_manual: causes per sample and collection, count (percent)."""
+    c = m["causes"]
+    rows = []
+    for cause, (_, name) in O11M_CAUSES.items():
+        row = {"cause": name}
+        for kind, (_, kname) in O11M_KINDS.items():
+            for group, value, label in (("dataset", "legalbenchrag", "LBR"), ("dataset", "cuad", "CUAD"), ("all", "all", "all")):
+                r = c[(c["kind"] == kind) & (c["group"] == group) & (c["value"] == value) & (c["cause"] == cause)].iloc[0]
+                row[f"{kname}, {label}"] = f"{r['count']} ({int(100 * float(r['share']) + 0.5)})"  # half up
+        rows.append(row)
+    total = {"cause": "cases"}
+    for kind, (_, kname) in O11M_KINDS.items():
+        for group, value, label in (("dataset", "legalbenchrag", "LBR"), ("dataset", "cuad", "CUAD"), ("all", "all", "all")):
+            total[f"{kname}, {label}"] = str(c[(c["kind"] == kind) & (c["group"] == group) & (c["value"] == value)].iloc[0]["n"])
+    return pd.DataFrame(rows + [total])
+
+
+def o11m_agreement_table(m: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """appendix_error_manual: how often each indicator fires for the cases labelled with its cause and for
+    the others, with Cohen's kappa; the mean of the continuous indicators per group."""
+    rows = []
+    for r in m["agreement"].to_dict("records"):
+        if r["dataset"] != "all":
+            continue
+        n_label, n_other = int(r["n_label"]), int(r["n"]) - int(r["n_label"])
+        base = {"sample": O11M_KINDS[r["kind"]][1], "label": O11M_CAUSES[r["cause"]][1]}
+        if r["measure"] == "binary indicator":
+            rows.append({**base, "indicator": O11M_INDICATOR_NAMES[(r["kind"], r["cause"])],
+                         "labelled cases": f"{r['fires_label']}/{n_label}", "other cases": f"{r['fires_other']}/{n_other}",
+                         "kappa": f2(float(r["kappa"])) if r["kappa"] != "" and n_label else "--"})
+        else:
+            name = {"entrant_generality": "generality of the entrants (mean)", "generality_top5": "generality of the top 5 (mean)",
+                    "query_coverage": "question words in the text (mean)"}[r["measure"]]
+            rows.append({**base, "indicator": name,
+                         "labelled cases": plain(float(r["mean_label"])) if r["mean_label"] != "" else "--",
+                         "other cases": plain(float(r["mean_other"])) if r["mean_other"] != "" else "--", "kappa": "--"})
+    return pd.DataFrame(rows)
+
+
+def inner_quotes(text: str) -> str:
+    """Contract text for a cell that is itself in double quotes: whitespace collapsed, inner "x" as `x'."""
+    return table_text(re.sub(r'"([^"]*)"', r"`\1'", " ".join(str(text).split())))
+
+
+def o11m_examples_table(m: dict[str, pd.DataFrame], translations: dict[str, dict]) -> pd.DataFrame:
+    """results_error_examples: the examples chosen by the fixed rule (O11.4)."""
+    rows = []
+    for r in m["examples"].to_dict("records"):
+        where = f"{DATASET_NAMES[r['dataset']]}, {100 * float(r['position']):.0f}% into the document"
+        if r["kind"] == "demoted":
+            where += f"; {CHUNKING_NAMES[r['chunking']]}, {RETRIEVER_NAMES[r['retriever']]}, rank {r['first_rank']} $\\rightarrow$ {r['rerank_rank']}"
+        rows.append({"cause (sample)": f"{O11M_CAUSES[r['cause']][1]} ({O11M_KINDS[r['kind']][1]})",
+                     "question": table_text(question_core(str(r["question"]))),
+                     "text (where)": f"``{inner_quotes(r['text'])}'' ({where})",
+                     "annotator's comment (translated)": table_text(translated(translations, r["sample_id"], r["comment"]))})
+    return pd.DataFrame(rows)
+
+
+
 def write_numbers(path: Path, numbers: Numbers) -> None:
     """Same \\res macro as icist_2/tables/numbers.tex: an unknown key prints ??key?? in red."""
     lines = [
@@ -3438,6 +3850,17 @@ def main(argv: list[str] | None = None) -> int:
                         help="src.eval.error_types output (O11.3): keys o11t-*, results_error_types, appendix_error_types")
     parser.add_argument("--a3-types", type=Path, default=Path("runs/a3-expansion-types"),
                         help="src.eval.expansion_types output (A3.5): keys a3t-*, a3tp-* and appendix_expansion_types")
+    parser.add_argument("--a4-usability", type=Path, default=None,
+                        help="src.annotation.usability analyze output with usability_comments in comments/ (A4.3-A4.6): "
+                             "keys a4u-*, results_a4_usability, results_a4_comments, appendix_a4_correlation, "
+                             "appendix_a4_comparisons, appendix_a4_themes")
+    parser.add_argument("--a4-translations", type=Path, default=Path("annotations/a4/komentari_en.csv"),
+                        help="English translations of the quoted A4 comments (rating_id, comment_sr, comment_en)")
+    parser.add_argument("--o11-manual", type=Path, default=None,
+                        help="src.eval.error_labels output (O11.2, O11.4): keys o11m-*, results_error_manual, "
+                             "results_error_examples, appendix_error_manual")
+    parser.add_argument("--o11-translations", type=Path, default=Path("annotations/o11/komentari_en.csv"),
+                        help="English translations of the O11 example comments (sample_id, comment_sr, comment_en)")
     args = parser.parse_args(argv)
     log = lambda msg: print(msg, flush=True)  # noqa: E731
 
@@ -3666,6 +4089,36 @@ def main(argv: list[str] | None = None) -> int:
         aligned["appendix_expansion_types"] = "llrr" + "r" * len(A3T_MODES)
     else:
         log(f"journal_tables: no expansion_types output in {args.a3_types}, a3t-* keys skipped")
+
+    a4 = read_a4(args.a4_usability) if args.a4_usability else None
+    if a4 is not None:
+        tr = read_translations(args.a4_translations, "rating_id")
+        numbers.update(a4u_numbers(a4, tr))
+        tables["results_a4_usability"] = a4u_table(a4)
+        tables["results_a4_comments"] = a4u_comment_table(a4, tr)
+        tables["appendix_a4_correlation"] = a4u_correlation_table(a4)
+        tables["appendix_a4_comparisons"] = a4u_comparison_table(a4)
+        tables["appendix_a4_themes"] = a4u_theme_table(a4)
+        aligned.update({"results_a4_usability": "llrrlrrrrl",
+                        "results_a4_comments": r"@{}p{0.15\textwidth}p{0.33\textwidth}p{0.15\textwidth}p{0.29\textwidth}@{}",
+                        "appendix_a4_correlation": "llrrlrl", "appendix_a4_comparisons": "llrrrlrrl",
+                        "appendix_a4_themes": "lrr"})
+        log(f"journal_tables: A4 usability ratings from {args.a4_usability}")
+    elif args.a4_usability:
+        log(f"journal_tables: {args.a4_usability} incomplete, a4u-* keys skipped")
+    o11m = read_o11m(args.o11_manual) if args.o11_manual else None
+    if o11m is not None:
+        tr = read_translations(args.o11_translations, "sample_id")
+        numbers.update(o11m_numbers(o11m, tr))
+        tables["results_error_manual"] = o11m_table(o11m)
+        tables["results_error_examples"] = o11m_examples_table(o11m, tr)
+        tables["appendix_error_manual"] = o11m_agreement_table(o11m)
+        aligned.update({"results_error_manual": "lrrrrrr",
+                        "results_error_examples": r"@{}p{0.13\textwidth}p{0.2\textwidth}p{0.38\textwidth}p{0.23\textwidth}@{}",
+                        "appendix_error_manual": "lllrrr"})
+        log(f"journal_tables: O11 manual labels from {args.o11_manual}")
+    elif args.o11_manual:
+        log(f"journal_tables: {args.o11_manual} incomplete, o11m-* keys skipped")
 
     compact = {
         "appendix_cuad_categories": ("appendix_cuad_categories_compact",
