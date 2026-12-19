@@ -1,0 +1,74 @@
+{
+  "design": {
+    "seed": 2027,
+    "k": 5,
+    "pool": "annotations/span_types.csv",
+    "documents": null,
+    "datasets": {
+      "legalbenchrag": {
+        "scope": "corpus",
+        "run": "runs/paper2-corpus",
+        "n_queries": 30,
+        "systems": [
+          {
+            "name": "fixed",
+            "chunking": "naive",
+            "retriever": "dense_generic",
+            "rerank": false
+          },
+          {
+            "name": "a",
+            "chunking": "struct_a",
+            "retriever": "dense_generic",
+            "rerank": false
+          },
+          {
+            "name": "a_rerank",
+            "chunking": "struct_a",
+            "retriever": "dense_generic",
+            "rerank": true
+          }
+        ]
+      },
+      "cuad": {
+        "scope": "document",
+        "run": "runs/paper2-doc-fixed",
+        "n_queries": 30,
+        "systems": [
+          {
+            "name": "fixed",
+            "chunking": "naive",
+            "retriever": "hybrid_generic",
+            "rerank": false
+          },
+          {
+            "name": "a",
+            "chunking": "struct_a",
+            "retriever": "hybrid_generic",
+            "rerank": false
+          },
+          {
+            "name": "a_rerank",
+            "chunking": "struct_a",
+            "retriever": "hybrid_generic",
+            "rerank": true
+          }
+        ]
+      }
+    }
+  },
+  "design_file": "annotations/a4/design.json",
+  "design_sha256": "4504989af0c7c0197ca1b33524098e6560e69e5539d31d800ee1c8c7a2c0d596",
+  "pool_sha256": "8af674b8336b7b29f7fb392ba9de48d189219ba80184270b4b1cdb4d5d002161",
+  "documents_sha256": null,
+  "n_queries": 60,
+  "n_sets": 180,
+  "n_sets_shared_by_systems": 0,
+  "n_passages_other_document": 124,
+  "estimated_minutes": 420.7,
+  "git": {
+    "commit": "8c0869eaaa88bb39024b542261b6f291c87835ef",
+    "branch": "main",
+    "dirty": true
+  }
+}

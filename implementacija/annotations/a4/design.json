@@ -1,0 +1,28 @@
+{
+  "seed": 2027,
+  "k": 5,
+  "pool": "annotations/span_types.csv",
+  "documents": null,
+  "datasets": {
+    "legalbenchrag": {
+      "scope": "corpus",
+      "run": "runs/paper2-corpus",
+      "n_queries": 30,
+      "systems": [
+        {"name": "fixed", "chunking": "naive", "retriever": "dense_generic", "rerank": false},
+        {"name": "a", "chunking": "struct_a", "retriever": "dense_generic", "rerank": false},
+        {"name": "a_rerank", "chunking": "struct_a", "retriever": "dense_generic", "rerank": true}
+      ]
+    },
+    "cuad": {
+      "scope": "document",
+      "run": "runs/paper2-doc-fixed",
+      "n_queries": 30,
+      "systems": [
+        {"name": "fixed", "chunking": "naive", "retriever": "hybrid_generic", "rerank": false},
+        {"name": "a", "chunking": "struct_a", "retriever": "hybrid_generic", "rerank": false},
+        {"name": "a_rerank", "chunking": "struct_a", "retriever": "hybrid_generic", "rerank": true}
+      ]
+    }
+  }
+}
