@@ -93,9 +93,9 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 3. Tabela u prilogu: `runs/journal-tables/appendix_ir_metrics` (`src/eval/journal_tables.py`).
 
 ### O7 · Moderni modeli
-- [ ] 1. 2–3 embeddera iz porodica BGE, E5 i GTE (licenca, dužina ulaza, prefiksi).
-- [ ] 2. Noviji cross-encoder (npr. bge-reranker).
-- [ ] 3. Iste konfiguracije i poređenja iz O3.
+- [x] 1. 2–3 embeddera iz porodica BGE, E5 i GTE (licenca, dužina ulaza, prefiksi): `bge-base-en-v1.5`, `e5-base-v2`, `gte-base` (MIT, 768 dimenzija, 512 tokena, prefiksi po model card-u; `configs/o7.yaml`), sami i u hibridu sa BM25. Runovi `runs/o7-corpus` i `runs/o7-doc` završeni 19. 12. 2026 u 04:49 i 06:05, bez grešaka (logovi `runs/o7-corpus.log`, `runs/o7-doc.log`, pregled `runs/o7-overview.log`); retrieveri rada 2 hard-linkovani iz `paper2-corpus` i `paper2-doc-fixed`.
+- [~] 2. Noviji cross-encoder: `BAAI/bge-reranker-v2-m3` (`configs/o7_rerank.yaml`) ponovo ocenjuje logovani top-50; runovi `runs/o7-corpus-rerank` i `runs/o7-doc-rerank` u toku (tmux `o7corpus`, `o7doc`), oko 7 min po fajlu kandidata, 110 fajlova po runu. Posle njih `reranker_compare` (MiniLM prema BGE, 100.000 permutacija) → `runs/o7-*-rerank/tables-rerankers/`.
+- [~] 3. Iste konfiguracije i poređenja iz O3: statistika prvog stepena (MiniLM rerank) sa 100.000 permutacija gotova 19. 12. 2026 (`runs/o7-corpus/tables-perm100k/`, `runs/o7-doc/tables-perm100k/`, logovi `runs/o7-*-stats100k.log`, exit 0); `tables/` iz runa ima samo 10.000. Za BGE reranker čeka rerank runove.
 - [ ] 4. Veličina modela, dimenzija vektora, vreme po upitu.
 
 ### O9 · Legal SBERT, dizajn 2×2
