@@ -36,6 +36,17 @@ all queries of paper 2, as a third rerank value ``msmarco_details``::
         --datasets cuad --chunkings naive struct_a --all-queries \
         --query-rewrite cuad_details --label msmarco_details --out runs/a2-template-ablation
 
+O11 query-template ablation on LegalBench-RAG: the same, with each
+question cut after its "Consider the ...;" document reference
+(``lbr_core``). ``--source`` picks the run whose logs are rescored; the
+main run is the document-scope one, where every candidate is from the right
+contract and the reference can only steer the reranker within it::
+
+    python -m src.eval.rerank_compare --model cross-encoder/ms-marco-MiniLM-L-6-v2 \
+        --datasets legalbenchrag --source legalbenchrag=runs/paper2-doc-fixed \
+        --chunkings naive struct_a --all-queries --query-rewrite lbr_core \
+        --label msmarco_core --out runs/o11-lbr-template-ablation-doc
+
 writes to ``--out`` (must be new): ``run_config.json``, ``gold.jsonl`` (test
 queries), ``candidates/`` (legal reranker logs, in the runlog format),
 and ``tables/{per_query.csv, summary.csv, stats_comparisons.csv,
@@ -59,6 +70,7 @@ import numpy as np
 import yaml
 
 from src.eval import provenance, runlog, stats, tables
+from src.eval.question_clusters import PREFIX as LBR_PREFIX
 from src.retrieval.reranker import rerank_order
 
 STATES = ("none", "msmarco", "legal")
@@ -93,7 +105,36 @@ def cuad_details(question: str) -> str:
     return match.group("details")
 
 
-QUERY_REWRITES: dict[str, Callable[[str], str]] = {"none": lambda q: q, "cuad_details": cuad_details}
+def lbr_core(question: str) -> str:
+    """O11 template ablation: a LegalBench-RAG question without its
+    "Consider the <document type> between <parties>;" reference, as
+    ``question_clusters.question_key`` cuts it. Refuses any other question."""
+    match = LBR_PREFIX.match(question)
+    core = question[match.end():] if match else ""
+    if not core.strip():
+        raise ValueError(f"Not a LegalBench-RAG question with a document reference: {question[:100]!r}")
+    return core
+
+
+QUERY_REWRITES: dict[str, Callable[[str], str]] = {
+    "none": lambda q: q,
+    "cuad_details": cuad_details,
+    "lbr_core": lbr_core,
+}
+STEP_OF_REWRITE = {"none": "O10", "cuad_details": "A2 query template ablation", "lbr_core": "O11 query template ablation"}
+
+
+def parse_sources(items: Sequence[str] | None) -> dict[str, Path]:
+    """``--source dataset=run`` pairs; each dataset at most once."""
+    out: dict[str, Path] = {}
+    for item in items or ():
+        dataset, sep, run = item.partition("=")
+        if not sep or not dataset or not run:
+            raise SystemExit(f"--source wants dataset=run, got {item!r}")
+        if dataset in out:
+            raise SystemExit(f"--source names {dataset} twice")
+        out[dataset] = Path(run)
+    return out
 
 
 def load_test_documents(test_file: Path) -> dict[str, set[str]]:
@@ -304,11 +345,13 @@ def compare(
     all_queries: bool = False,
     query_rewrite: str = "none",
     label: str = STATES[2],
+    source_runs: Mapping[str, Path] | None = None,
 ) -> Path:
     """``all_queries`` keeps every query instead of the O9 test documents'
     (for analyses of paper 2's own results, not of a trained model);
     ``query_rewrite`` changes the question the rescoring model reads
-    (``QUERY_REWRITES``), while ``--verify`` keeps the logged question."""
+    (``QUERY_REWRITES``), while ``--verify`` keeps the logged question;
+    ``source_runs`` replaces the configured run of a collection."""
     from src.chunking.parent_child import expand_log, parent_map
     from src.eval.run_experiments import build_chunks, is_derived, load_dataset
 
@@ -321,12 +364,17 @@ def compare(
         raise SystemExit(f"--label must differ from {STATES[0]} and {STATES[1]}")
     rewrite = QUERY_REWRITES[query_rewrite]
     keep_all = load_test_documents(test_file)
-    sources = {d: Path(p) for d, p in cmp["sources"].items() if not datasets or d in datasets}
+    configured = {d: Path(p) for d, p in cmp["sources"].items()}
+    unknown = set(source_runs or {}) - set(configured)
+    if unknown:
+        raise SystemExit(f"--source: no configured collection {sorted(unknown)}")
+    configured.update(source_runs or {})
+    sources = {d: p for d, p in configured.items() if not datasets or d in datasets}
 
     legal_score = make_score_fn(model, cmp["batch_size"], identity=True)
     collector = Collector(out_dir / tables.TABLES_DIR / "per_query.csv", cmp["metrics"])
     record: dict = {
-        "step": "O10" if query_rewrite == "none" else "A2 query template ablation",
+        "step": STEP_OF_REWRITE[query_rewrite],
         "label": label,
         "query_rewrite": query_rewrite,
         "all_queries": all_queries,
@@ -513,7 +561,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--query-rewrite", choices=list(QUERY_REWRITES), default="none",
-        help="Question the rescoring model reads; cuad_details keeps only a CUAD question's Details text",
+        help="Question the rescoring model reads; cuad_details keeps only a CUAD question's Details text, "
+        "lbr_core a LegalBench-RAG question without its document reference",
+    )
+    parser.add_argument(
+        "--source", action="append", default=None, metavar="DATASET=RUN",
+        help="Rescore this run's logs for a collection instead of the configured one (repeatable)",
     )
     parser.add_argument("--label", default=STATES[2], help="Rerank value of the rescored state, e.g. msmarco_details")
     parser.add_argument("--verify", type=int, default=DEFAULT_VERIFY, help="Test queries per file to verify text on; 0 = off")
@@ -527,7 +580,7 @@ def main(argv: list[str] | None = None) -> int:
     out = compare(
         config, test_file, args.model, args.out, args.chunking, args.retrievers, args.datasets,
         args.max_queries, args.verify, args.n_boot, args.n_perm, args.seed,
-        args.all_queries, args.query_rewrite, args.label,
+        args.all_queries, args.query_rewrite, args.label, parse_sources(args.source),
     )
     log(f"Wrote {out}")
     return 0

@@ -205,6 +205,28 @@ def test_cuad_details_refuses_other_questions(question):
         rc.cuad_details(question)
 
 
+def test_lbr_core_drops_only_the_document_reference():
+    maud = 'Consider the Acquisition Agreement between Parent "A Inc." and Target "B Co."; What is the Type of Consideration'
+    assert rc.lbr_core(maud) == "What is the Type of Consideration"
+    assert rc.lbr_core("Consider the NDA between X and Y; Does the document allow it?") == "Does the document allow it?"
+    assert rc.lbr_core('Consider "Fiverr"\'s privacy policy; who can see it?') == "who can see it?"
+    assert rc.QUERY_REWRITES["lbr_core"] is rc.lbr_core
+
+
+@pytest.mark.parametrize("question", [CUAD_Q, "Does the document allow it?", "Consider the NDA between X and Y;  "])
+def test_lbr_core_refuses_other_questions(question):
+    with pytest.raises(ValueError):
+        rc.lbr_core(question)
+
+
+def test_parse_sources():
+    assert rc.parse_sources(None) == {}
+    assert rc.parse_sources(["legalbenchrag=runs/paper2-doc-fixed"]) == {"legalbenchrag": Path("runs/paper2-doc-fixed")}
+    for bad in (["legalbenchrag"], ["=runs/x"], ["a=runs/x", "a=runs/y"]):
+        with pytest.raises(SystemExit):
+            rc.parse_sources(bad)
+
+
 def test_select_logs_keeps_every_query_without_a_test_split():
     logs = [_log("q1", "train", _chunks("train"), [1]), _log("q2", "test", _chunks("test"), [1])]
     assert [lg.query_id for lg in rc.select_logs(logs, None)] == ["q1", "q2"]

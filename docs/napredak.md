@@ -24,7 +24,7 @@ Poslednja provera: 19. 12. 2026. Isto stanje je na grafu na strani 3 plana i u [
 | A3 | Definicije i upućivanja | Janko i Matija | Pun run i statistika gotovi; dobitak je artefakt preambule, čeka odluku o stop-listi |
 | A1 | Pravna tipologija spanova | Janko i Matija | Glavna anotacija, pokrivenost po tipu i test za kvalifikacije gotovi (hipoteza nije potvrđena na nivou spana); čeka kappa sa pravnikom (A4) |
 | A2 | Analiza po CUAD kategorijama | Janko i Matija | Izračunato; čeka pravno tumačenje |
-| O11 | Analiza grešaka | Janko i Matija | Uzorak spreman; čeka anotaciju uzroka |
+| O11 | Analiza grešaka | Janko i Matija | Automatski pokazatelji uzroka gotovi (`runs/o11-causes/`); čekaju se ručne oznake 80 primera |
 | A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | Nije počelo |
 | O12 | Novi srodni radovi | Janko i Dražen | Nacrt gotov; tim proverava |
 | A5 | Pozicioniranje u AI and Law | Janko i Dražen | Skoro gotovo: 1–3 urađeni, 4 čeka konačne rezultate |
@@ -141,7 +141,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### O11 · Analiza grešaka
 - [-] Za rad 2: 10–15 primera gde strukturni chunking pomaže ili šteti; nije ušlo u gotov rad 2, primeri idu u časopis.
 - [x] 1. Uzorak: 40 potisnutih pasusa i 40 nenađenih spanova, pola po skupu (`annotations/o11/`, `src/eval/error_sample.py`, seed 0). Ukupno potisnutih iz top-5: 8.644 (LBR) i 13.936 (CUAD); spanova bez ijednog pogođenog znaka u top-10 svih konfiguracija: 1.898 i 1.299.
-- [ ] 2. Uzroci po kategorijama.
+- [~] 2. Uzroci po kategorijama. Automatski deo gotov: `python -m src.eval.error_causes --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed --out runs/o11-causes` (log `runs/o11-causes-<skup>.log`) → `runs/o11-causes/<skup>/` (`mechanisms.csv`, `indicators.csv`, `selection.csv`, `generality.csv`, `by_category.csv`). Pokazatelji su definisani pravilima, bez modela, i računaju se nad celom populacijom (8.644 i 13.936 potisnutih pasusa, 1.898 i 1.299 promašenih spanova), uz kontrolnu grupu; rezultati su u CLAUDE.md (Odluke). Ručne oznake 80 primera (`O11_analiza_gresaka.zip`) još nisu vraćene; `sample_auto.csv` služi za poređenje sa njima. Ablacija šablona na LBR-u (pitanje bez „Consider the …;“, kao A2 za CUAD) zakazana posle O7: `scripts/o11_template_ablation.sh` → `runs/o11-lbr-template-ablation-{doc,corpus}/`.
 - [ ] 3. Veza sa tipovima iz A1.
 - [ ] 4. 2–3 primera za rad.
 
