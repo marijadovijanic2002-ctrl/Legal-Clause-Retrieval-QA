@@ -26,9 +26,9 @@ Poslednja provera: 19. 12. 2026. Isto stanje je na grafu na strani 3 plana i u [
 | A2 | Analiza po CUAD kategorijama | Janko i Matija | Gotovo: rezultati po kategoriji, ablacija šablona i pravno tumačenje 8 kategorija sa pregledom pravnika u časopisu (19. 12. 2026) |
 | O11 | Analiza grešaka | Janko i Matija | Automatski pokazatelji uzroka (`runs/o11-causes/`), veza sa tipovima iz A1 (`runs/o11-types/`) i ručne oznake 80 primera (`runs/o11-manual/`, 19. 12. 2026) gotovi i uneti u časopis (`sec:res-errors`, prilog `app:errors`); čeka se ablacija šablona na LBR-u |
 | A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | U toku: pravnik označio 100 spanova, slaganje sa timom izmereno (κ po tipu 0,83, za uslov 0,54; grupe testa 0,67) i uneto u časopis; 40 neslaganja rešeno sa pravnikom (pravila 22–49 u smernicama v0.4), provera sa rešenim oznakama u časopisu (`runs/journal-tables-v22`); ocena upotrebljivosti (60 upita × 3 sistema) vraćena, analizirana i uneta u časopis 19. 12. 2026 (`runs/a4-usability/`, `sec:expert`) |
-| O12 | Novi srodni radovi | Janko i Dražen | Nacrt gotov; tim proverava |
-| A5 | Pozicioniranje u AI and Law | Janko i Dražen | Skoro gotovo: 1–3 urađeni, 4 čeka konačne rezultate |
-| A6 | Vodič za praksu | Matija i Dražen | Nacrt iz gotovih rezultata (tabela `tab:disc-guide`); redovi za O7, O9, A4 čekaju |
+| O12 | Novi srodni radovi | Janko i Dražen | Gotovo: tim proverio listu 19. 12. 2026 |
+| A5 | Pozicioniranje u AI and Law | Janko i Dražen | Gotovo: 1–4 urađeni (19. 12. 2026) |
+| A6 | Vodič za praksu | Matija i Dražen | U toku: vodič iz gotovih rezultata (tabele `tab:disc-guide`, `-b`, `-c`); čeka samo red za O7 |
 | A7 | Šta propust znači pravno | Janko i Dražen | Tabela (7 primera) sa ocenom pravnika u časopisu (`tab:disc-misses`, 19. 12. 2026) |
 | A8 | Ograničenja i etika | Matija i Dražen | U toku: odeljak napisan (`journal/sections/limitations.tex`); 3 mesta `\todo` čekaju O7, O10 i O13 |
 | O13 | Reproduktivnost | Janko i Matija | Korak 5 gotov; objava čeka kraj |
@@ -174,17 +174,17 @@ Napomena: u tekstu časopisa ostaju tri mesta `\todo` koja pominju O10. Plan ih 
 
 ### O12 · Novi srodni radovi
 - [x] 1. Pretraga radova 2025–2026: 25 proverenih radova u `docs/o12_srodni_radovi.md`, BibTeX u `docs/o12_refs.bib`.
-- [x] 2. Obavezni radovi: svih pet pronađeno; za NORA 2026 izabran jedini rad o ugovorima u zborniku (Biswas i Anish), proveriti da li je to traženi.
+- [x] 2. Obavezni radovi: svih pet pronađeno; za NORA 2026 izabran jedini rad o ugovorima u zborniku (Biswas i Anish). Tim je 19. 12. 2026 potvrdio da je to traženi rad, da PAKTON ima rezultate na LegalBench-RAG-u i da lista nije nepotpuna.
 - [x] 3. Beleška za svaki rad (šta radi, po čemu se razlikujemo).
 
 ### A5 · Pozicioniranje u AI and Law literaturi
 - [x] 1. Radovi iz samog časopisa 2024–2026: 12 radova iz AI and Law 2024–2026 (7 novih u drugoj rundi, uz klasične Bench-Capon i Coenen 1992 i Prakken i Sartor 1996) u `journal/sections/related_work.tex`; provera u `docs/journal_refs_verification.md` (odeljak A5).
 - [x] 2. COLIEE, JURIX, ICAIL: COLIEE 2023 i 2025, ICAIL 2017–2025 (8 radova, `mori2025` prebačen sa arXiv-a na ICAIL 2025) i JURIX 2024–2026 (9 radova); isti fajlovi.
 - [x] 3. Veza sa pravnim zaključivanjem: novi pododeljak „Rules, exceptions and qualifications in legal reasoning“ (`sec:related-reasoning`): pravilo i izuzetak, prioriteti, teret dokazivanja, defeasible i deontički opis ugovora, anotacija definicija, upućivanja i izuzetaka.
-- [~] 4. Tri doprinosa na kraju odeljka 2: „What is new“ sada imenuje najbliže radove i razliku za svaki doprinos; uskladiti sa konačnim rezultatima (TODO u tekstu), uvod nije menjan jer se doprinosi poklapaju.
+- [x] 4. Tri doprinosa na kraju odeljka 2: „What is new“ imenuje najbliže radove i razliku za svaki doprinos i, od 19. 12. 2026, šta je svaki doprinos pokazao (granice pri istom budžetu, rerank zavisi od prvog stepena, zbirke i šablona; A1.7 bez značajne razlike, ocene pravnika prate R_unique; trening za sličnost, pravni reranker u ugovoru, proširenje ne pomaže, dobitak definicija bio preambula). TODO uklonjen; uvod, apstrakt i zaključak usklađeni.
 
 ### A6 · Vodič za praksu
-- [~] 1. Tabela preporuka: nacrt `journal/sections/discussion.tex` (`tab:disc-guide`), samo iz gotovih rezultata; red za O9 („First-stage encoder“) dodat 18. 12. 2026; redovi za O7, A1, A4 i tip dokumenta pri tri budžeta su TODO.
+- [~] 1. Tabela preporuka: `journal/sections/discussion.tex`, podeljena 19. 12. 2026 u tri tabele (`tab:disc-guide`, `tab:disc-guide-b`, `tab:disc-guide-c`) da stane na stranu; redovi za O9, A1 (kvalifikacije), A3 (proširenje, artefakt preambule), A4 (mera) i izvor pri tri budžeta su popunjeni; čeka samo red za O7.
 - [~] 2. Pravila kada ne uključivati reranker: isti odeljak (uključuje O10).
 - [~] 3. Redosled evaluacije: isti odeljak; O9 dopisan (korak 2); koraci za O7 i A3 su TODO.
 
@@ -195,7 +195,7 @@ Napomena: u tekstu časopisa ostaju tri mesta `\todo` koja pominju O10. Plan ih 
 ### A8 · Ograničenja i etika
 - [x] 1. Ograničenja (jezik, uzorak, poverljivost, lažna sigurnost): `journal/sections/limitations.tex`. Udeo upita sa R_unique = 0 kod preporučene konfiguracije: `python -m src.eval.zero_coverage` → `runs/zero-coverage/` (log `runs/zero-coverage.log`). Osetljivost na ponovljena pitanja: `python -m src.eval.question_clusters` → `runs/question-clusters/` (log `runs/question-clusters.log`), u `methods.tex` i prilogu `app:question-clusters`; na CUAD-u rerank posle MPNet i BM25+MPNet više nije značajan (CLAUDE.md, Odluke). Distraktori i dužine: `python -m src.eval.dataset_counts --out ...` → `runs/paper2-corpus/dataset_counts_lengths.csv`. Po izvoru pri B ∈ {500, 2500, 5000}: `runs/paper2-corpus/tables-perm100k-subsets-budgets/`, prilog `app:subsets-budgets`. Tabele i ključevi: `runs/journal-tables-v7`.
 - [x] 2. Sistem nije pravni savet; ne meri se tačnost odgovora: `journal/sections/limitations.tex` (Not legal advice, What is not measured).
-- [~] Otvoreno u odeljku: 3 mesta `\todo` u `limitations.tex` (19. 12. 2026; A4.2 uneto 19. 12.), koja čekaju druge korake: O7 (hardver i vreme po upitu), O7 i O10 (ponavljanje ablacije šablona), O13 (licence). O8.3 je upisan; identitet i broj stručnjaka i anotatora se ne navode (odluka 19. 12. 2026). Zato je korak na grafu u toku.
+- [~] Otvoreno u odeljku: 2 mesta `\todo` u `limitations.tex` (19. 12. 2026; A4.2 uneto 19. 12.), koja čekaju druge korake: O7 (hardver i vreme po upitu), O7 i O10 (ponavljanje ablacije šablona). Licence (O13) upisane 19. 12. 2026 („Data and people“ i izjava o dostupnosti podataka u `declarations.tex`): CUAD, MAUD i ContractNLI CC BY 4.0, PrivacyQA repozitorijum MIT, LegalBench-RAG kod MIT, a podaci bez navedene licence; izvori u `docs/journal_refs_verification.md` („Licence skupova podataka“). O8.3 je upisan; identitet i broj stručnjaka i anotatora se ne navode (odluka 19. 12. 2026). Zato je korak na grafu u toku.
 
 ### O13 · Reproduktivnost
 - [ ] 1. Javni repozitorijum sa runovima i skriptama.
@@ -210,7 +210,7 @@ Napomena: u tekstu časopisa ostaju tri mesta `\todo` koja pominju O10. Plan ih 
 - [ ] 3. Izjave (finansiranje, sukob interesa, podaci i kod, doprinos autora).
 - [ ] 4. Izjava o upotrebi LLM-ova.
 - [ ] 5. Anonimizacija ako je recenzija slepa.
-- [ ] 6. Vektorske slike, tabele kao tekst.
+- [~] 6. Vektorske slike, tabele kao tekst (provera 19. 12. 2026, uputstva ponovo pročitana): svih 8 slika u `journal/tables/figure_*.pdf` je vektorsko (0 rasterskih slika, fontovi ugrađeni), tabele su LaTeX; otvoreno: fontovi na slikama su Liberation Serif (časopis preporučuje Helvetica/Arial), širina 122–130 mm (veličina strane časopisa nije navedena: 119 ili 174 mm), časopis navodi EPS kao poželjan vektorski format. Sažetak 240 reči bez TODO (granica 150–250, pa za A1, A4, O7 ostaje oko 10 reči), 6 ključnih reči u `main.tex` (u `title_page.tex` 5 drugih, uskladiti). Naslov izjava promenjen u „Statements and Declarations“ (doslovno iz uputstava); reference autor–godina (`sn-basic`), DOI kod 61 od 95 unosa.
 
 ### A10 · Propratno pismo i slanje
 - [ ] 1. Propratno pismo.

@@ -96,6 +96,20 @@ Kandidati iz Crossref pretrage (`filter=issn:1572-8382`, od 2024) i OpenAlex pre
 | `vishnuprabha2026semantic` | Crossref, OpenAlex (sažetak); ebooks.iospress.nl (strane i imena autora) | JURIX 2026, FAIA 436, str. 722–733; prednost BM25 nad fino podešenim bi-enkoderom zavisi od leksičkog preklopa i veličine skupa kandidata; hibrid jednak ili bolji; upareni testovi |
 | `mohanty2026dlkg` | Crossref, OpenAlex (sažetak); ebooks.iospress.nl (strane) | JURIX 2026, FAIA 436, str. 494–506; sloj tipizovanih upućivanja između propisa u grafu znanja ne daje merljiv dobitak na nemačkoj pretrazi propisa, sloj citata iz presuda daje |
 
+## Licence skupova podataka (19. 12. 2026)
+
+Za A8 (`journal/sections/limitations.tex`, „Data and people“) i izjavu o dostupnosti podataka (`journal/sections/declarations.tex`). Svi skupovi su već citirani u `refs.bib` (`cuad`, `contractnli`, `maud`, `privacyqa`, `legalbenchrag`).
+
+| Skup | Licenca | Izvor | Napomena |
+| --- | --- | --- | --- |
+| CUAD v1 | CC BY 4.0 | https://www.atticusprojectai.org/cuad (oznaka „CC BY 4.0“); Zenodo API https://zenodo.org/api/records/4595826 (`license: cc-by-4.0`, DOI 10.5281/zenodo.4595826); HF `theatticusproject/cuad` (`cc-by-4.0`) | GitHub repo `The-Atticus-Project/cuad` nema LICENSE fajl; stranica Atticusa dodaje da upotreba podleže njihovoj politici privatnosti i odricanju odgovornosti |
+| MAUD | CC BY 4.0 | https://www.atticusprojectai.org/maud (oznaka „CC BY 4.0“); HF `theatticusproject/maud` (`cc-by-4.0`) | GitHub repo `The-Atticus-Project/maud` nema LICENSE fajl |
+| ContractNLI | CC BY 4.0 | lokalni zip `implementacija/data/raw/contractnli/contract-nli.zip`: `LICENSE` (pun tekst CC BY 4.0), `README.md` („Our dataset is released under CC BY 4.0“), `TERMS` (uslovi Hitachi America, Ltd., koji upućuju na CC BY 4.0); GitHub API `stanfordnlp/contract-nli` → `CC-BY-4.0`; https://stanfordnlp.github.io/contract-nli/ | — |
+| PrivacyQA | MIT (repozitorijum) | GitHub API `AbhilashaRavichander/PrivacyQA_EMNLP` → `MIT`, fajl `LICENSE` | `LICENSE` je doslovna kopija MIT licence AngularJS-a („Copyright (c) 2010-2019 Google, Inc.“); README ne pominje licencu podataka. Politike privatnosti su tekstovi trećih lica. U radu piše „the PrivacyQA repository … under the MIT licence“, ne tvrdi se više |
+| LegalBench-RAG | MIT (kod); podaci bez navedene licence | GitHub API `ZeroEntropy-AI/legalbenchrag` → `MIT`, fajl `LICENSE`; README: „Please ensure you agree to the usage policies of ContractNLI, CUAD, MAUD, and PrivacyQA, before running this script.“ | Zip sa Dropbox-a (corpus, benchmarks) nema fajl sa licencom; dokumenti su kopije iz četiri izvora |
+
+Zaključak za O13: CC BY 4.0 i MIT dozvoljavaju redistribuciju uz navođenje autora i licence. Pošto LegalBench-RAG fajlovi nemaju svoju licencu, javni repozitorijum daje samo imena dokumenata, offsete, anotacije i izvedene rezultate, bez kopija dokumenata (tako piše i u radu).
+
 ## Nije provereno ili nije uključeno
 
 - Volumen i strane za `li2026berttsr`, `alshehri2026ukstatute` i `li2026legalmalr` još ne postoje (online first); dopuniti pre slanja.
