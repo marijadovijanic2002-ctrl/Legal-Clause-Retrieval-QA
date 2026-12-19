@@ -51,6 +51,16 @@ writes to ``--out`` (must be new): ``run_config.json``, ``gold.jsonl`` (test
 queries), ``candidates/`` (legal reranker logs, in the runlog format),
 and ``tables/{per_query.csv, summary.csv, stats_comparisons.csv,
 stats_contrasts.csv, stats_settings.json}``.
+
+Statistics only (plan step O13.5): ``--rescored-from RUN`` takes the
+rescored logs from ``RUN``, an earlier run of the same command, instead of
+scoring: no model is loaded and no passage is rebuilt, so it runs on a CPU.
+The tables are computed from the source runs' logs and ``RUN``'s logs
+exactly as in the scoring run; ``--out/candidates`` is a link to
+``RUN/candidates`` (only read)::
+
+    python -m src.eval.rerank_compare --model models/legal_reranker/split/minilm-seed42 \
+        --n-perm 100000 --rescored-from runs/o10-minilm-seed42 --out runs/<new>/o10-minilm-seed42
 """
 
 from __future__ import annotations
@@ -329,6 +339,29 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+RESCORED_SOURCE_KEYS = ("retrieval_scope", "gold_sha256", "rerank_depth", "reranker", "chunkings", "retrievers")
+
+
+def check_rescored(rescored: Mapping, expected: Mapping, datasets: Iterable[str]) -> None:
+    """``--rescored-from`` must name a run of the same command: the same
+    model, label, question, queries, cuts and collections."""
+    got = {k: rescored.get(k) for k in expected}
+    diff = {k: (got[k], expected[k]) for k in expected if got[k] != expected[k]}
+    if sorted(rescored.get("sources", {})) != sorted(datasets):
+        diff["datasets"] = (sorted(rescored.get("sources", {})), sorted(datasets))
+    if diff:
+        raise SystemExit(f"--rescored-from is a run of another command (logged, now): {diff}")
+
+
+def check_rescored_source(rescored: Mapping, dataset: str, info: Mapping, keys: Sequence[str]) -> None:
+    """The source run must be the one the earlier run read: compared by its
+    gold file and settings, not by its path."""
+    logged = rescored["sources"][dataset]
+    diff = {k: (logged.get(k), info.get(k)) for k in keys if logged.get(k) != info.get(k)}
+    if diff:
+        raise SystemExit(f"--rescored-from read other {dataset} logs (logged, now): {diff}")
+
+
 def compare(
     config: Mapping,
     test_file: Path,
@@ -346,12 +379,16 @@ def compare(
     query_rewrite: str = "none",
     label: str = STATES[2],
     source_runs: Mapping[str, Path] | None = None,
+    rescored_from: Path | None = None,
 ) -> Path:
     """``all_queries`` keeps every query instead of the O9 test documents'
     (for analyses of paper 2's own results, not of a trained model);
     ``query_rewrite`` changes the question the rescoring model reads
     (``QUERY_REWRITES``), while ``--verify`` keeps the logged question;
-    ``source_runs`` replaces the configured run of a collection."""
+    ``source_runs`` replaces the configured run of a collection;
+    ``rescored_from`` takes the rescored logs from that earlier run of the
+    same command instead of scoring (statistics only: no model, no
+    rebuilt passages, no verification)."""
     from src.chunking.parent_child import expand_log, parent_map
     from src.eval.run_experiments import build_chunks, is_derived, load_dataset
 
@@ -359,6 +396,18 @@ def compare(
     out_dir = Path(out_dir)
     if out_dir.exists() and any(out_dir.iterdir()):
         raise SystemExit(f"{out_dir} is not empty; pick another --out")
+    rescored = None
+    if rescored_from is not None:
+        # Checked before anything is written, so a refused --out stays empty.
+        rescored_from = Path(rescored_from)
+        rescored = runlog.read_run_config(rescored_from)
+        expected = {
+            "model": model, "label": label, "query_rewrite": query_rewrite, "all_queries": all_queries,
+            "max_queries": max_queries, "k_values": cmp["k_values"], "budgets": cmp["budgets"],
+            "test_file_sha256": sha256_file(test_file),
+        }
+        wanted = (source_runs or {}).keys() | cmp["sources"].keys()
+        check_rescored(rescored, expected, [d for d in wanted if not datasets or d in datasets])
     (out_dir / tables.TABLES_DIR).mkdir(parents=True, exist_ok=True)
     if label in STATES[:2]:
         raise SystemExit(f"--label must differ from {STATES[0]} and {STATES[1]}")
@@ -371,7 +420,11 @@ def compare(
     configured.update(source_runs or {})
     sources = {d: p for d, p in configured.items() if not datasets or d in datasets}
 
-    legal_score = make_score_fn(model, cmp["batch_size"], identity=True)
+    if rescored_from is not None:
+        verify = 0  # no model: the scores are the earlier run's
+        legal_score = None
+    else:
+        legal_score = make_score_fn(model, cmp["batch_size"], identity=True)
     collector = Collector(out_dir / tables.TABLES_DIR / "per_query.csv", cmp["metrics"])
     record: dict = {
         "step": STEP_OF_REWRITE[query_rewrite],
@@ -391,6 +444,8 @@ def compare(
         "git": provenance.git_state(),
         "environment": provenance.environment(),
     }
+    if rescored_from is not None:
+        record["rescored_from"] = str(rescored_from)
     gold_out: dict[str, list] = {}
     run_seed = None
     for dataset, run_dir in sources.items():
@@ -399,7 +454,8 @@ def compare(
         run_seed = run_seed if run_seed is not None else run_config.get("seed", 0)
         depth = run_config.get("rerank_depth", runlog.DEFAULT_RERANK_DEPTH)
         gold = runlog.read_gold(run_dir / runlog.GOLD_FILE)
-        documents, _ = load_dataset(dataset, None)
+        if rescored_from is None:
+            documents, _ = load_dataset(dataset, None)
         base_name = provenance_name(run_config["models"]["reranker"])
         base_score = make_score_fn(base_name, cmp["batch_size"], identity=False) if verify else None
         chosen = [c for c in rc["chunking"] if not chunkings or c in chosen_with_children(chunkings, rc)]
@@ -435,12 +491,24 @@ def compare(
                 original_logs = select_logs(runlog.read_query_logs(path), keep, max_queries)
             original = runlog.LoggedFile(dataset, chunking, name, original_logs, [False, True])
             legal = runlog.LoggedFile(dataset, chunking, name, legal_logs, [True])
-            runlog.write_query_logs(runlog.candidates_path(out_dir, dataset, chunking, name), legal.logs)
+            if rescored_from is None:
+                runlog.write_query_logs(runlog.candidates_path(out_dir, dataset, chunking, name), legal.logs)
             rows = three_state_rows(original, legal, gold, cmp["k_values"], cmp["budgets"], label)
             collector.add(rows)
             queries_kept.update((lg.dataset, lg.query_id) for lg in legal.logs)
             source_info["files"][f"{chunking}__{name}"] = len(legal.logs)
             _print_file_summary(rows)
+
+        if rescored_from is not None:
+            check_rescored_source(rescored, dataset, source_info, RESCORED_SOURCE_KEYS)
+            # The earlier run's logs, in the order the scoring loop below emits them.
+            for chunking in sorted(chosen, key=lambda name: is_derived(name, rc)):
+                for name in names:
+                    emit(chunking, name, runlog.read_query_logs(
+                        runlog.candidates_path(rescored_from, dataset, chunking, name)))
+            check_rescored_source(rescored, dataset, source_info, ["files"])
+            gold_out[dataset] = [q for key, q in gold.items() if key in queries_kept]
+            continue
 
         # Base chunkings first: a derived one (parent-child) needs its child's logs.
         for chunking in sorted(chosen, key=lambda name: is_derived(name, rc)):
@@ -482,6 +550,8 @@ def compare(
             del originals, scores, text_of
         gold_out[dataset] = [q for key, q in gold.items() if key in queries_kept]
     collector.close()
+    if rescored_from is not None:
+        (out_dir / runlog.CANDIDATES_DIR).symlink_to((rescored_from / runlog.CANDIDATES_DIR).resolve())
     runlog.write_gold(out_dir / runlog.GOLD_FILE, gold_out)
     record["gold_sha256"] = sha256_file(out_dir / runlog.GOLD_FILE)
     record["n_queries"] = {d: len(qs) for d, qs in gold_out.items()}
@@ -573,6 +643,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--n-boot", type=int, default=stats.DEFAULT_N_BOOT)
     parser.add_argument("--n-perm", type=int, default=stats.DEFAULT_N_PERM)
     parser.add_argument("--seed", type=int, default=None, help="Default: the first source run's seed")
+    parser.add_argument(
+        "--rescored-from", type=Path, default=None, metavar="RUN",
+        help="Statistics only: take the rescored logs from RUN, an earlier run of the same command, "
+        "instead of scoring (no model is loaded; --out/candidates links to RUN/candidates)",
+    )
     args = parser.parse_args(argv)
     config = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
     pairs_config = yaml.safe_load(Path(config["pairs_config"]).read_text(encoding="utf-8"))
@@ -581,6 +656,7 @@ def main(argv: list[str] | None = None) -> int:
         config, test_file, args.model, args.out, args.chunking, args.retrievers, args.datasets,
         args.max_queries, args.verify, args.n_boot, args.n_perm, args.seed,
         args.all_queries, args.query_rewrite, args.label, parse_sources(args.source),
+        rescored_from=args.rescored_from,
     )
     log(f"Wrote {out}")
     return 0

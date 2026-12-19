@@ -257,3 +257,107 @@ def test_rescoring_with_a_rewritten_question_gets_its_own_label():
     comps = rc.rerank_comparisons(rows, ["recall_unique"])
     by_pair = {(c.baseline, c.variant, c.context["cut"]): c.diffs.tolist() for c in comps}
     assert by_pair[("msmarco", "msmarco_details", "k")] == [1.0]
+
+
+# --- statistics from an earlier rescoring (--rescored-from, O13.5) ---------------
+
+
+def _rescoring_setup(tmp_path, monkeypatch):
+    """A source run (naive, struct_c over naive, two retrievers, both
+    collections) and fake passages and model, so compare() can score."""
+    from src.chunking.parent_child import expand_log, parent_map
+    from src.eval import run_experiments, runlog
+
+    docs = ["d1", "d2"]
+    naive = [c for d in docs for c in _chunks(d)]
+    big = [Chunk(f"{d}::big::0", d, "whole", 0, 30) for d in docs]
+    parent_of = parent_map(naive, big)
+    run_cfg = {
+        "chunking": ["naive", "struct_c"],
+        "retrievers": ["bm25", "dense"],
+        "chunk_params": {"naive": {}, "big": {}, "struct_c": {"child": "naive", "parent": "big"}},
+    }
+    src = tmp_path / "source"
+    gold = {}
+    for ds in ("cuad", "legalbenchrag"):
+        gold[ds] = [Query(f"q-{d}", d, "Q", [GoldSpan(10, 20) if d == "d1" else GoldSpan(0, 10)], ds) for d in docs]
+        for name, flip in (("bm25", False), ("dense", True)):
+            logs = [_log(f"q-{d}", d, _chunks(d)[::-1] if flip else _chunks(d), [0.9, 0.1, 0.0], dataset=ds) for d in docs]
+            runlog.write_query_logs(runlog.candidates_path(src, ds, "naive", name), logs)
+            runlog.write_query_logs(runlog.candidates_path(src, ds, "struct_c", name),
+                                    [expand_log(lg, parent_of, "struct_c") for lg in logs])
+    runlog.write_gold(src / runlog.GOLD_FILE, gold)
+    runlog.write_run_config(src, {
+        "config": run_cfg, "seed": 7, "rerank_depth": 3, "retrieval_scope": "document", "gold_sha256": "g",
+        "models": {"reranker": {"name": "ms-marco", "revision": "r"}},
+    })
+    test_file = tmp_path / "test.json"
+    test_file.write_text(json.dumps({"documents": {"cuad": docs, "legalbenchrag": docs}}), encoding="utf-8")
+    config = {"compare": {
+        "sources": {"cuad": str(src), "legalbenchrag": str(src)}, "batch_size": 4,
+        "metrics": ["recall_unique", "precision_unique"], "k_values": [1, 2], "budgets": [10, 20],
+    }}
+
+    def fake_chunks(documents, chunking, params):
+        return {"naive": naive, "big": big}[chunking]
+
+    monkeypatch.setattr(run_experiments, "load_dataset", lambda dataset, subset: (docs, None))
+    monkeypatch.setattr(run_experiments, "build_chunks", fake_chunks)
+    monkeypatch.setattr(rc, "make_score_fn", lambda *a, **k: lambda pairs: [float(t.endswith("1")) for _, t in pairs])
+    return config, test_file
+
+
+def test_rescored_from_reproduces_the_scoring_run_without_a_model(tmp_path, monkeypatch):
+    from src.eval import run_experiments
+
+    config, test_file = _rescoring_setup(tmp_path, monkeypatch)
+    scored = rc.compare(config, test_file, "fake-model", tmp_path / "scored", None, None, None, None, 0, 20, 20, None)
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("--rescored-from must not load a model or rebuild passages")
+
+    for module, name in ((rc, "make_score_fn"), (run_experiments, "load_dataset"), (run_experiments, "build_chunks")):
+        monkeypatch.setattr(module, name, refuse)
+    again = rc.compare(config, test_file, "fake-model", tmp_path / "again", None, None, None, None, 0, 20, 20, None,
+                       rescored_from=scored)
+    for name in ("per_query.csv", "summary.csv", "stats_comparisons.csv", "stats_contrasts.csv", "stats_settings.json"):
+        assert (again / "tables" / name).read_bytes() == (scored / "tables" / name).read_bytes(), name
+    assert (again / "gold.jsonl").read_bytes() == (scored / "gold.jsonl").read_bytes()
+    assert (again / "candidates").is_symlink()
+    assert (again / "candidates").resolve() == (scored / "candidates").resolve()
+    record = json.loads((again / "run_config.json").read_text(encoding="utf-8"))
+    assert record["rescored_from"] == str(scored) and record["verify_queries_per_file"] == 0
+    assert "rescored_from" not in json.loads((scored / "run_config.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("change", [{"label": "other"}, {"datasets": ["cuad"]}, {"query_rewrite": "cuad_details"}])
+def test_rescored_from_refuses_a_run_of_another_command(tmp_path, monkeypatch, change):
+    config, test_file = _rescoring_setup(tmp_path, monkeypatch)
+    scored = rc.compare(config, test_file, "fake-model", tmp_path / "scored", None, None, None, None, 0, 20, 20, None)
+    args = {"datasets": None, "label": rc.STATES[2], "query_rewrite": "none", **change}
+    with pytest.raises(SystemExit, match="another command"):
+        rc.compare(config, test_file, "fake-model", tmp_path / "other", None, None, args["datasets"], None, 0, 20, 20,
+                   None, query_rewrite=args["query_rewrite"], label=args["label"], rescored_from=scored)
+    assert not (tmp_path / "other").exists()  # refused before anything is written
+
+
+def test_rescored_from_refuses_other_source_logs(tmp_path, monkeypatch):
+    from src.eval import runlog
+
+    config, test_file = _rescoring_setup(tmp_path, monkeypatch)
+    scored = rc.compare(config, test_file, "fake-model", tmp_path / "scored", None, None, None, None, 0, 20, 20, None)
+    other = tmp_path / "source2"
+    other.mkdir()
+    for name in ("candidates", "gold.jsonl"):
+        (other / name).symlink_to(tmp_path / "source" / name)
+    run_config = runlog.read_run_config(tmp_path / "source")
+    runlog.write_run_config(other, {**run_config, "gold_sha256": "another"})
+    with pytest.raises(SystemExit, match="other cuad logs"):
+        rc.compare(config, test_file, "fake-model", tmp_path / "other", None, None, None, None, 0, 20, 20, None,
+                   source_runs={"cuad": other}, rescored_from=scored)
+
+
+def test_rescored_from_is_on_the_command_line(capsys):
+    with pytest.raises(SystemExit):
+        rc.main(["--help"])
+    assert "--rescored-from" in capsys.readouterr().out
