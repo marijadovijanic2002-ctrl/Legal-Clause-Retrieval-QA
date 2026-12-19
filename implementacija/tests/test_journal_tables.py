@@ -1469,3 +1469,38 @@ def test_o83_keys_and_table(tmp_path):
     table = jt.o83_table(m)
     assert list(table["source"])[-1] == "All" and list(table["missed enum."]) == ["67"] * 6
     assert jt.read_o83(tmp_path / "missing") is None
+
+
+def test_a3dc_keys_and_table(tmp_path):
+    def row(measure, subset, num, den, lo=0.5, hi=1.0):
+        return {"measure": measure, "subset": subset, "value": num / den, "ci_low": lo, "ci_high": hi,
+                "numerator": num, "denominator": den, "n_contracts": 3}
+    pd.DataFrame([row("precision", "all", 9, 10), row("share_delimicno", "all", 1, 10),
+                  row("recall", "all", 9, 12), row("precision", "paren", 4, 5), row("share_delimicno", "paren", 1, 5),
+                  row("preamble_correct", "all", 2, 3)]).to_csv(tmp_path / "overall.csv", index=False)
+    pd.DataFrame([{"ugovor": "01", "n_extracted": 6, "n_ne": 0, "preamble_correct": 1, "preamble_shift": "",
+                   "preamble_status_changes": ""},
+                  {"ugovor": "02", "n_extracted": 4, "n_ne": 0, "preamble_correct": 0, "preamble_shift": -300,
+                   "preamble_status_changes": 2},
+                  {"ugovor": "03", "n_extracted": 0, "n_ne": 0, "preamble_correct": 1, "preamble_shift": "",
+                   "preamble_status_changes": ""}]).to_csv(tmp_path / "per_contract.csv", index=False)
+    pd.DataFrame([{"number": "02", "term": "Party A", "start_text": "Party A: Acme Ltd.", "note": ""},
+                  {"number": "02", "term": "control", "start_text": '"control" means ownership', "note": ""},
+                  {"number": "01", "term": "Tax", "start_text": '"Tax" or "Taxes" means any', "note": ""}]
+                 ).to_csv(tmp_path / "missed.csv", index=False)
+    m = jt.read_a3dc(tmp_path)
+    n = jt.a3dc_numbers(m)
+    v = n.values
+    assert v["a3dc-all-precision"] == "0.900" and v["a3dc-all-precision-ci"] == "[0.500, 1.000]"
+    assert v["a3dc-all-n"] == "10" and v["a3dc-all-partly-n"] == "1" and v["a3dc-paren-correct-n"] == "4"
+    assert "a3dc-means-precision" not in v and "a3dc-inpreamble-n" not in v
+    assert v["a3dc-recall"] == "0.750" and v["a3dc-missed-n"] == "3" and v["a3dc-missed-contracts-n"] == "2"
+    assert v["a3dc-missed-top-n"] == "2" and v["a3dc-missed-top-share"] == "66.7\\%"
+    assert v["a3dc-missed-unquoted-n"] == "1" and v["a3dc-missed-lowercase-n"] == "1" and v["a3dc-missed-quoted-n"] == "1"
+    assert v["a3dc-n-contracts"] == "3" and v["a3dc-n-contracts-nodefs"] == "1" and v["a3dc-perdoc-max"] == "6"
+    assert v["a3dc-preamble-correct-n"] == "2" and v["a3dc-preamble-wrong-n"] == "1"
+    assert v["a3dc-preamble-toolong-n"] == "1" and v["a3dc-preamble-shift-max"] == "300"
+    assert v["a3dc-preamble-status-changes"] == "2" and v["a3dc-wrong-n"] == "0"
+    t = jt.a3dc_table(m)
+    assert list(t["judged"]) == ["10", "5"] and list(t["wrong"]) == ["0", "0"] and list(t["partly"]) == ["1", "1"]
+    assert jt.read_a3dc(tmp_path / "missing") is None

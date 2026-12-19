@@ -439,6 +439,14 @@ Table~\ref{tab:app-cuad} gives, per CUAD category, the mean effect of reranking 
 \section{Definitions and cross-references}\label{app:expansion}
 
 Tables~\ref{tab:app-expansion-cuad} and~\ref{tab:app-expansion-lbr} give the effect of adding definitions, referenced provisions or both on $\Runique$ at $B = 2500$ per setting; for CUAD also the query-weighted effect of definitions without the four preamble categories. Table~\ref{tab:app-expansion-categories} gives the effect per CUAD category, and Table~\ref{tab:app-expansion-types} the effect on the coverage of the annotated spans by span type. These four tables are from the first run, which added all definitions, referenced provisions or both. The final run (Section~\ref{sec:expansion}) adds definitions only, with the stop-list, the preamble rule, or both (the final mode); its mode with all definitions repeats the first run exactly. Tables~\ref{tab:app-expansion-v2-cuad} and~\ref{tab:app-expansion-v2-lbr} give its effects per setting, Table~\ref{tab:app-expansion-v2-categories} per CUAD category, and Table~\ref{tab:app-expansion-v2-types} by span type.
+Table~\ref{tab:app-a3-defcheck} gives the manual check of the extraction of definitions on \res{a3dc-n-contracts} standalone CUAD contracts (Section~\ref{sec:expansion}).
+
+\begin{table}[htbp]
+\caption{Manual check of the extraction of definitions on \res{a3dc-n-contracts} standalone CUAD contracts, one reviewer: definitions judged, judged correct, partly correct and wrong, and precision (partly correct counted as wrong) with 95\% bootstrap intervals over contracts, for all extracted definitions and by pattern and by what the final run does with them; the last two groups overlap. The recall, \res{a3dc-recall} \res{a3dc-recall-ci}, is given in the text.}
+\label{tab:app-a3-defcheck}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_a3_defcheck}
+\end{table}
 
 \begin{table}[p]
 \caption{Expansion on standalone CUAD, first run: definitions (defs), referenced provisions (refs) or both, minus no expansion, $\Runique$ at $B = 2500$; $^{*}$ significant after the Holm correction.}

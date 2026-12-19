@@ -140,6 +140,14 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   detected, deleted and missing boundaries), the kinds of the deleted parser
   boundaries o83-<source>-kind-<kind>-* and of the missed ones
   o83-<source>-missed-<kind|context>-share; table appendix_o83_boundaries.
+- A3.4, the manual check of the definition extraction and of the preamble
+  boundary on the 20 standalone CUAD contracts of O8.3 (--a3-defcheck
+  runs/a3-definitions-check, src.annotation.definitions_check score): keys
+  a3dc-* (precision with 'partly' counted as wrong, recall = correct /
+  (correct + missed), 95% bootstrap intervals over contracts, per extraction
+  group a3dc-<group>-*, the kinds of the missed definitions by a rule on the
+  quoted text, and the preamble boundary a3dc-preamble-*); table
+  appendix_a3_defcheck.
 - text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
   A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
   and pairs (splits/o9_test.json, runs/o9-pairs.log), and the O9 encoders'
@@ -4031,6 +4039,109 @@ def o83_table(m: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+
+# --- A3.4: manual check of the definition extraction (src.annotation.definitions_check score) -------
+
+A3DC_FILES = ("overall", "per_contract", "missed")
+A3DC_GROUPS = {"all": ("all", "All extracted"), "means": ("means", "\\emph{``X'' means} and similar"),
+               "paren": ("paren", "parenthetical \\emph{(the ``X'')}"),
+               "added_by_expansion": ("added", "added by the final run"),
+               "in_preamble": ("inpreamble", "in the preamble (excluded)"),
+               "stoplist": ("stoplist", "on the stop-list (excluded)")}
+A3DC_MISSED_KINDS = ("unquoted", "lowercase", "quoted")
+
+
+def read_a3dc(folder: Path) -> dict[str, pd.DataFrame] | None:
+    """Outputs of src.annotation.definitions_check score; None if a file is missing."""
+    folder = Path(folder)
+    if not all((folder / f"{n}.csv").exists() for n in A3DC_FILES):
+        return None
+    return {n: pd.read_csv(folder / f"{n}.csv", dtype={"ugovor": str, "number": str}) for n in A3DC_FILES}
+
+
+def a3dc_missed_kind(term: str, text: str) -> str:
+    """Rule on the reviewer's quoted start of a missed definition: 'unquoted' if the term is not in quotation
+    marks there, 'lowercase' if it is quoted but starts with a lower-case letter (the extraction requires a
+    capital), 'quoted' otherwise (a capitalised quoted term in a wording the patterns do not cover)."""
+    q = "[\"'\u201c\u201d\u2018\u2019]"
+    if not re.search(q + re.escape(str(term)) + q, str(text)):
+        return "unquoted"
+    return "lowercase" if str(term)[:1].islower() else "quoted"
+
+
+def a3dc_numbers(m: dict[str, pd.DataFrame]) -> Numbers:
+    """Keys a3dc-*: precision of the extracted definitions ('partly' counts as wrong), recall
+    (correct / (correct + missed)) and the preamble boundary, judged by one reviewer on 20 contracts."""
+    n = Numbers()
+    o = m["overall"].set_index(["measure", "subset"])
+    what = "A3.4 definition check"
+    for g, (slug, name) in A3DC_GROUPS.items():
+        if ("precision", g) not in o.index:
+            continue
+        r = o.loc[("precision", g)]
+        n.add(f"a3dc-{slug}-n", f"{int(r['denominator']):,}", f"{what}, {name}: extracted definitions judged")
+        n.add(f"a3dc-{slug}-correct-n", f"{int(r['numerator']):,}", f"{what}, {name}: judged correct")
+        n.add(f"a3dc-{slug}-precision", f"{r['value']:.3f}", f"{what}, {name}: precision (partly = wrong)")
+        n.add(f"a3dc-{slug}-precision-ci", f"[{r['ci_low']:.3f}, {r['ci_high']:.3f}]",
+              f"{what}, {name}: 95% bootstrap interval of the precision over contracts")
+        if ("share_delimicno", g) in o.index:
+            n.add(f"a3dc-{slug}-partly-n", f"{int(o.loc[('share_delimicno', g)]['numerator']):,}",
+                  f"{what}, {name}: judged partly correct")
+    pc = m["per_contract"]
+    n.add("a3dc-n-contracts", str(len(pc)), f"{what}: contracts reviewed")
+    n.add("a3dc-wrong-n", f"{int(pc['n_ne'].sum()):,}", f"{what}: extracted definitions judged wrong")
+    n.add("a3dc-n-contracts-nodefs", str(int((pc["n_extracted"] == 0).sum())),
+          f"{what}: contracts with no extracted definition")
+    n.add("a3dc-perdoc-min", str(int(pc["n_extracted"].min())), f"{what}: fewest extracted definitions per contract")
+    n.add("a3dc-perdoc-max", str(int(pc["n_extracted"].max())), f"{what}: most extracted definitions per contract")
+    r = o.loc[("recall", "all")]
+    n.add("a3dc-recall", f"{r['value']:.3f}", f"{what}: recall, correct / (correct + missed)")
+    n.add("a3dc-recall-ci", f"[{r['ci_low']:.3f}, {r['ci_high']:.3f}]",
+          f"{what}: 95% bootstrap interval of the recall over contracts")
+    missed = m["missed"]
+    n.add("a3dc-missed-n", f"{len(missed):,}", f"{what}: definitions the reviewer added as missed")
+    n.add("a3dc-missed-contracts-n", str(missed["number"].nunique()), f"{what}: contracts with a missed definition")
+    top = missed["number"].value_counts()
+    n.add("a3dc-missed-top-n", str(int(top.iloc[0])), f"{what}: missed definitions in the contract with the most")
+    n.add("a3dc-missed-top-share", pct1(top.iloc[0] / len(missed)),
+          f"{what}: share of the missed definitions in the contract with the most")
+    kinds = pd.Series([a3dc_missed_kind(t, x) for t, x in zip(missed["term"], missed["start_text"])])
+    for k in A3DC_MISSED_KINDS:
+        c = int((kinds == k).sum())
+        n.add(f"a3dc-missed-{k}-n", str(c), f"{what}: missed definitions of kind {k} (rule on the quoted start)")
+        n.add(f"a3dc-missed-{k}-share", pct1(c / len(missed)) if len(missed) else "--",
+              f"{what}: share of the missed definitions of kind {k}")
+    r = o.loc[("preamble_correct", "all")]
+    n.add("a3dc-preamble-correct-n", str(int(r["numerator"])), f"{what}: contracts whose preamble boundary is correct")
+    n.add("a3dc-preamble-wrong-n", str(int(r["denominator"] - r["numerator"])),
+          f"{what}: contracts whose preamble boundary is wrong")
+    wrong = pc[pc["preamble_correct"] == 0]
+    shift = pd.to_numeric(wrong["preamble_shift"], errors="coerce")
+    n.add("a3dc-preamble-toolong-n", str(int((shift < 0).sum())),
+          f"{what}: wrong preamble boundaries that lie after the true one (preamble too long)")
+    if shift.notna().any():
+        n.add("a3dc-preamble-shift-min", f"{int(-shift.max()):,}", f"{what}: smallest excess of a too-long preamble (characters)")
+        n.add("a3dc-preamble-shift-max", f"{int(-shift.min()):,}", f"{what}: largest excess of a too-long preamble (characters)")
+    n.add("a3dc-preamble-status-changes", str(int(pd.to_numeric(wrong["preamble_status_changes"], errors="coerce").fillna(0).sum())),
+          f"{what}: extracted definitions that would change side of the preamble boundary at the true boundary")
+    return n
+
+
+def a3dc_table(m: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """appendix_a3_defcheck: per extraction group definitions judged, correct, partly, wrong and precision
+    with its 95% interval over contracts (the recall is in the text, keys a3dc-recall*)."""
+    o = m["overall"].set_index(["measure", "subset"])
+    rows = []
+    for g, (_, name) in A3DC_GROUPS.items():
+        if ("precision", g) not in o.index:
+            continue
+        p = o.loc[("precision", g)]
+        partly = int(o.loc[("share_delimicno", g)]["numerator"]) if ("share_delimicno", g) in o.index else 0
+        rows.append({"definitions": name, "judged": f"{int(p['denominator']):,}", "correct": f"{int(p['numerator']):,}",
+                     "partly": str(partly), "wrong": str(int(p["denominator"] - p["numerator"] - partly)),
+                     "precision": f"{p['value']:.3f}", "CI": f"[{p['ci_low']:.3f}, {p['ci_high']:.3f}]"})
+    return pd.DataFrame(rows)
+
 def write_numbers(path: Path, numbers: Numbers) -> None:
     """Same \\res macro as icist_2/tables/numbers.tex: an unknown key prints ??key?? in red."""
     lines = [
@@ -4149,6 +4260,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--o83", type=Path, default=None,
                         help="src.chunking.boundary_review score --csv-dir output (O8.3): keys o83-*, "
                              "table appendix_o83_boundaries")
+    parser.add_argument("--a3-defcheck", type=Path, default=None,
+                        help="src.annotation.definitions_check score output (A3.4): keys a3dc-*, "
+                             "table appendix_a3_defcheck")
     parser.add_argument("--o11-translations", type=Path, default=Path("annotations/o11/komentari_en.csv"),
                         help="English translations of the O11 example comments (sample_id, comment_sr, comment_en)")
     args = parser.parse_args(argv)
@@ -4473,6 +4587,14 @@ def main(argv: list[str] | None = None) -> int:
         log(f"journal_tables: O8.3 boundary check from {args.o83}")
     elif args.o83:
         log(f"journal_tables: {args.o83} incomplete, o83-* keys skipped")
+    a3dc = read_a3dc(args.a3_defcheck) if args.a3_defcheck else None
+    if a3dc is not None:
+        numbers.update(a3dc_numbers(a3dc))
+        tables["appendix_a3_defcheck"] = a3dc_table(a3dc)
+        aligned["appendix_a3_defcheck"] = "lrrrrrl"
+        log(f"journal_tables: A3.4 definition check from {args.a3_defcheck}")
+    elif args.a3_defcheck:
+        log(f"journal_tables: {args.a3_defcheck} incomplete, a3dc-* keys skipped")
 
     compact = {
         "appendix_cuad_categories": ("appendix_cuad_categories_compact",
