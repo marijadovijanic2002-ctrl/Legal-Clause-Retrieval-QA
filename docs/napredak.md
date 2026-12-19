@@ -32,7 +32,7 @@ Poslednja provera: 19. 12. 2026. Isto stanje je na grafu na strani 3 plana i u [
 | A7 | Šta propust znači pravno | Janko i Dražen | Gotovo: tabela (7 primera) sa ocenom pravnika u časopisu (`tab:disc-misses`, 19. 12. 2026) |
 | A8 | Ograničenja i etika | Matija i Dražen | Gotovo (19. 12. 2026): odeljak 9 (`journal/sections/limitations.tex`); svako ograničenje iz ranijih radova je otklonjeno ili navedeno (mapa u `journal/submission_checklist.md`, odeljak 11); ponavljanje ablacija sa bge-reranker-v2-m3 i pravnim rerankerom se ne radi, tekst to navodi |
 | O13 | Reproduktivnost | Janko i Matija | U toku: jedna komanda pravi tabele radova 1 i 2, a za časopis još ne pravi `journal_tables`; objava (koraci 1–4) na kraju |
-| A9 | Format i izjave | Matija i Dražen | U toku: šablon i provera uputstava gotovi; sažetak (247 reči) i 6 ključnih reči konačni, isti u rukopisu i na naslovnoj strani; ostaju skraćivanje (137 strana, glavni tekst 86; plan traži do 30), izjave, izjava o upotrebi AI, anonimizacija i jedan `.tex` fajl |
+| A9 | Format i izjave | Matija i Dražen | U toku: šablon i provera uputstava gotovi; sažetak (247 reči) i 6 ključnih reči konačni, isti u rukopisu i na naslovnoj strani; rad se ne skraćuje (odluka 19. 12. 2026); ostaju izjave, anonimizacija i jedan `.tex` fajl |
 | A10 | Propratno pismo i slanje | Janko, Matija i Dražen | Čeka A5–A9, O13 |
 
 Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
@@ -206,9 +206,9 @@ Napomena: tri mesta `\todo` koja su pominjala O10 su zatvorena. `bge-reranker-v2
 
 ### A9 · Format i izjave
 - [x] 1. Springer Nature šablon, provera Submission guidelines (`journal/`, `journal/submission_checklist.md`).
-- [~] 2. Sažetak ima 247 reči (granica 150–250) i rezultate svih koraka. Od 19. 12. 2026 je u `journal/sections/abstract.tex`, koji koriste i `main.tex` i `title_page.tex`. Ključnih reči je 6, iste u oba fajla. **Dužina nije ispunjena:** prevod 19. 12. 2026 (`implementacija/scripts/build_journal.sh`, log `runs/journal-build-20261219.log`) daje 137 strana: glavni tekst 86 (odeljci 1–10, od toga rezultati 37), prilozi i literatura ostatak. Plan traži do 30 strana; uputstva časopisa granicu ne navode. Čeka odluku o ciljnoj dužini i o tome šta ide u dodatni materijal.
-- [ ] 3. Izjave (finansiranje, sukob interesa, podaci i kod, doprinos autora).
-- [ ] 4. Izjava o upotrebi LLM-ova.
+- [x] 2. Sažetak ima 247 reči (granica 150–250) i rezultate svih koraka. Od 19. 12. 2026 je u `journal/sections/abstract.tex`, koji koriste i `main.tex` i `title_page.tex`. Ključnih reči je 6, iste u oba fajla. Dužina: prevod 19. 12. 2026 (`implementacija/scripts/build_journal.sh`, log `runs/journal-build-20261219.log`) daje 143 strane: glavni tekst 90 (odeljci 1–10, od toga rezultati 37), prilozi 91–133, literatura od 134. Plan je tražio do 30 strana, ali se rad ne skraćuje (odluka 19. 12. 2026, Matija); uputstva časopisa granicu ne navode.
+- [~] 3. Izjave (finansiranje, sukob interesa, podaci i kod, doprinos autora). Etičko odobrenje: „Not applicable“ (odluka 19. 12. 2026, Matija), upisano u `journal/sections/declarations.tex`; ostale izjave na kraju.
+- [ ] 4. Izjava o upotrebi LLM-ova: pišu je autori; mesto je u `journal/sections/methods.tex` (`sec:llm-use`).
 - [ ] 5. Anonimizacija ako je recenzija slepa.
 - [~] 6. Vektorske slike, tabele kao tekst (provera 19. 12. 2026, uputstva ponovo pročitana): svih 8 slika u `journal/tables/figure_*.pdf` je vektorsko (0 rasterskih slika, fontovi ugrađeni), tabele su LaTeX; fontovi na slikama su od 19. 12. 2026 Liberation Sans (metrika Arial-a, kako uputstva preporučuju Helvetica/Arial; `journal_style` u `journal_tables`, `runs/journal-tables-v28` i `-v29`, svi brojevi i tabele isti kao v27; slike ICIST radova se ne menjaju); otvoreno: širina 122–130 mm (veličina strane časopisa nije navedena: 119 ili 174 mm), časopis navodi EPS kao poželjan vektorski format. Sažetak i ključne reči: vidi korak 2. Naslov izjava promenjen u „Statements and Declarations“ (doslovno iz uputstava); reference autor–godina (`sn-basic`), DOI kod 61 od 95 unosa.
 

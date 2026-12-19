@@ -11,8 +11,6 @@ Izvori:
   - zip v3.1, decembar 2024: https://cms-resources.apps.public.k8s.springernature.io/springer-cms/rest/v1/content/18782940/data/v12
   - Overleaf: https://www.overleaf.com/latex/templates/springer-nature-latex-template/gsvvftmrppwq
 - **[DA]** Primeri izjava o dostupnosti podataka: https://www.springernature.com/gp/authors/research-data-policy/data-availability-statements
-- **[AI]** Springerova politika o veštačkoj inteligenciji (na nju upućuje [U]): https://www.springer.com/us/editorial-policies/artificial-intelligence--ai-/25428500
-  - preusmerava na https://link.springer.com/brands/springer/journal-policies; tu stranicu nisam otvorio.
 
 Napomena: link.springer.com automatski klijent ne može da otvori bez kolačića, pa su [U] i [S] pročitani preko alata za čitanje stranica. Navodi pod navodnicima su doslovni citati koje je alat vratio. Pre slanja ih uporedi sa stranicom u pregledaču.
 
@@ -21,8 +19,7 @@ Oznake: `[ ]` treba uraditi; `[x]` urađeno u `journal/`; **NIJE POTVRĐENO** zn
 ## 1. Vrsta rada i obim
 
 - [ ] **Vrsta rada.** Časopis traži originalne radove o formalnim i računarskim modelima pravnog znanja, zaključivanja i odlučivanja. Prima i radove o AI metodama i sistemima za pravo, kao i o njihovim pravnim, etičkim i društvenim posledicama. Pregledni radovi se primaju samo ako „additionally contain substantial contributions“ tehničke, empirijske ili formalne prirode; postoje i prikazi knjiga. [S] Naš rad je originalni istraživački rad.
-- [ ] **Najveća dužina: NIJE POTVRĐENO.** Ni [U] ni [S] ne navode ograničenje broja strana ni reči. Plan kaže „do 30 strana“, ali za to nema izvora. Do odgovora urednika držati se predloga iz plana (oko 26 strana).
-  - Stanje 19. 12. 2026 (`implementacija/scripts/build_journal.sh`): 137 strana; glavni tekst (odeljci 1–10) strane 1–86, od toga rezultati 30–66; prilozi i literatura ostatak. Odluka o ciljnoj dužini i o dodatnom materijalu (Online Resource) čeka tim.
+- [x] **Najveća dužina.** Ni [U] ni [S] ne navode ograničenje broja strana ni reči. Plan je tražio „do 30 strana“, ali se rad ne skraćuje (odluka 19. 12. 2026, Matija). Stanje 19. 12. 2026 (`implementacija/scripts/build_journal.sh`): 143 strane; glavni tekst (odeljci 1–10) strane 1–90, od toga rezultati 30–66; prilozi 91–133 (svaki sa svojim tabelama), literatura od 134.
 - [x] **Odnos prema ICIST radovima: odlučeno 18. 12. 2026 (Matija, varijanta 1).** Časopis je potpuno odvojen rad: ne citira i ne pominje ICIST radove, ni u tekstu ni u propratnom pismu. Upozoren na pravilo o preklapanju ispod. Ranije beleška: [U] ne pominje konferencijske radove ni preprinte. Traži samo da rad „has not been published before“ i da ne bude „published elsewhere in any form or language (partially or in full)“, kao i „transparency on the re-use of material to avoid the concerns about text-recycling“. Zato u propratnom pismu (A10) treba navesti oba ICIST rada i šta je novo, a odnos prema objavljenim radovima proveriti sa urednikom. Proveriti i uslove Springerovog zbornika ICIST-a (LNNS).
 - [ ] **Istovremeno slanje** nije dozvoljeno („should not be submitted to more than one journal for simultaneous consideration“), kao ni deljenje jedne studije na više radova. [U]
 
@@ -35,8 +32,8 @@ Oznake: `[ ]` treba uraditi; `[x]` urađeno u `journal/`; **NIJE POTVRĐENO** zn
 - [ ] **Izvorni fajlovi.** Uz svako slanje i reviziju treba poslati sve izvorne fajlove koji se mogu menjati: „Failing to submit a complete set of editable source files will result in your article not being considered for review.“ [U]
 - [ ] **pdflatex.** Šablon za sisteme koji prave PDF preporučuje opciju `pdflatex` [L]; `main.tex` je koristi.
 - [ ] **Naslovi**: „decimal system of headings with no more than three levels“. [U] Skelet koristi `\section`, `\subsection` i `\paragraph` bez broja. Proveriti da urednik ne računa `\paragraph` kao četvrti nivo.
-- [ ] **Skraćenice** definisati pri prvom pominjanju (npr. RCTS, RRF, BM25). [U]
-- [ ] **Fusnote**, ne endnote; fusnota ne sme da sadrži samo referencu. [U]
+- [x] **Skraćenice** definisati pri prvom pominjanju (npr. RCTS, RRF, BM25). [U] Provereno 19. 12. 2026 na PDF-u (prvo pojavljivanje svake skraćenice): dopisani nDCG i MRR (`related_work.tex`) i LBR (`data.tex`); ostalo su imena modela, skupova i licenci.
+- [x] **Fusnote**, ne endnote; fusnota ne sme da sadrži samo referencu. [U] Jedna fusnota (uvod), tekstualna.
 - [ ] **Naslov** treba da bude „concise and informative“. [U]
 
 ## 3. Sažetak i ključne reči
@@ -61,25 +58,22 @@ Prema [U]: „Declarations include Funding, Competing interests, Ethics approval
 
 - [ ] **Finansiranje**: puni naziv finansijera i broj ugovora, i u sistemu za slanje. [U]
 - [ ] **Sukob interesa**: finansijski i nefinansijski interesi u poslednje 3 godine od početka rada. [U]
-- [ ] **Etičko odobrenje**: obavezno za istraživanja sa ljudima. Proveriti da li ocena pravnika (A4) i anotacija (A1) traže odobrenje ili izuzeće etičkog odbora ETF-a. [U]
+- [x] **Etičko odobrenje**: obavezno za istraživanja sa ljudima. [U] Odlučeno 19. 12. 2026 (Matija): etički odbor se ne izjašnjava; u izjavi stoji „Not applicable“.
 - [ ] **Saglasnost**: za učešće, i za objavljivanje navoda pravnika ako se navode. [U]
 - [ ] **Dostupnost podataka**: „All original research must include a data availability statement.“ [U] Izjava kaže kako se podacima pristupa i pod kojim uslovima se mogu ponovo koristiti; primeri su u [DA]. (O13)
 - [ ] **Dostupnost materijala i koda** je na listi [U], bez posebnih uputstava. (O13)
 - [ ] **Doprinos autora** je preporučen; može slobodnim tekstom ili po CRediT-u. [U] Svi autori moraju ispuniti četiri kriterijuma autorstva, a posle prihvatanja se autori ne menjaju. [U]
 - [ ] **Zahvalnice** idu „in a separate section on the title page“. [U]
 
-## 6. Upotreba LLM-ova
+## 6. Izjava o upotrebi AI
 
-- [ ] LLM ne može biti autor: „Large Language Models (LLMs), such as ChatGPT, do not currently satisfy our authorship criteria.“ [U]
-- [ ] **Upotrebu LLM-a opisati u metodama**: „Use of an LLM should be properly documented in the Methods section“. [U] Predanotacija u A1 se ne koristi (odluka 18. 12. 2026), a LLM rerankera nema; `methods.tex` to već kaže. Otvoreno je šta autori prijavljuju za generativnu pomoć pri pisanju teksta i koda: ona nije lektura, pa se po [U] prijavljuje (`\todo` u `methods.tex`, pasus „No large language model …“). Odluka autora.
-- [ ] **AI lektura se ne prijavljuje**: „The use of an LLM (or other AI-tool) for “AI assisted copy editing” purposes does not need to be declared.“ To ne obuhvata generativni urednički rad. Za konačan tekst uvek odgovaraju ljudi. [U]
-- [ ] **AI generisane slike**: pratiti Springerovu politiku [AI]. Mi ih ne koristimo.
+- [ ] Pišu je autori; mesto je u `sections/methods.tex` (`sec:llm-use`, `\todo{AI-use statement}`).
 
 ## 7. Reference
 
 - [ ] **Citiranje autor–godina**: „Cite references in the text by name and year in parentheses“, npr. (Thompson 1990). [U] Zato `main.tex` koristi `sn-basic` sa `\citep`/`\citet`.
 - [ ] **Spisak sadrži samo citirane radove**, po prezimenu prvog autora, pa hronološki. [U]
-- [ ] **DOI** kao pun link gde postoji. [U] Dopuniti `refs.bib`, jer većina unosa nema DOI.
+- [x] **DOI** kao pun link gde postoji. [U] 19. 12. 2026: 84 od 94 citirana rada imaju DOI; bez njega su dva softverska paketa, radovi sa NeurIPS-a, ICLR-a i MS MARCO radionice, CUAD i Holm (1979).
 - [ ] **Nazivi časopisa** skraćeni po ISSN LTWA, ili puni naziv ako nisi siguran. [U]
 
 ## 8. Slike i tabele
@@ -100,7 +94,7 @@ Prema [U]: „Declarations include Funding, Competing interests, Ethics approval
 
 ## 10. Prevođenje
 
-- 19. 12. 2026: `bash scripts/build_journal.sh` (iz `implementacija/`) prevodi `main.tex` i `title_page.tex` bez sudo-a, uz pakete sa CTAN-a u `implementacija/runs/latex_tools/texpkgs` (appendix, booktabs, multirow, sttools, threeparttable, wrapfig, xcolor). Jedina greška je `kvsetkeys ... Undefined key target-prefix` (klasa i hyperref); PDF nastaje, bez nedefinisanih referenci i citata.
+- 19. 12. 2026: `bash scripts/build_journal.sh` (iz `implementacija/`) prevodi `main.tex` i `title_page.tex` bez sudo-a, uz pakete sa CTAN-a u `implementacija/runs/latex_tools/texpkgs` (appendix, booktabs, multirow, sttools, threeparttable, wrapfig, xcolor). Jedina greška je `kvsetkeys ... Undefined key target-prefix`: paket appendix sa CTAN-a (v1.2d) postavlja ključ koji lokalni hyperref (v7.01o) ne poznaje; PDF je ceo, bez nedefinisanih referenci i citata.
 - Ranije (18. 12. 2026) `pdflatex main.tex` je padao kod klase, jer je instaliran samo `texlive-latex-base`. Trajno rešenje (traži sudo): `sudo apt install texlive-latex-recommended texlive-latex-extra`. Drugi način je Overleaf.
 
 ## 11. A8: pokrivenost ograničenja iz rada 1 i rada 2

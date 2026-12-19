@@ -124,6 +124,8 @@ The ratings follow distinct coverage closely. Over all pairs of query and system
 
 %% ---------------------------------------------------------------------------
 \input{sections/discussion}
+% The three tables of the guide for practice are tall floats; place them here, next to the discussion.
+\clearpage
 
 %% ---------------------------------------------------------------------------
 \input{sections/limitations}
@@ -153,6 +155,9 @@ We asked which pipelines return the evidence a contract reviewer needs, measured
   \input{sections/declarations}
 \fi
 
+% Main-text floats are placed before the appendices; each appendix starts on a new page so that
+% its tables stay with it, and all of them come before the references.
+\clearpage
 \begin{appendices}
 
 \section{Span-type annotation guidelines}\label{app:typology}
@@ -234,6 +239,7 @@ This appendix gives the annotation guidelines (version~0.2, with the rules that 
 \paragraph{Examples.} The examples below are not chosen by hand. For each type, the script \texttt{src/annotation/guideline\_examples.py} takes, among the pilot spans whose final label set contains the type and whose text has at most 300 characters, the span with the fewest types, preferring spans not already used for an earlier type and breaking ties by the span identifier. Each example therefore also carries the other types of its span, given after it as the final pilot labels. Whitespace is collapsed and double quotes in the span are printed as single quotes.
 \input{tables/appendix_a1_examples}
 
+\clearpage
 \section{Span types and the test for qualifications}\label{app:a1}
 
 Table~\ref{tab:app-a1-kappa} gives the agreement per type in the pilot, in the independent second annotation of \res{a1-main-n} spans of the main sample, and between the legal expert and the main annotation on the expert's \res{a1-expert-n} spans (Section~\ref{sec:typology}). Table~\ref{tab:app-a1-types} gives, per span type, the number of annotated spans, their weighted share of the collection and the weighted mean $\Runique$ of the span at $B = 2500$ for the first stage shown in Figure~\ref{fig:res-span-types}; values for every first stage, splitter, depth and both weightings, with intervals, are in the repository (\texttt{runs/a1-span-types}). Table~\ref{tab:app-a1-contrasts} gives every contrast of the fixed in advance test (Section~\ref{sec:res-types}) with its interval and Holm-adjusted $p$-value, weighted to the collection and with equal weights.
@@ -259,6 +265,7 @@ Table~\ref{tab:app-a1-kappa} gives the agreement per type in the pilot, in the i
 \fittable{\textwidth}{tables/appendix_a1_contrasts}
 \end{table}
 
+\clearpage
 \section{Expert ratings of usability}\label{app:a4}
 These tables complete Section~\ref{sec:expert}. Table~\ref{tab:app-a4-comparisons} gives the paired comparisons of the three systems, Table~\ref{tab:app-a4-correlation} the Spearman correlations of the rating with $\Runique$ and $P^{\mathrm{unique}}$ of the passages shown, and Table~\ref{tab:app-a4-themes} the themes of the expert's comments. The analysis in the first two tables was fixed before the ratings were returned; the themes were assigned afterwards by keyword rules on the Serbian comments, in this order, the first rule that matches deciding: passages from other documents; the provision cut off (the comment says that the text breaks off, that its beginning or end is missing, or that only part of it is visible); a definition or provision not shown; the provision asked for not shown (the comment starts with ``there is no'' or ``is not stated''); a related provision that does not answer (``does not answer'', ``does not show'', ``does not settle''); otherwise an element missing.
 
@@ -283,6 +290,7 @@ These tables complete Section~\ref{sec:expert}. Table~\ref{tab:app-a4-comparison
 \input{tables/appendix_a4_themes}
 \end{table}
 
+\clearpage
 \section{Manual check of parser boundaries}\label{app:boundaries}
 Table~\ref{tab:app-o83} gives the result of the manual check described in Section~\ref{sec:splitters}, per source. One reviewer checked all \res{o83-n-docs} documents, so the agreement between reviewers is not known. The parser placed \res{o83-all-detected-n} boundaries; the reviewer deleted \res{o83-all-deleted-n} of them and inserted \res{o83-all-missing-n} that the parser missed. Intervals are percentile intervals of 10{,}000 bootstrap samples of documents, drawn within each source.
 
@@ -297,6 +305,7 @@ The missed boundaries are almost all of one kind. Classified by a rule on the te
 \fittable{\textwidth}{tables/appendix_o83_boundaries}
 \end{table}
 
+\clearpage
 \section{Results in the other retrieval scope}\label{app:scope}
 
 Table~\ref{tab:app-scope} gives $\Runique$ at $B = 2500$ before reranking in both scopes for fixed windows and A. LegalBench-RAG is reported in corpus scope in the main text and standalone CUAD in document scope (Section~\ref{sec:collections}). In corpus scope every standalone CUAD query of a category has the same text and the same ranking over \res{docs-cuad} contracts, so its corpus-scope scores measure chance rather than retrieval.
@@ -308,6 +317,7 @@ Table~\ref{tab:app-scope} gives $\Runique$ at $B = 2500$ before reranking in bot
 \input{tables/appendix_scope}
 \end{table}
 
+\clearpage
 \section{Splitter comparisons with intervals}\label{app:intervals}
 
 \begin{table}[htbp]
@@ -317,6 +327,7 @@ Table~\ref{tab:app-scope} gives $\Runique$ at $B = 2500$ before reranking in bot
 \input{tables/appendix_splitter_intervals}
 \end{table}
 
+\clearpage
 \section{Results per source across budgets}\label{app:subsets-budgets}
 
 Table~\ref{tab:app-subsets-budgets} repeats the per-source analysis of LegalBench-RAG (Table~\ref{tab:res-subsets}) at $B = 500$, 2500 and 5000: A minus fixed windows without reranking (A$-$F) and the effect of reranking with A (RR), per first stage. Intervals and tests use the documents of each source, and Holm runs, at each budget, over all sources and first stages of a kind of comparison.
@@ -328,6 +339,7 @@ Table~\ref{tab:app-subsets-budgets} repeats the per-source analysis of LegalBenc
 \fittable{\textwidth}{tables/appendix_subsets_budgets}
 \end{table}
 
+\clearpage
 \section{Macro average over LegalBench-RAG sources}\label{app:macro}
 
 Table~\ref{tab:app-macro} compares, at $B = 2500$, the mean over all LegalBench-RAG queries (w) with the macro mean over its four sources (m), for every first stage and splitter: the first stage alone, with MS MARCO reranking, the effect of reranking, and the splitter minus fixed windows without reranking. Documents are resampled within each source, so every source keeps its weight; Holm runs within each kind of comparison.
@@ -339,6 +351,7 @@ Table~\ref{tab:app-macro} compares, at $B = 2500$, the mean over all LegalBench-
 \fittable{\textwidth}{tables/appendix_macro_sources}
 \end{table}
 
+\clearpage
 \section{Sensitivity to repeated questions}\label{app:question-clusters}
 
 Table~\ref{tab:app-question-clusters} gives, for the main comparisons at $B = 2500$, the 95\% interval of the main analysis (documents resampled), with question clusters resampled, and with documents and question clusters resampled together (crossed bootstrap); the definitions are in Section~\ref{sec:statistics}.
@@ -350,6 +363,7 @@ Table~\ref{tab:app-question-clusters} gives, for the main comparisons at $B = 25
 \fittable{\textwidth}{tables/appendix_question_clusters}
 \end{table}
 
+\clearpage
 \section{Standard IR metrics}\label{app:ir}
 
 Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the right document in the top 10 (O6). Neither measure corrects for overlap, and at a fixed depth both favour long passages: B or C has the highest graded nDCG@10 in \res{irtop-lbr-long} of \res{irtop-lbr-n} settings on LegalBench-RAG and \res{irtop-cuad-long} of \res{irtop-cuad-n} on CUAD, while at an equal character budget A is ahead (Section~\ref{sec:res-overall}). They therefore do not change a conclusion about splitters. Document recall explains the weakness of LEGAL-BERT in corpus scope: BM25 places the right contract of a LegalBench-RAG question in its top 10 in \res{irdoc-lbr-bm25-min}--\res{irdoc-lbr-bm25-max} of the queries and MPNet in \res{irdoc-lbr-mpnet-min}--\res{irdoc-lbr-mpnet-max}, but LEGAL-BERT only in \res{irdoc-lbr-legalbert-min}--\res{irdoc-lbr-legalbert-max} (range over splitters). In document scope document recall is one by construction. The full table with binary nDCG and MRR is in the repository (\texttt{appendix\_ir\_metrics}).
@@ -361,6 +375,7 @@ Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the r
 \fittable{\textwidth}{tables/appendix_ir_compact}
 \end{table}
 
+\clearpage
 \section{Reranker lift from deep candidates}\label{app:lift}
 
 \begin{table}[htbp]
@@ -370,6 +385,7 @@ Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the r
 \input{tables/appendix_rerank_lift_compact}
 \end{table}
 
+\clearpage
 \section{Newer embedders per setting}\label{app:o7}
 
 Table~\ref{tab:app-o7-vs-mpnet} gives, for every newer first stage of Section~\ref{sec:res-overall} and every splitter, the difference in $\Runique$ at $B = 2500$ to MPNet, without reranking and with the MiniLM reranker after both. Table~\ref{tab:app-o7-rerank} gives the effect of the MiniLM reranker on each newer first stage, and Table~\ref{tab:app-o7-rerankers} the effect of bge-reranker-v2-m3 after every first stage and its difference to MiniLM. LegalBench-RAG is in corpus scope and CUAD in document scope, as in the main results.
@@ -395,6 +411,7 @@ Table~\ref{tab:app-o7-vs-mpnet} gives, for every newer first stage of Section~\r
 \fittable{\textwidth}{tables/appendix_o7_rerankers}
 \end{table}
 
+\clearpage
 \section{Legal sentence encoders per setting}\label{app:o9}
 
 Tables~\ref{tab:app-o9-b2500} and~\ref{tab:app-o9-k10} repeat Table~\ref{tab:res-2x2} with 95\% document-level bootstrap intervals, at $B = 2500$ and at $k = 10$. Table~\ref{tab:app-o9-seeds} gives the range of the single-seed means of the trained models and of the contrasts that involve them (seeds paired by position), and Table~\ref{tab:app-o9-depths} the main contrasts of dense retrieval without reranking at every depth. * marks significance after Holm's correction within each contrast, metric and kind of depth.
@@ -427,6 +444,7 @@ Tables~\ref{tab:app-o9-b2500} and~\ref{tab:app-o9-k10} repeat Table~\ref{tab:res
 \fittable{\textwidth}{tables/appendix_o9_depths}
 \end{table}
 
+\clearpage
 \section{Legal reranker per setting}\label{app:legal-reranker}
 
 Table~\ref{tab:app-legal-reranker} gives $\Runique$ at $B = 2500$ on the held-out documents for the first stage alone, the MS MARCO reranker and the legal reranker (mean over three seeds, range of the seed means in parentheses), and the difference between the two rerankers at $B = 2500$ and at $k = 10$; the superscript is the number of seeds in which the difference is significant after Holm correction. Table~\ref{tab:app-legal-reranker-dev} gives the development recall used to select the checkpoint of each seed.
@@ -470,6 +488,7 @@ Table~\ref{tab:app-o10-o7} gives the same three states for the \res{o10o7-n-stag
 \fittable{\linewidth}{tables/appendix_o10_o7}
 \end{table}
 
+\clearpage
 \section{Results per CUAD category}\label{app:cuad}
 
 Table~\ref{tab:app-cuad} gives, per CUAD category, the mean effect of reranking with fixed windows and with A and the mean effect of A against fixed windows, each over the five first stages, with the number of first stages where the effect is significantly positive and negative. Intervals and tests use only the contracts of the category, and Holm's correction runs over the 41 categories of each comparison. Table~\ref{tab:app-template-categories} gives the same for the query-template ablation of Section~\ref{sec:res-template}, over the ten settings of fixed windows and A with five first stages.
@@ -488,6 +507,7 @@ Table~\ref{tab:app-cuad} gives, per CUAD category, the mean effect of reranking 
 \fittable{\textwidth}{tables/appendix_template_categories_compact}
 \end{table}
 
+\clearpage
 \section{Definitions and cross-references}\label{app:expansion}
 
 Tables~\ref{tab:app-expansion-cuad} and~\ref{tab:app-expansion-lbr} give the effect of adding definitions, referenced provisions or both on $\Runique$ at $B = 2500$ per setting; for CUAD also the query-weighted effect of definitions without the four preamble categories. Table~\ref{tab:app-expansion-categories} gives the effect per CUAD category, and Table~\ref{tab:app-expansion-types} the effect on the coverage of the annotated spans by span type. These four tables are from the first run, which added all definitions, referenced provisions or both. The final run (Section~\ref{sec:expansion}) adds definitions only, with the stop-list, the preamble rule, or both (the final mode); its mode with all definitions repeats the first run exactly. Tables~\ref{tab:app-expansion-v2-cuad} and~\ref{tab:app-expansion-v2-lbr} give its effects per setting, Table~\ref{tab:app-expansion-v2-categories} per CUAD category, and Table~\ref{tab:app-expansion-v2-types} by span type.
@@ -556,6 +576,7 @@ Table~\ref{tab:app-a3-defcheck} gives the manual check of the extraction of defi
 \fittable{\textwidth}{tables/appendix_expansion_v2_types}
 \end{table}
 
+\clearpage
 \section{Error analysis}\label{app:errors}
 
 The tables of this appendix complete Section~\ref{sec:res-errors}; the indicators are defined in Section~\ref{sec:protocol-errors}. Table~\ref{tab:app-err-selection} compares the non-relevant passages that the reranker lifts from first-stage ranks 6 to 50 into the first five with those that it leaves below, Table~\ref{tab:app-err-generality} gives the generality of the first five before and after reranking for each first stage, and Table~\ref{tab:app-err-types} gives the indicators of causes for the annotated spans of each type, and Table~\ref{tab:app-err-manual} their agreement with the hand labels of the sample. All four are exploratory: the intervals of the first three are 95\% bootstrap intervals over documents, the last gives counts only, and no test was run.
@@ -599,6 +620,7 @@ Table~\ref{tab:app-lbr-template-corpus} gives the query-template ablation of Sec
 
 \end{appendices}
 
+\clearpage
 \bibliography{refs}
 
 \end{document}

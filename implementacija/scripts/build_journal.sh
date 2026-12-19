@@ -11,7 +11,9 @@
 # journal/ is copied to runs/latex_tools/build/<label> (default "latest", overwritten), so no build
 # files land in journal/. The summary lists pages, LaTeX errors, undefined references and citations,
 # red ??key?? and TODO markers left in the PDF, and the first page of every section and appendix.
-# Known and harmless: "kvsetkeys Error: Undefined key `target-prefix'" from the class and hyperref.
+# Known and harmless: "kvsetkeys Error: Undefined key `target-prefix'": the CTAN appendix package (v1.2d of
+# 2026/12/12) sets hyperref's target-prefix key, which the hyperref of this TeX Live (v7.01o) does not know.
+# It comes from the local package mix, not from the article, and the PDF is complete.
 #
 # Log: runs/journal-build-<YYYYmmdd>.log, appended line by line.
 set -uo pipefail
