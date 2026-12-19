@@ -22,7 +22,7 @@ Sedam radova je već citirano u radu 2 (`icist_2/refs.bib`) pod drugim ključevi
 - Šta radi: graf jednog ugovora povezuje klauzule semantičkim, entitetskim, ključno-rečnim i strukturnim vezama, pa obilaskom grafa dodaje prateće klauzule koje direktno poklapanje promaši; na CUAD-u (15 kategorija, 5 otvorenih LLM-ova) najbolji F1 je 0,460, oko 10% bolje od BM25-RAG.
 - Razlika: oni mere krajnju ekstrakciju posle LLM-a; mi proširenje definicijama i unakrsnim referencama (A3) merimo kao promenu jedinstvene pokrivenosti gold karaktera pod istim budžetom, bez grafa i bez LLM-a u pretrazi.
 - Oznake: `zavisnosti klauzula`, `CUAD`, `ugovori`.
-- Napomena: plan kaže „rad o zavisnostima klauzula u RAG-u za ugovore (NORA 2026)“. U zborniku NORA 2026 (11 radova) ovo je jedini rad o ugovorima i vezama među klauzulama, pa je identifikacija naša; naslov ne sadrži reč „dependencies“.
+- Napomena: plan kaže „rad o zavisnostima klauzula u RAG-u za ugovore (NORA 2026)“. U zborniku NORA 2026 (11 radova) ovo je jedini rad o ugovorima i vezama među klauzulama, pa je identifikacija naša; naslov ne sadrži reč „dependencies“. **Tim je potvrdio 19. 12. 2026 da je to traženi rad.**
 
 **PAKTON** (`raptopoulos2025pakton`). Petros Raptopoulos, Giorgos Filandrianos, Maria Lymperaiou, Giorgos Stamou. *PAKTON: A Multi-Agent Framework for Question Answering in Long Legal Agreements.* EMNLP 2025, str. 7948–7984. https://aclanthology.org/2025.emnlp-main.403/ (arXiv:2506.00608)
 - Šta radi: otvoren višeagentski sistem za pitanja nad dugim ugovorima, sa višestepenom RAG komponentom i izveštajem sa citatima.
@@ -150,8 +150,8 @@ Sedam radova je već citirano u radu 2 (`icist_2/refs.bib`) pod drugim ključevi
 
 ## 7. Nije pronađeno / nesigurno
 
-- **Zavisnosti klauzula, NORA 2026:** plan ne navodi naslov. Kao taj rad uzet je `biswas2026multiview`, jedini rad o ugovorima u zborniku NORA 2026. Ako je u planu mišljen drugi rad (npr. sa iste radionice druge godine), treba ga tražiti po naslovu.
-- **PAKTON i LegalBench-RAG:** README na GitHub-u navodi rezultate na LegalBench-RAG-u, ali sažetak i stranica na ACL Anthology-ju to ne pominju. Pre citiranja u tom smislu proveriti tabele u PDF-u.
+- ~~Zavisnosti klauzula, NORA 2026~~: rešeno 19. 12. 2026, tim je potvrdio `biswas2026multiview`.
+- ~~PAKTON i LegalBench-RAG~~: rešeno 19. 12. 2026, tim je u PDF-u rada potvrdio da ima rezultate na LegalBench-RAG-u; sme se citirati i kao rad koji koristi isti skup.
 - **LexRAG:** sekundarni izvori ga navode kao SIGIR 2025, ali stranicu u ACM DL i DOI nisam našao; citiran je kao arXiv preprint.
 - **Keisha i dr. (2508.13107):** na arXiv-u piše „submitted to NLLP 2025“, ali rada nema u zborniku NLLP 2025; citiran je kao preprint.
 - **ACORD:** arXiv kaže „ACL 2025 Findings“, a ACL Anthology ga vodi u glavnom zborniku (Long Papers, 2025.acl-long.1206); korišćen je podatak iz Anthology-ja.
@@ -159,3 +159,7 @@ Sedam radova je već citirano u radu 2 (`icist_2/refs.bib`) pod drugim ključevi
 - **StrucChunk:** u sažetku piše 5.256 upita, a zbir po skupovima je drugačiji; brojeve iz tog rada ne prenositi bez provere PDF-a.
 - **Late chunking (2409.04701)** je iz 2024. i nije recenziran; uključen jer je osnovna referenca za tu metodu.
 - Rad posvećen samoj metrici pokrivenosti dokaza bez duplikata (2025–2026) nije pronađen; to je argument za naš doprinos, a ne praznina u pretrazi.
+
+## Provera tima (19. 12. 2026)
+
+Tim je pregledao listu: NORA 2026 je traženi rad, PAKTON ima rezultate na LegalBench-RAG-u, i nijedan rad iz 2025–2026 ne fali.
