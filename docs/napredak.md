@@ -206,7 +206,7 @@ Napomena: tri mesta `\todo` koja su pominjala O10 su zatvorena. `bge-reranker-v2
   - GPU runovi se samo čitaju: logovi kandidata i skorova O7, O9 i O10 i ablacija šablona. Tabele runova sa ponovnim ocenjivanjem računaju se iz logovanih skorova (`rerank_compare --rescored-from`).
   - Vraćene ljudske oznake su ulaz. Kappe, spojene i rešene oznake, stop-lista A3 i O9 parovi računaju se ponovo.
   - Provera pojedinih koraka (scratchpad): svaki pokrenut korak daje iste izlaze kao `runs/` i `journal/tables`, uključujući izlaz `journal_tables` komandom iz v29. Testovi: 734.
-  - Pun run (CPU, oko 65 min sa `JOBS=4`) još nije pokrenut, čeka potvrdu; najduži koraci (statistika O7 i O9, `error_causes`, proširenje A3) proveriće se tek u njemu. Uslov „Gotovo kada“ za časopis biće ispunjen kad pun run prođe poređenje.
+  - Pun run 20. 12. 2026 (`runs/repro-20261220-002019`, `nice`, `JOBS=2`, uz tuđi R posao od 7 GB) prekinut je ručno u 00:53, posle 33 min, jer je slobodne memorije ostalo 3 GB: `reranker_compare` nad `o7-corpus` narastao je preko 30 GB, a statistika O7 je zauzimala 12 GB. Do prekida je urađeno 48 koraka (faze 1–3 i traka grešaka) i sve se poklapa sa sačuvanim izlazima (`reproduce.sh compare`: tabele oba ICIST rada, tabele i statistika runova, O11 uzorak). Najveći izmereni vrhovi: statistika O7 12,4 GB, `error_causes` 9,6 GB, `error_sample` 9,3 GB. Pun run se ponavlja sa jednom trakom (`JOBS=1`) kad se oslobodi memorija; uslov „Gotovo kada“ za časopis biće ispunjen kad prođe poređenje.
 
 ### A9 · Format i izjave
 - [x] 1. Springer Nature šablon, provera Submission guidelines (`journal/`, `journal/submission_checklist.md`).
