@@ -3460,6 +3460,16 @@ def o7_reranker_numbers(rows: pd.DataFrame, summary: pd.DataFrame) -> Numbers:
         for r in s.to_dict("records"):
             n.add(f"o7bge-{d}-{O7_ALL_SLUG[r['retriever']]}-{CHUNK_SLUG[r['chunking']]}-bge", plain(r["recall_unique"]),
                   f"O7: R_unique at B={BUDGET} after bge-reranker-v2-m3")
+        # best configuration over first stage, MiniLM and bge-reranker-v2-m3 (all levels from the summary)
+        lv = summary[(summary["dataset"] == ds) & (summary["cut"] == "chars") & (summary["depth"] == BUDGET)]
+        state_name = {"False": "", "minilm": " + MiniLM", "bge": " + bge-reranker-v2-m3"}
+        for scope, sub in (("best", lv), ("bestbge", lv[lv["rerank"] == "bge"])):
+            top = sub.sort_values("recall_unique", ascending=False, kind="stable").iloc[0]
+            n.add(f"o7bge-{d}-{scope}-config", f"{CHUNKING_NAMES[top['chunking']]}, {O7_ALL_NAMES[top['retriever']]}"
+                  f"{state_name[str(top['rerank'])]}", f"O7: configuration with the highest R_unique at B={BUDGET}"
+                  f"{'' if scope == 'best' else ' after bge-reranker-v2-m3'} (first stage, MiniLM or BGE)")
+            n.add(f"o7bge-{d}-{scope}-config-val", plain(top["recall_unique"]), "O7: its R_unique")
+            n.add(f"o7bge-{d}-{scope}-n", str(len(sub)), "O7: configurations compared")
         for g, members in groups.items():
             for pair in O7_RERANKER_PAIRS:
                 sel = part[(part["pair"] == pair) & part["retriever"].isin(members)]

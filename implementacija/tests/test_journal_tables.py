@@ -1678,6 +1678,7 @@ def test_o7_rerankers_wait_for_complete_runs(tmp_path):
     n = jt.o7_reranker_numbers(rows, got["summary"]).values
     assert n["o7bge-lbr-bge-a-bm-diff"] == "+0.050" and n["o7bge-cuad-mpnet-c-bge"] == "0.400"
     assert (n["o7bge-lbr-all-bn-n"], n["o7bge-lbr-est-mn-nsigneg"], n["o7bge-cuad-new-bm-nsigpos"]) == ("55", "25", "30")
+    assert n["o7bge-lbr-bestbge-config"] == "Fixed, BM25 + bge-reranker-v2-m3" and n["o7bge-lbr-best-n"] == "55"
     assert len(jt.o7_reranker_table(rows)) == 2 * 11 * 2
     tied, total = jt.o7_tie_share(rr, log=lambda m: None)
     assert (tied, total) == (2 * 11 * 2, 2 * 11 * 4)
