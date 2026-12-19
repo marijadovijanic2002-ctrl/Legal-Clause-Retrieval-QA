@@ -25,13 +25,13 @@ Oznake: `[ ]` treba uraditi; `[x]` urađeno u `journal/`; **NIJE POTVRĐENO** zn
 
 ## 2. Format rukopisa i šablon
 
-- [ ] **Word je podrazumevan, LaTeX je dozvoljen.** „Manuscripts should be submitted in Word.“ „Manuscripts with mathematical content can also be submitted in LaTeX.“ „We recommend using Springer Nature's LaTeX template“. [U] Rad ima jednačine (R_k, R_unique), pa LaTeX dolazi u obzir.
+- [x] **Word je podrazumevan, LaTeX je dozvoljen.** „Manuscripts should be submitted in Word.“ „Manuscripts with mathematical content can also be submitted in LaTeX.“ „We recommend using Springer Nature's LaTeX template“. [U] Rad ima jednačine (R_k, R_unique), pa LaTeX dolazi u obzir. (provera 20. 12. 2026): rad je u LaTeX-u po šablonu Springer Nature.
 - [x] **Šablon je preuzet** [L]: `journal/sn-template/`, v3.1 iz decembra 2024, neizmenjen. `sn-jnl.cls` i `sn-basic.bst` su kopirani u `journal/`.
   - Zip nema poseban README ni fajl sa licencom. Licenca je u zaglavlju `sn-jnl.cls` (LaTeX Project Public License 1.3c), a uputstvo je u `sn-template/user-manual.pdf`.
 - [x] **Jedan .tex fajl.** Šablon traži: „Please do not use \input{...} to include other tex files. Submit your LaTeX manuscript as one .tex document.“ (`sn-article.tex`). Slike i `.bib`/`.bbl` šalju se posebno. Alat (19. 12. 2026): iz `implementacija/` `python scripts/flatten_journal.py --out runs/latex_tools/submission/<oznaka> --build` (`--blind` za anonimnu verziju) pravi `main.tex` i `title_page.tex` bez ijednog `\input`. Ugrađuje sve odeljke i tabele, a iz `numbers.tex` (107.795 ključeva) zadržava samo 1.407 ključeva koje tekst koristi. Uklanja tekst komentara, a pored `.tex` fajlova stavlja slike, `refs.bib`, `main.bbl`, `sn-jnl.cls` i `sn-basic.bst`. `latexpand` ne bi bio dovoljan: ne može da ugradi tabele iz `\fittable`, a ugradio bi ceo `numbers.tex` (6,3 MB). Provera: spljošteni rad ima istih 143 strane, isti tekst i iste strane piksel po piksel kao modularni (60 dpi); naslovna strana je ista. Anonimna verzija ima 142 strane, bez imena, e-adresa i metapodataka autora u PDF-u. Log `implementacija/runs/flatten-journal.log`.
-- [ ] **Izvorni fajlovi.** Uz svako slanje i reviziju treba poslati sve izvorne fajlove koji se mogu menjati: „Failing to submit a complete set of editable source files will result in your article not being considered for review.“ [U]
-- [ ] **pdflatex.** Šablon za sisteme koji prave PDF preporučuje opciju `pdflatex` [L]; `main.tex` je koristi.
-- [ ] **Naslovi**: „decimal system of headings with no more than three levels“. [U] Skelet koristi `\section`, `\subsection` i `\paragraph` bez broja. Proveriti da urednik ne računa `\paragraph` kao četvrti nivo.
+- [x] **Izvorni fajlovi.** Uz svako slanje i reviziju treba poslati sve izvorne fajlove koji se mogu menjati: „Failing to submit a complete set of editable source files will result in your article not being considered for review.“ [U] (provera 20. 12. 2026): `scripts/flatten_journal.py` pravi jedan `.tex` i stavlja uz njega slike, `refs.bib`, `.bbl`, klasu i stil; to je ceo skup izvornih fajlova.
+- [x] **pdflatex.** Šablon za sisteme koji prave PDF preporučuje opciju `pdflatex` [L]; `main.tex` je koristi. (provera 20. 12. 2026).
+- [x] **Naslovi**: „decimal system of headings with no more than three levels“. [U] Skelet koristi `\section`, `\subsection` i `\paragraph` bez broja. Proveriti da urednik ne računa `\paragraph` kao četvrti nivo. (provera 20. 12. 2026): koriste se samo `\section`, `\subsection` i nenumerisani `\paragraph`, bez `\subsubsection`; `\paragraph` je naslov u redu teksta, ne četvrti numerisani nivo.
 - [x] **Skraćenice** definisati pri prvom pominjanju (npr. RCTS, RRF, BM25). [U] Provereno 19. 12. 2026 na PDF-u (prvo pojavljivanje svake skraćenice): dopisani nDCG i MRR (`related_work.tex`) i LBR (`data.tex`); ostalo su imena modela, skupova i licenci.
 - [x] **Fusnote**, ne endnote; fusnota ne sme da sadrži samo referencu. [U] Jedna fusnota (uvod), tekstualna.
 - [ ] **Naslov** treba da bude „concise and informative“. [U]
@@ -71,26 +71,26 @@ Prema [U]: „Declarations include Funding, Competing interests, Ethics approval
 
 ## 7. Reference
 
-- [ ] **Citiranje autor–godina**: „Cite references in the text by name and year in parentheses“, npr. (Thompson 1990). [U] Zato `main.tex` koristi `sn-basic` sa `\citep`/`\citet`.
-- [ ] **Spisak sadrži samo citirane radove**, po prezimenu prvog autora, pa hronološki. [U]
+- [x] **Citiranje autor–godina**: „Cite references in the text by name and year in parentheses“, npr. (Thompson 1990). [U] Zato `main.tex` koristi `sn-basic` sa `\citep`/`\citet`. (provera 20. 12. 2026).
+- [x] **Spisak sadrži samo citirane radove**, po prezimenu prvog autora, pa hronološki. [U] (provera 20. 12. 2026): BibTeX ispisuje samo citirane unose (94 od 95 u `refs.bib`), abecedno po prvom autoru.
 - [x] **DOI** kao pun link gde postoji. [U] 19. 12. 2026: 84 od 94 citirana rada imaju DOI; bez njega su dva softverska paketa, radovi sa NeurIPS-a, ICLR-a i MS MARCO radionice, CUAD i Holm (1979).
-- [ ] **Nazivi časopisa** skraćeni po ISSN LTWA, ili puni naziv ako nisi siguran. [U]
+- [x] **Nazivi časopisa** skraćeni po ISSN LTWA, ili puni naziv ako nisi siguran. [U] (provera 20. 12. 2026): svuda puni nazivi časopisa i zbornika.
 
 ## 8. Slike i tabele
 
-- [ ] **Vektorske slike**: „For vector graphics, the preferred format is EPS“. Fontovi moraju biti ugrađeni; za slova se koristi Helvetica ili Arial. Rasterske slike imaju bar 300 dpi (halftone), 600 (kombinovane) ili 1200 (linijske). [U] Proveriti da li se prima i PDF iz matplotliba, ili ga pretvoriti u EPS.
+- [x] **Vektorske slike**: „For vector graphics, the preferred format is EPS“. Fontovi moraju biti ugrađeni; za slova se koristi Helvetica ili Arial. Rasterske slike imaju bar 300 dpi (halftone), 600 (kombinovane) ili 1200 (linijske). [U] Proveriti da li se prima i PDF iz matplotliba, ili ga pretvoriti u EPS. (provera 20. 12. 2026): šablon kaže da se za PDFLaTeX koriste PDF/JPG/PNG slike, a EPS samo za LaTeX (`sn-template`, `sn-article.tex`), pa ostaju vektorski PDF sa ugrađenim fontovima (Liberation Sans, metrika Arial-a).
   - 19. 12. 2026: svih 8 slika je vektorski PDF sa ugrađenim fontom Liberation Sans (iste širine slova kao Arial); `journal_tables` ih crta tako od v28. EPS je „preferred“, ne obavezan, a šablon se prevodi sa pdflatex-om, koji EPS ne čita; ostaje PDF dok urednik ne traži drugo.
-- [ ] **Naslov i opis slike** nisu u samoj slici. Opis počinje sa **Fig.** i brojem, bez tačke posle broja i na kraju opisa. Delovi slike se označavaju malim slovima. [U]
+- [x] **Naslov i opis slike** nisu u samoj slici. Opis počinje sa **Fig.** i brojem, bez tačke posle broja i na kraju opisa. Delovi slike se označavaju malim slovima. [U] (provera 20. 12. 2026): klasa piše „Fig. 1“ bez tačke posle broja; tačka na kraju opisa uklonjena je iz svih 8 opisa.
 - [ ] **Veličina slika**: „size figures to fit in the column width“. Za velike časopise 84 ili 174 mm, za male 119 mm širine i najviše 195 mm visine. [U] Format ovog časopisa nije naveden: **NIJE POTVRĐENO**.
 - [ ] **Pristupačnost**: opisni naslovi slika, boja uz šare, kontrast slova bar 4,5:1. Tekst ne sme da se oslanja na boju ako se slika štampa crno-belo. [U]
-- [ ] **Tabele** su numerisane arapskim brojevima i citirane redom, svaka sa naslovom. Prave se kao tabele u tekstu, ne kao slike. [U] Tabele iz `paper_tables` su LaTeX tabele, pa ovo važi.
-- [ ] **Dodatni materijal** se označava kao „Online Resource“; tekst kao PDF, tabele kao .csv ili .xlsx. [U]
+- [~] **Tabele** su numerisane arapskim brojevima i citirane redom, svaka sa naslovom. Prave se kao tabele u tekstu, ne kao slike. [U] Tabele iz `paper_tables` su LaTeX tabele, pa ovo važi. (provera 20. 12. 2026): u glavnom tekstu su sve tabele i slike citirane, i to redom (ispravljeno: tabela iz diskusije više se ne citira unapred u metodama i rezultatima, tabela pravnog rerankera ne pre tabele candidate recall-a, a tabele priloga F i K dobile su rečenicu koja ih citira). U prilozima je ostalo 18 inverzija, npr. tabelu L17 tekst citira pre L15, jer ih glavni tekst navodi po potrebi; ispravka bi tražila premeštanje tabela unutar priloga.
+- [x] **Dodatni materijal** se označava kao „Online Resource“; tekst kao PDF, tabele kao .csv ili .xlsx. [U] (provera 20. 12. 2026): nema ga; prilozi su deo rada.
 
 ## 9. Ostalo
 
 - [ ] **Model objavljivanja** je hibridni; uz Open Choice autorska prava ostaju autoru. [U][S]
 - [ ] **Plagijat**: časopis može da proveri preklapanje softverom [U]. Pazi na tekst preuzet iz ICIST radova.
-- [ ] **Brojevi u radu** dolaze samo iz tabela generisanih iz `runs/` (CLAUDE.md, kontrolna lista plana).
+- [x] **Brojevi u radu** dolaze samo iz tabela generisanih iz `runs/` (CLAUDE.md, kontrolna lista plana). (provera 20. 12. 2026): svi brojevi idu kroz `\res`; prevod nema nijedan `??ključ??`.
 
 ## 10. Prevođenje
 

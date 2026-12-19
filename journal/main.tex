@@ -323,6 +323,8 @@ Table~\ref{tab:app-scope} gives $\Runique$ at $B = 2500$ before reranking in bot
 \clearpage
 \section{Splitter comparisons with intervals}\label{app:intervals}
 
+Table~\ref{tab:app-intervals} gives the comparisons that Table~\ref{tab:res-splitters} summarises, with their intervals and Holm-adjusted $p$-values.
+
 \begin{table}[htbp]
 \caption{Each splitter minus fixed windows, $\Runique$ at $B = 2500$, first stage: mean paired difference (* significant after Holm), 95\% document-level bootstrap interval and Holm-adjusted $p$-value (sign-flip test with 100{,}000 permutations).}
 \label{tab:app-intervals}
@@ -380,6 +382,8 @@ Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the r
 
 \clearpage
 \section{Reranker lift from deep candidates}\label{app:lift}
+
+Table~\ref{tab:app-lift} gives the lift for every collection, splitter and first stage (Section~\ref{sec:res-reranker}).
 
 \begin{table}[htbp]
 \caption{Share of reranked $\Runique$ covered only by passages whose first-stage rank was 11 to 50, per collection, splitter and first stage, at $k = 5$, $k = 10$ and $B = 2500$.}
