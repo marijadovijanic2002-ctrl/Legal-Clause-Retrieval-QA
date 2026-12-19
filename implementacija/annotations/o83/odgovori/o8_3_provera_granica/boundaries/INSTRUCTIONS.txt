@@ -1,0 +1,7 @@
+Each file is a document with a token ⟦B:kind⟧ at every clause boundary the
+parser found (kind: article, section, numbered, enumerated, definition, ...).
+
+- Delete the token of a wrong boundary.
+- Type ⟦+⟧ where a boundary is missing, before the first character of the
+  clause it starts.
+- Change nothing else: the check fails if the text outside the tokens changed.
