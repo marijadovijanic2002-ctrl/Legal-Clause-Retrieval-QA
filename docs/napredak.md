@@ -20,7 +20,7 @@ Poslednja provera: 19. 12. 2026. Isto stanje je na grafu na strani 3 plana i u [
 | O6 | Standardne IR metrike | Janko i Matija | Gotovo |
 | O7 | Moderni modeli | Janko i Matija | U toku: prvi stepen gotov (`o7-corpus`, `o7-doc`); rerank sa `bge-reranker-v2-m3` u toku; korak 4 nije počeo |
 | O9 | Legal SBERT, 2×2 | Marija | Gotovo: evaluacija na test dokumentima i analiza 2×2 u časopisu (odeljak 6.3, `tab:res-2x2`, prilog `app:o9`) |
-| O10 | Pravni reranker | Janko i Matija | U toku: trening, pet sistema i O9 enkoderi gotovi, rezultat u časopisu; ostaju modeli iz O7 |
+| O10 | Pravni reranker | Janko i Matija | U toku: trening, pet sistema i O9 enkoderi gotovi, rezultat u časopisu; modeli iz O7 se računaju (`runs/o10-o7-minilm-seed*`) |
 | A3 | Definicije i upućivanja | Janko i Matija | Pun run i statistika gotovi; dobitak je artefakt preambule, čeka odluku o stop-listi |
 | A1 | Pravna tipologija spanova | Janko i Matija | Glavna anotacija, pokrivenost po tipu i test za kvalifikacije gotovi (hipoteza nije potvrđena na nivou spana); čeka kappa sa pravnikom (A4) |
 | A2 | Analiza po CUAD kategorijama | Janko i Matija | Izračunato; čeka pravno tumačenje |
@@ -112,7 +112,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### O10 · Pravno prilagođen reranker
 - [x] 1. Isti parovi i podela kao O9 (47.295 parova, `src/training/rerank_train.py`).
 - [x] 2. Fino podešavanje ms-marco-MiniLM-L-6-v2, seedovi 42–44 (`models/legal_reranker/split/`); dev R_unique@5 0,41 → 0,556.
-- [~] 3. Isti top-50 kandidata: svih pet sistema gotovo (`runs/o10-minilm-seed*`). O9 deo gotov (18. 12. 2026): `scripts/o10_o9.sh`, `configs/legal_reranker_o9.yaml`, runovi `runs/o10-o9-minilm-seed{42,43,44}` (logovani top-50 iz `runs/o9-eval-corpus` i `runs/o9-eval-doc`, struct_a, svi O9 prvi stepeni); ključevi `o10o9-*` i tabela `appendix_o10_o9` (`runs/journal-tables-v11`), tekst u `results.tex` (`sec:res-2x2`), `discussion.tex`, `limitations.tex`, `methods.tex`, zaključak i prilog u `main.tex`. Modeli iz O7 čekaju O7.
+- [~] 3. Isti top-50 kandidata: svih pet sistema gotovo (`runs/o10-minilm-seed*`). O9 deo gotov (18. 12. 2026): `scripts/o10_o9.sh`, `configs/legal_reranker_o9.yaml`, runovi `runs/o10-o9-minilm-seed{42,43,44}` (logovani top-50 iz `runs/o9-eval-corpus` i `runs/o9-eval-doc`, struct_a, svi O9 prvi stepeni); ključevi `o10o9-*` i tabela `appendix_o10_o9` (`runs/journal-tables-v11`), tekst u `results.tex` (`sec:res-2x2`), `discussion.tex`, `limitations.tex`, `methods.tex`, zaključak i prilog u `main.tex`. Modeli iz O7, u toku (pokrenuto 19. 12. 2026 u 11:10): `scripts/o10_o7.sh` (tmux `o10o7`, pregled `runs/o10-o7.log`, po seedu `runs/o10-o7-compare-seed<s>.log`) → `runs/o10-o7-minilm-seed{42,43,44}`; šest retrievera iz O7 (BGE, E5, GTE, sami i u hibridu sa BM25), logovani top-50 iz `runs/o7-corpus` (LegalBench-RAG) i `runs/o7-doc` (CUAD), samo test dokumenti, 100.000 permutacija. Traži samo prvi stepen O7, ne i BGE rerank runove. Rezultat još nije u časopisu.
 - [x] 4. Poređenje tri stanja (none/msmarco/legal) sa intervalima i Holm-om, po seedu; u časopisu tabela `results_legal_reranker` i prilog.
 - [x] 4a. Isto poređenje za P_unique pri B = 2500 (iz `stats_comparisons.csv` O10 runova, bez novog računanja): ključevi `o10pu-*`, tabela `appendix_legal_reranker_punique` (`runs/journal-tables-v8`), tekst u `results.tex`. Isti obrazac kao R_unique.
 
