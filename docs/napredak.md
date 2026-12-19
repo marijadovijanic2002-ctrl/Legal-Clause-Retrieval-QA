@@ -4,7 +4,7 @@ Lista pod-koraka iz [updated_plan.pdf](updated_plan.pdf), sa stanjem. Posle svak
 
 Oznake: `[x]` gotovo, `[ ]` nije počelo, `[~]` u toku ili delimično, `[-]` izostavljeno (sa razlogom).
 
-Poslednja provera: 18. 12. 2026.
+Poslednja provera: 19. 12. 2026. Isto stanje je na grafu na strani 3 plana i u [graf_stanje.png](graf_stanje.png): sivo sa kvačicom je gotovo, plavo je u toku, bez oznake nije počelo.
 
 ## Pregled
 
@@ -15,12 +15,12 @@ Poslednja provera: 18. 12. 2026.
 | O3 | Statistika | Janko i Matija | Gotovo |
 | O4 | Candidate recall pre reranka | Janko i Matija | Gotovo |
 | O8 | Chunking po strukturi | Matija | Gotovo za rad 2; korak 3 ide u časopis |
-| I2 | Rad 2 za ICIST 2027 | Janko, Matija i Dražen | Gotovo: `icist_2/` (`paper2.pdf`) |
+| I2 | Rad 2 za ICIST 2027 | Janko, Matija i Dražen | Napisan: `icist_2/` (`paper2.pdf`); nije poslat |
 | O5 | Veći uzorak i pod-skupovi | Janko i Matija | Gotovo |
 | O6 | Standardne IR metrike | Janko i Matija | Gotovo |
-| O7 | Moderni modeli | Janko i Matija | U toku: podrška za modele i smoke test |
+| O7 | Moderni modeli | Janko i Matija | U toku: prvi stepen gotov (`o7-corpus`, `o7-doc`); rerank sa `bge-reranker-v2-m3` u toku; korak 4 nije počeo |
 | O9 | Legal SBERT, 2×2 | Marija | Gotovo: evaluacija na test dokumentima i analiza 2×2 u časopisu (odeljak 6.3, `tab:res-2x2`, prilog `app:o9`) |
-| O10 | Pravni reranker | Janko i Matija | Čeka O9 |
+| O10 | Pravni reranker | Janko i Matija | U toku: trening, pet sistema i O9 enkoderi gotovi, rezultat u časopisu; ostaju modeli iz O7 |
 | A3 | Definicije i upućivanja | Janko i Matija | Pun run i statistika gotovi; dobitak je artefakt preambule, čeka odluku o stop-listi |
 | A1 | Pravna tipologija spanova | Janko i Matija | Glavna anotacija, pokrivenost po tipu i test za kvalifikacije gotovi (hipoteza nije potvrđena na nivou spana); čeka kappa sa pravnikom (A4) |
 | A2 | Analiza po CUAD kategorijama | Janko i Matija | Izračunato; čeka pravno tumačenje |
@@ -29,10 +29,10 @@ Poslednja provera: 18. 12. 2026.
 | O12 | Novi srodni radovi | Janko i Dražen | Nacrt gotov; tim proverava |
 | A5 | Pozicioniranje u AI and Law | Janko i Dražen | Skoro gotovo: 1–3 urađeni, 4 čeka konačne rezultate |
 | A6 | Vodič za praksu | Matija i Dražen | Nacrt iz gotovih rezultata (tabela `tab:disc-guide`); redovi za O7, O9, A4 čekaju |
-| A7 | Šta propust znači pravno | Janko i Dražen | Čeka A4, O11 |
-| A8 | Ograničenja i etika | Matija i Dražen | Nije počelo |
+| A7 | Šta propust znači pravno | Janko i Dražen | Nacrt tabele (7 primera) u časopisu; čeka pravnika (A4) i O11 |
+| A8 | Ograničenja i etika | Matija i Dražen | U toku: odeljak napisan (`journal/sections/limitations.tex`); 9 mesta `\todo` čeka A4, A1, O8.3, O7, O10 i O13 |
 | O13 | Reproduktivnost | Janko i Matija | Korak 5 gotov; objava čeka kraj |
-| A9 | Format i izjave | Matija i Dražen | Nije počelo |
+| A9 | Format i izjave | Matija i Dražen | U toku: šablon i provera uputstava gotovi, sažetak i ključne reči u nacrtu; izjave i ostalo na kraju |
 | A10 | Propratno pismo i slanje | Janko, Matija i Dražen | Čeka A5–A9, O13 |
 
 Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
@@ -127,7 +127,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 - [x] 1. Šema tipova sa definicijama i primerima: `annotations/a1/smernice.md` (verzija 0.2 posle pilota). U časopisu: smernice v0.2 na engleskom u Prilogu `app:typology` (`journal/main.tex`), sa po jednim primerom po tipu iz pilota, izabranim pravilom, ne ručno (`python -m src.annotation.guideline_examples` → `journal/tables/appendix_a1_examples.tex`, log `runs/a1-guideline-examples.log`).
 - [x] 2. Uzorak 500 spanova (`annotations/a1/sample.csv`, `src/annotation/span_types.py sample`, seed 2027): samostalni CUAD 5 × 41 kategorija, LBR pod-skupovi bar 40, ostatak po korenu broja upita.
 - [x] 3. Pilot (18. 12. 2026): dva anotatora nezavisno, prosečna kappa 0,956 (po tipu 0,878–1,000), tačno poklapanje 84% (`annotations/a1/kappa_pilot.csv`). 8 neslaganja rešeno dogovorom (`annotations/a1/neslaganja_pilot_odluke.xlsx`); konačne oznake `annotations/a1/pilot_konacno.csv`; smernice v0.2 sa pravilima 14–21. Izmene v0.1 → v0.2 i koje neslaganje je dalo koje pravilo opisane u `journal/sections/data.tex` (paragraf „Changes to the guidelines after the pilot“). Podela tipova na opšta pravila i kvalifikacije još nije fiksirana (predlog u `neslaganja_pilot_odluke.xlsx`, list „Predlozi za v0.2“; TODO u `data.tex` ostaje).
-- [~] 4. Paketi `A1_glavna_anotacija.zip` (450) i `Pravnik.zip` (100) u korenu, sa smernicama v0.2; spajanje: `span_types merge`.
+- [~] 4. Glavna anotacija (450) vraćena 18. 12. 2026: `annotations/a1/odgovori/glavna_anotacija.xlsx`. Pravnikov podskup (100) nije vraćen: paket `Pravnik.zip` je u korenu i čeka pravnika (A4, korak 2); spajanje: `span_types merge`.
 - [-] 5. Predanotacija: ne radi se, sve oznake rade ljudi (odluka 18. 12. 2026).
 - [x] 6. Pokrivenost po tipu spana (18. 12. 2026): `python -m src.annotation.type_coverage` → `implementacija/runs/a1-span-types/` (log `runs/a1-span-types.log`): R_unique spana i P_unique upita po svakom od 8 tipova (višestruke oznake), ponderisano i sa jednakim težinama, svi splitteri, retrieveri, rerank i dubine, bootstrap po dokumentima; dodatno (nije utvrđeno unapred) efekti reranka i A − fiksni po tipu pri B = 2500, Holm preko 8 tipova × 5 retrievera (`type_effects.csv`). Pokrivenost se malo razlikuje po tipu; rerank posle MPNet-a na LBR-u gubi sve tipove (značajno 6 od 8 tipova sa fiksnim prozorima). U časopisu: slika `figure_span_types`, tabela `tab:app-a1-types`, ključevi `a1t-*` (`journal_tables`, v9).
 - [x] 7. Test hipoteze o izuzecima i uslovima: utvrđen unapred (odluka tima 18. 12. 2026, `implementacija/annotations/a1/grupisanje_odluke.xlsx`, smernice v0.3 odeljak „Analiza“, `journal/sections/methods.tex` „Test for qualifications“). Pokrenut na glavnoj anotaciji (`python -m src.annotation.qualification_test analyze` → `runs/a1-qualification/`): nijedan od 30 kontrasta nije značajan posle Holma (ni sa jednakim težinama; u tercilima dužine 1 od 180), najveći kontrasti su pozitivni (rerank posle MPNet-a više gubi opšta pravila). Hipoteza nije potvrđena na nivou spana; ograničenje: većina kvalifikacija je u istom spanu kao pravilo (CUAD 113 od 121). Pouzdanost: drugo nezavisno označavanje 50 spanova pre usaglašavanja, kappa za 4 grupe 0,871 (94% slaganja), prosečna kappa po tipu 0,899 (`runs/a1-qualification/reliability*.csv`, `annotations/a1/kappa_glavna_50.csv`). U časopisu: `results.tex` (`sec:res-types`, tabela `tab:res-a1-test`), prilog `app:a1`, `data.tex`, diskusija, zaključak i uvod; ključevi `a1q-*`, `a1-kappa-main-*`, `a1-main-*` (`journal_tables` v9).
@@ -176,6 +176,7 @@ Kritični put: O1 → O2 → O3 → O9 → O10 → A4 → M → A6 → A10.
 ### A8 · Ograničenja i etika
 - [x] 1. Ograničenja (jezik, uzorak, poverljivost, lažna sigurnost): `journal/sections/limitations.tex`. Udeo upita sa R_unique = 0 kod preporučene konfiguracije: `python -m src.eval.zero_coverage` → `runs/zero-coverage/` (log `runs/zero-coverage.log`). Osetljivost na ponovljena pitanja: `python -m src.eval.question_clusters` → `runs/question-clusters/` (log `runs/question-clusters.log`), u `methods.tex` i prilogu `app:question-clusters`; na CUAD-u rerank posle MPNet i BM25+MPNet više nije značajan (CLAUDE.md, Odluke). Distraktori i dužine: `python -m src.eval.dataset_counts --out ...` → `runs/paper2-corpus/dataset_counts_lengths.csv`. Po izvoru pri B ∈ {500, 2500, 5000}: `runs/paper2-corpus/tables-perm100k-subsets-budgets/`, prilog `app:subsets-budgets`. Tabele i ključevi: `runs/journal-tables-v7`.
 - [x] 2. Sistem nije pravni savet; ne meri se tačnost odgovora: `journal/sections/limitations.tex` (Not legal advice, What is not measured).
+- [~] Otvoreno u odeljku: 9 mesta `\todo` u `limitations.tex`, koja čekaju druge korake: A4 (korelacija ocena sa R_unique, broj i jurisdikcija stručnjaka, uloga pravnika), A1 i A4 (uzorak i slaganje), O8.3 (preciznost i odziv granica), O7 (hardver i vreme po upitu), O7 i O10 (ponavljanje ablacije šablona), O13 (licence). Zato je korak na grafu u toku.
 
 ### O13 · Reproduktivnost
 - [ ] 1. Javni repozitorijum sa runovima i skriptama.

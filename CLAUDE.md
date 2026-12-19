@@ -161,7 +161,13 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Rad 2 u Limitations kaže da granice nisu ručno proverene i da je to ostavljeno za dalji rad. `icist_2/paper2.pdf` treba ponovo prevesti u Overleaf-u.
   - U planu su izmenjeni struktura rada 2, tabela rizika rada 2, korak 3 u O8 i korak 4 u A3.
 - **`docs/updated_plan.pdf` se pravi izmenom originalnog PDF-a (18. 12. 2026),** da izgled ostane isti: tekst se menja u samim stranama, fontovima iz dokumenta. Skripte i slika grafa su u `implementacija/runs/updated_plan_tools/` (van gita; traže PyMuPDF), log je `runs/updated_plan.log`. Original `docs/plan_istrazivanja.pdf` se ne menja.
-  - Na grafu (strana 3) su zasenčeni urađeni koraci, stanje 18. 12. 2026: 0, O1, O2, O3, O4, O8 i O5. O5 je zasenčen jer je njegov uslov „Gotovo kada“ ispunjen runovima na celom skupu. I2 nije zasenčen, jer rad 2 nije poslat. Ista slika je i u `docs/graf_stanje.png`; pravi je `shade.py` iz istog foldera sa skriptama.
+  - Graf (strana 3) prikazuje stanje koraka; datum stanja piše u legendi na slici. Stanje 19. 12. 2026:
+    - Gotovo (sivo, zelena kvačica): 0, O1, O2, O3, O4, O8, O5, O6 i O9.
+    - U toku (plavo, plavi polukrug): I2, O7, O10, A3, A1, A2, O11, O12, A5, A6, A7, A8, A9 i O13.
+    - Nije počelo (bez oznake, boja težine): A4, M i A10.
+    - Pravilo: korak je gotov kada je uslov „Gotovo kada“ ispunjen i svi pod-koraci u `docs/napredak.md` su zatvoreni (`[x]`, `[-]` ili odlukom prebačeni u drugi korak); u toku je kada je bar jedan pod-korak urađen ili započet. Zato su u toku i I2 (rad napisan, nije poslat), O10 (ostaju modeli iz O7), A1 (ostaje pravnikovih 100 spanova), O12 (nacrt gotov, tim proverava) i A8 (odeljak napisan, ostala mesta `\todo`).
+    - Plava boja prekriva boju težine čvora; tekst čvora ostaje crn. Prethodno stanje (18. 12. 2026) imalo je samo sive korake: 0, O1, O2, O3, O4, O8 i O5.
+    - Ista slika je i u `docs/graf_stanje.png`. Pravi je `shade.py` iz foldera sa skriptama (skupovi `DONE` i `IN_PROGRESS`, datum `STATE_DATE`), a zatim `build.py <izlaz.pdf>` ugrađuje `graph_done.png` u PDF; verzije od 18. 12. su `shade_2026-12-18.py` i `graph_done_2026-12-18.png`. Posle izmene proveriti da su ostale strane iste piksel po piksel.
 - **README u korenu repozitorijuma (18. 12. 2026).** `README.md` se ne piše ručno: tekst je u `docs/README.template.md`, a `python -m src.eval.readme` upisuje brojeve iz `numbers.tex` oba rada (`{{1:kljuc}}`, `{{2:kljuc}}`), tabele iz `runs/paper-tables/main/` (`{{table:ime.md}}`) i kopira slike iz `runs/` u `docs/figures/`. Nepoznat ključ prekida skriptu. Log je `runs/readme.log`. Posle svake izmene brojeva u radovima pokrenuti ponovo.
 - **O8, parser na LegalBench-RAG-u (17. 12. 2026):**
   - Svih 95 ContractNLI ugovora pišu odredbu po redu, bez praznih redova. Granica posle praznog reda tu ne postoji, pa 66 od 95 dokumenata nije imalo nijednu granicu i `struct_b` je vraćao ceo NDA.
