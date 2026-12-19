@@ -1,0 +1,17 @@
+\begin{tabular}{llrrrlrr}
+\toprule
+model & role & param. (M) & dim. & tokens & licence & ms LBR & ms CUAD \\
+\midrule
+MPNet & encoder & 109 & 768 & 384 & Apache-2.0 & 25.4 & 24.8 \\
+LEGAL-BERT & encoder & 109 & 768 & 512 & CC BY-SA 4.0 & 25.3 & 24.6 \\
+BGE & encoder & 109 & 768 & 512 & MIT & 40.7 & 29.3 \\
+E5 & encoder & 109 & 768 & 512 & MIT & 42.9 & 28.9 \\
+GTE & encoder & 109 & 768 & 512 & MIT & 42.8 & 32.5 \\
+(b) BERT, trained & encoder & 109 & 768 & 256 & Apache-2.0 & -- & -- \\
+(d) Legal SBERT & encoder & 109 & 768 & 256 & CC BY-SA 4.0 & -- & -- \\
+(e) MPNet, trained & encoder & 109 & 768 & 256 & Apache-2.0 & -- & -- \\
+MiniLM & reranker & 23 & -- & 512 & Apache-2.0 & 18.5 & 17.1 \\
+bge-reranker-v2-m3 & reranker & 568 & -- & 512 & Apache-2.0 & -- & -- \\
+legal reranker & reranker & 23 & -- & 512 & Apache-2.0 & -- & -- \\
+\bottomrule
+\end{tabular}

@@ -1504,3 +1504,185 @@ def test_a3dc_keys_and_table(tmp_path):
     t = jt.a3dc_table(m)
     assert list(t["judged"]) == ["10", "5"] and list(t["wrong"]) == ["0", "0"] and list(t["partly"]) == ["1", "1"]
     assert jt.read_a3dc(tmp_path / "missing") is None
+
+
+# --- O7 -------------------------------------------------------------------------------------------
+
+O7_DS_RUN = {"legalbenchrag": "corpus", "cuad": "doc"}
+
+
+def o7_level_value(ds, retriever, chunking, rerank, cut="chars"):
+    """Deterministic levels: E5 best with A on both collections, MPNet best otherwise."""
+    base = {"bm25": 0.05, "dense_generic": 0.30, "dense_legalbert": 0.02, "hybrid_generic": 0.15,
+            "hybrid_legalbert": 0.04, "dense_bge": 0.25, "dense_e5": 0.28, "dense_gte": 0.27,
+            "hybrid_bge": 0.12, "hybrid_e5": 0.13, "hybrid_gte": 0.11}[retriever]
+    if retriever == "dense_e5" and chunking == "struct_a":
+        base = 0.35
+    shift = 0.01 * jt.CHUNKINGS.index(chunking) + (0.1 if ds == "cuad" else 0.0) - (0.05 if rerank else 0.0)
+    return base + shift + (0.2 if cut == "k" else 0.0)
+
+
+def o7_stat(family, ds, chunking, retriever, rerank, baseline, variant, diff, significant=True):
+    return {"family": family, "dataset": ds, "chunking": chunking, "retriever": retriever, "rerank": rerank,
+            "cut": "chars", "depth": 2500, "baseline": baseline, "variant": variant, "metric": "recall_unique",
+            "n_queries": 10, "n_docs": 5, "mean_diff": diff, "ci_low": diff - 0.01, "ci_high": diff + 0.01,
+            "n_better": 1, "n_worse": 1, "n_ties": 8, "p_value": 0.001, "p_exact": False,
+            "p_holm": 0.01 if significant else 0.5, "holm_m": 3300, "significant": significant}
+
+
+def o7_run(root, ds, change=0.0):
+    run = root / f"o7-{O7_DS_RUN[ds]}"
+    (run / "tables").mkdir(parents=True)
+    (run / "tables-perm100k").mkdir()
+    rows = []
+    for c in jt.CHUNKINGS:
+        for r in jt.O7_ALL_NAMES:
+            for rr in (False, True):
+                for cut, depth in (("chars", 2500), ("k", 10)):
+                    v = o7_level_value(ds, r, c, rr, cut) + (change if r == "bm25" else 0.0)
+                    rows.append({"dataset": ds, "chunking": c, "retriever": r, "rerank": rr, "cut": cut, "depth": depth,
+                                 "n_queries": 10, "precision": v / 2, "recall": v, "precision_unique": v / 2,
+                                 "recall_unique": v})
+    pd.DataFrame(rows).to_csv(run / "tables" / "summary.csv", index=False)
+    stats = []
+    for c in jt.CHUNKINGS:
+        for rr in ("False", "True"):
+            for r in jt.O7_RETRIEVER_NAMES:
+                for ref in jt.O7_REFS:
+                    d = o7_level_value(ds, r, c, rr == "True") - o7_level_value(ds, ref, c, rr == "True")
+                    if r == "dense_gte" and ref == "dense_generic":  # stored the other way round
+                        stats.append(o7_stat("retriever", ds, c, "", rr, r, ref, -d))
+                    else:
+                        stats.append(o7_stat("retriever", ds, c, "", rr, ref, r, d, significant=abs(d) > 0.02))
+        for r in jt.O7_RETRIEVER_NAMES:
+            stats.append(o7_stat("rerank", ds, c, r, "", "False", "True", -0.05 if ds == "legalbenchrag" else 0.04))
+    for r in jt.O7_RETRIEVER_NAMES:
+        for v in jt.O7_SPLITTER_VARIANTS:
+            stats.append(o7_stat("chunking", ds, "", r, "False", "naive", v, 0.03 if v == "struct_a" else -0.01, v == "struct_a"))
+    pd.DataFrame(stats).to_csv(run / "tables-perm100k" / "stats_comparisons.csv", index=False)
+    (run / "candidates").mkdir()
+    for r in jt.O7_ALL_NAMES:
+        with open(run / "candidates" / f"{ds}__struct_a__{r}.jsonl", "w", encoding="utf-8") as f:
+            for i, ms in enumerate((10.0, 20.0)):
+                f.write(f'{{"dataset": "{ds}", "query_id": "q{i}", "candidates": [{{"rank": 1, "rerank_score": 1.0}}, '
+                        f'{{"rank": 2, "rerank_score": 1.0}}, {{"rank": 3, "rerank_score": 0.5}}], '
+                        f'"first_stage_ms": {ms}, "rerank_ms": {ms / 2 if r in jt.RETRIEVER_NAMES else ms}}}\n')
+    return run
+
+
+def o7_main_run(root, ds):
+    """The main run of the dataset: the five established first stages only, same levels."""
+    run = root / f"main-{ds}"
+    (run / "tables").mkdir(parents=True)
+    s = pd.read_csv(root / f"o7-{O7_DS_RUN[ds]}" / "tables" / "summary.csv")
+    s[s["retriever"].isin(list(jt.RETRIEVER_NAMES))].to_csv(run / "tables" / "summary.csv", index=False)
+    return run
+
+
+@pytest.fixture
+def o7_setup(tmp_path):
+    runs = {ds: o7_run(tmp_path, ds) for ds in O7_DS_RUN}
+    mains = {ds: o7_main_run(tmp_path, ds) for ds in O7_DS_RUN}
+    return runs, mains
+
+
+def test_o7_pair_orients_reversed_comparisons(o7_setup):
+    runs, _ = o7_setup
+    o7 = jt.read_o7(runs)
+    p = jt.o7_pair(o7["stats"], "cuad", "naive", False, "dense_generic", "dense_gte")
+    assert p["diff"] == pytest.approx(0.27 - 0.30)
+    assert p["lo"] == pytest.approx(p["diff"] - 0.01) and p["hi"] == pytest.approx(p["diff"] + 0.01)
+
+
+def test_o7_numbers_levels_best_and_counts(o7_setup):
+    runs, mains = o7_setup
+    o7 = jt.read_o7(runs)
+    assert jt.o7_check(o7, mains) == 0.0
+    n = jt.o7_numbers(o7).values
+    assert n["o7-lbr-e5-a-norr"] == "0.370" and n["o7-cuad-mpnet-fixed-rr"] == "0.350"
+    assert n["o7-lbr-a-norr-best"] == "E5" and n["o7-lbr-fixed-norr-best"] == "MPNet"
+    assert n["o7-lbr-mpnet-nbest-norr"] == "4" and n["o7-lbr-new-nbest-norr"] == "1"
+    assert n["o7-cuad-best-config"] == "A, E5"
+    # E5 minus MPNet: +0.05 with A, -0.02 elsewhere (not significant at |d| <= 0.02)
+    assert n["o7-lbr-e5-vsmpnet-a-norr-diff"] == "+0.050"
+    assert (n["o7-lbr-e5-vsmpnet-norr-npos"], n["o7-lbr-e5-vsmpnet-norr-nsigpos"], n["o7-lbr-e5-vsmpnet-norr-nsigneg"]) == ("1", "1", "0")
+    assert n["o7-lbr-new-vsmpnet-norr-n"] == "30" and n["o7-lbr-dense-vsmpnet-norr-n"] == "15"
+    assert n["o7-lbr-new-rreffect-nsigneg"] == "30" and n["o7-cuad-new-rreffect-nsigpos"] == "30"
+    assert n["o7-cuad-new-afixed-nsigpos"] == "6" and n["o7-cuad-new-bfixed-nneg"] == "6"
+    assert n["o7-lbr-holm-m-retriever"] == "3,300"
+    t = jt.o7_levels_table(o7)
+    assert len(t) == 22 and t[(t["dataset"] == "LBR") & (t["first stage"] == "E5")]["A"].iloc[0] == r"\textbf{0.370}"
+    assert len(jt.o7_vs_table(o7)) == 24 and len(jt.o7_rerank_table(o7)) == 12
+
+
+def test_o7_check_refuses_changed_established_first_stages(tmp_path):
+    runs = {ds: o7_run(tmp_path, ds, change=0.001 if ds == "cuad" else 0.0) for ds in O7_DS_RUN}
+    mains = {"legalbenchrag": o7_main_run(tmp_path, "legalbenchrag")}
+    run = tmp_path / "main-cuad"
+    (run / "tables").mkdir(parents=True)
+    s = pd.read_csv(runs["cuad"] / "tables" / "summary.csv")
+    s = s[s["retriever"].isin(list(jt.RETRIEVER_NAMES))].copy()
+    s.loc[s["retriever"] == "bm25", "recall_unique"] -= 0.001
+    s.to_csv(run / "tables" / "summary.csv", index=False)
+    mains["cuad"] = run
+    with pytest.raises(ValueError, match="differ from the main runs"):
+        jt.o7_check(jt.read_o7(runs), mains)
+
+
+def test_o7_times_sizes_and_models_table(o7_setup, tmp_path):
+    runs, _ = o7_setup
+    t = jt.o7_times(runs, None, log=lambda m: None)
+    assert t["first_stage_ms"].eq(15.0).all() and t["bge_ms"].isna().all()
+    n = jt.o7_time_numbers(t).values
+    assert n["o7-ms-per-query-lbr-bge"] == "15.0"
+    assert (n["o7-ms-rerank-cuad-minilm-est"], n["o7-ms-rerank-cuad-minilm-new"]) == ("7.5", "15.0")
+    assert "o7-ms-rerank-cuad-bge-new" not in n
+    sizes = pd.DataFrame([{"slug": "bge", "role": "encoder", "name": "BAAI/bge-base-en-v1.5", "params": 109482240, "dim": 768, "max_tokens": 512},
+                          {"slug": "bgererank", "role": "reranker", "name": "BAAI/bge-reranker-v2-m3", "params": 567755777, "dim": None, "max_tokens": 512}])
+    s = jt.o7_size_numbers(sizes).values
+    assert (s["o7-params-bge"], s["o7-dim-bge"], s["o7-params-bgererank"]) == ("109", "768", "568")
+    assert "o7-dim-bgererank" not in s
+    m = jt.o7_models_table(sizes, t)
+    assert list(m["ms LBR"]) == ["15.0", "--"] and m["dim."].iloc[1] == "--" and m["model"].iloc[0] == "BGE"
+
+
+def o7_rerank_run(root, ds, complete=True):
+    run = root / f"o7-{O7_DS_RUN[ds]}-rerank"
+    (run / "tables-rerankers").mkdir(parents=True)
+    rows, summ = [], []
+    for c in jt.CHUNKINGS:
+        for r in jt.O7_ALL_NAMES:
+            for pair, (base, var) in jt.O7_RERANKER_PAIRS.items():
+                rows.append(o7_stat("rerank", ds, c, r, "", base, var, {"mn": -0.02, "bn": 0.03, "bm": 0.05}[pair]))
+            summ.append({"dataset": ds, "chunking": c, "retriever": r, "rerank": "bge", "cut": "chars", "depth": 2500,
+                         "n_queries": 10, "precision": 0.1, "recall": 0.4, "precision_unique": 0.1, "recall_unique": 0.4})
+    pd.DataFrame(rows).to_csv(run / "tables-rerankers" / "stats_comparisons.csv", index=False)
+    pd.DataFrame(summ).to_csv(run / "tables-rerankers" / "summary.csv", index=False)
+    if complete:
+        (run / "tables-rerankers" / "stats_settings.json").write_text("{}", encoding="utf-8")
+    (run / "candidates").mkdir()
+    for r in jt.O7_ALL_NAMES:
+        with open(run / "candidates" / f"{ds}__struct_a__{r}.jsonl", "w", encoding="utf-8") as f:
+            f.write(f'{{"dataset": "{ds}", "candidates": [{{"rank": 1, "rerank_score": -5.0}}, {{"rank": 2, "rerank_score": -5.0}}, '
+                    f'{{"rank": 3, "rerank_score": -5.0}}, {{"rank": 4, "rerank_score": -6.0}}], "first_stage_ms": 1.0, "rerank_ms": 40.0}}\n')
+    return run
+
+
+def test_o7_rerankers_wait_for_complete_runs(tmp_path):
+    rr = {ds: o7_rerank_run(tmp_path, ds, complete=(ds == "legalbenchrag")) for ds in O7_DS_RUN}
+    assert jt.read_o7_rerankers(rr) is None
+    (rr["cuad"] / "tables-rerankers" / "stats_settings.json").write_text("{}", encoding="utf-8")
+    got = jt.read_o7_rerankers(rr)
+    rows = jt.o7_reranker_rows(got)
+    assert len(rows) == 2 * 5 * 11 * 3
+    n = jt.o7_reranker_numbers(rows, got["summary"]).values
+    assert n["o7bge-lbr-bge-a-bm-diff"] == "+0.050" and n["o7bge-cuad-mpnet-c-bge"] == "0.400"
+    assert (n["o7bge-lbr-all-bn-n"], n["o7bge-lbr-est-mn-nsigneg"], n["o7bge-cuad-new-bm-nsigpos"]) == ("55", "25", "30")
+    assert len(jt.o7_reranker_table(rows)) == 2 * 11 * 2
+    tied, total = jt.o7_tie_share(rr, log=lambda m: None)
+    assert (tied, total) == (2 * 11 * 2, 2 * 11 * 4)
+
+
+def test_o7_main_options_are_optional_and_paired(tmp_path):
+    with pytest.raises(SystemExit):
+        jt.main(["--corpus", "x", "--doc", "y", "--out", str(tmp_path / "out"), "--o7-corpus", "runs/o7-corpus"])

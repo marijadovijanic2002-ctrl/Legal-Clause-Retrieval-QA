@@ -90,6 +90,26 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   (o10o7-<ds>[-<stage|splitter|dense|hyb>]-<mn|ln|lm>-<b2500|k10>-*), the same for
   P_unique (o10o7pu-*), and appendix_o10_o7 (the three pairwise differences at
   B = 2500). The held-out documents and queries must equal those of the O10 runs.
+- O7, the newer embedders and reranker (--o7-corpus runs/o7-corpus --o7-doc
+  runs/o7-doc: LegalBench-RAG from the corpus-scope run, CUAD from the
+  document-scope run, stats_* from --stats-dir; the five established first
+  stages are linked from the main runs and must have identical levels): keys
+  o7-<lbr|cuad>-<first stage>-<splitter>-<norr|rr>[-k10] (R_unique, all eleven
+  first stages, without and after MiniLM), the best first stage per splitter
+  and of all 110 configurations, each new first stage against MPNet and
+  BM25+MPNet (o7-<ds>-<stage>-vs<mpnet|hybmpnet>-<splitter>-<norr|rr>-diff/ci/p,
+  counts o7-<ds>-<stage|dense|hyb|new>-vs<ref>-<norr|rr>-*), the MiniLM effect
+  (-rreffect) and the splitters against fixed windows (-<rcts|a|b|c>fixed) for
+  the new first stages; tables results_o7_first_stage, appendix_o7_vs_mpnet and
+  appendix_o7_rerank. Times per query logged in the runs (variant A):
+  o7-ms-per-query-<ds>-<first stage>, o7-ms-rerank-<ds>-<minilm|bge>-*; with
+  --o7-models runs/o7-models (src.eval.model_sizes) o7-params-*, o7-dim-*,
+  o7-maxtok-* and methods_models (tab:models). With --o7-rerank-corpus and
+  --o7-rerank-doc, once both have tables-rerankers/stats_settings.json
+  (src.eval.reranker_compare: none, MiniLM, bge-reranker-v2-m3 on the same
+  top 50): keys o7bge-* and appendix_o7_rerankers, and with --o7-ties the share
+  of tied bge-reranker-v2-m3 scores (o7-bgererank-tie-share). Before that the
+  reranker part is skipped and logged.
 - O11, the error analysis (--o11-causes runs/o11-causes, src.eval.error_causes
   over the full error populations): keys o11-<lbr|cuad>[-<splitter>][-<stage>]-...
   for the relevant first-stage top-5 passages the reranker drops and keeps
@@ -3044,6 +3064,441 @@ def o10o7_numbers(rows: pd.DataFrame, seeds: list[int], metric: str = "R_unique"
     return n
 
 
+# --- O7: newer embedders and reranker (runs/o7-corpus, runs/o7-doc and their -rerank runs) ------------
+
+O7_ALL_NAMES = {**RETRIEVER_NAMES, **O7_RETRIEVER_NAMES}  # established first, then BGE, E5, GTE
+O7_ALL_SLUG = {**RETR_SLUG, **O7_RETR_SLUG}
+O7_REFS = {"dense_generic": "mpnet", "hybrid_generic": "hybmpnet"}  # the first stages new ones are compared with
+O7_RR = {False: "norr", True: "rr"}
+O7_SPLITTER_VARIANTS = ["rcts", "struct_a", "struct_b", "struct_c"]  # each against fixed windows
+O7_TIME_CHUNKING = "struct_a"  # times per query are means over the logs of variant A
+O7_RERANKER_PAIRS = {"mn": ("False", "minilm"), "bn": ("False", "bge"), "bm": ("minilm", "bge")}
+O7_RERANKER_LABEL = {"mn": "MiniLM $-$ none", "bn": "BGE $-$ none", "bm": "BGE $-$ MiniLM"}
+# Model rows of tab:models: slug in runs/o7-models/models.csv -> (name in the paper, licence on the
+# model card, first stage whose logged time is the model's, reranker whose logged time is the model's).
+O7_MODELS = {
+    "mpnet": ("MPNet", "Apache-2.0", "dense_generic", None),
+    "legalbert": ("LEGAL-BERT", "CC BY-SA 4.0", "dense_legalbert", None),
+    "bge": ("BGE", "MIT", "dense_bge", None),
+    "e5": ("E5", "MIT", "dense_e5", None),
+    "gte": ("GTE", "MIT", "dense_gte", None),
+    "o9b": ("(b) BERT, trained", "Apache-2.0", None, None),
+    "o9d": ("(d) Legal SBERT", "CC BY-SA 4.0", None, None),
+    "o9e": ("(e) MPNet, trained", "Apache-2.0", None, None),
+    "minilm": ("MiniLM", "Apache-2.0", None, "minilm"),
+    "bgererank": ("bge-reranker-v2-m3", "Apache-2.0", None, "bge"),
+    "legalrerank": ("legal reranker", "Apache-2.0", None, None),
+}
+_MS_RE = re.compile(r'"first_stage_ms": ([0-9.eE+-]+|null), "rerank_ms": ([0-9.eE+-]+|null)\}\s*$')
+
+
+def o7_runs_complete(run: Path) -> bool:
+    """A rerank run of O7 counts only when reranker_compare has finished (stats_settings.json is written last)."""
+    return (run / "tables-rerankers" / "stats_settings.json").exists()
+
+
+def read_o7(runs: dict[str, Path], stats_dir: str = "tables-perm100k") -> dict:
+    """Levels (tables/summary.csv) and statistics (stats_dir) of the O7 first-stage runs, each dataset from
+    its main-scope run (runs: dataset -> run)."""
+    summary, stats = [], []
+    for ds, run in runs.items():
+        s = pd.read_csv(run / "tables" / "summary.csv")
+        summary.append(s[s["dataset"] == ds])
+        c = pd.read_csv(run / stats_dir / "stats_comparisons.csv", low_memory=False)
+        stats.append(c[c["dataset"] == ds])
+    summary, stats = pd.concat(summary, ignore_index=True), pd.concat(stats, ignore_index=True)
+    summary["rerank"] = as_bool(summary["rerank"])
+    stats["significant"] = as_bool(stats["significant"])
+    stats["rerank"] = stats["rerank"].astype(str)
+    return {"summary": summary, "stats": stats, "runs": runs}
+
+
+def o7_check(o7: dict, main_runs: dict[str, Path]) -> float:
+    """The five established first stages are linked from the main runs: their levels must be identical."""
+    gap = 0.0
+    for ds, run in main_runs.items():
+        main = pd.read_csv(run / "tables" / "summary.csv")
+        main = main[main["dataset"] == ds].assign(rerank=lambda d: as_bool(d["rerank"]))
+        keys = ["dataset", "chunking", "retriever", "rerank", "cut", "depth"]
+        new = o7["summary"][o7["summary"]["dataset"] == ds]
+        m = main.merge(new, on=keys, suffixes=("", "_o7"))
+        if len(m) != len(main):
+            raise ValueError(f"O7: {len(main) - len(m)} settings of {run} are missing from the O7 run of {ds}")
+        for col in ("recall_unique", "precision_unique", "recall", "precision"):
+            gap = max(gap, float((m[col] - m[f"{col}_o7"]).abs().max()))
+    if gap > 1e-12:
+        raise ValueError(f"O7: the established first stages differ from the main runs (max |diff| = {gap:.2e})")
+    return gap
+
+
+def o7_level(summary: pd.DataFrame, ds: str, retriever: str, chunking: str, rerank: bool,
+             cut: str = "chars", depth: int = BUDGET, metric: str = "recall_unique") -> float:
+    x = summary[(summary["dataset"] == ds) & (summary["retriever"] == retriever) & (summary["chunking"] == chunking)
+                & (summary["rerank"] == rerank) & (summary["cut"] == cut) & (summary["depth"] == depth)]
+    if len(x) != 1:
+        raise ValueError(f"O7: {len(x)} summary rows for {ds}/{chunking}/{retriever}/{rerank}/{cut}={depth}")
+    return float(x[metric].iloc[0])
+
+
+def o7_pair(stats: pd.DataFrame, ds: str, chunking: str, rerank: bool, ref: str, new: str,
+            cut: str = "chars", depth: int = BUDGET, metric: str = "recall_unique") -> dict:
+    """Retriever comparison new - ref in one setting, oriented whichever way stats.py stored the pair."""
+    s = stats[(stats["family"] == "retriever") & (stats["dataset"] == ds) & (stats["chunking"] == chunking)
+              & (stats["rerank"] == str(rerank)) & (stats["cut"] == cut) & (stats["depth"] == depth)
+              & (stats["metric"] == metric)]
+    fwd = s[(s["baseline"] == ref) & (s["variant"] == new)]
+    rev = s[(s["baseline"] == new) & (s["variant"] == ref)]
+    if len(fwd) + len(rev) != 1:
+        raise ValueError(f"O7: no single comparison {ref} vs {new} in {ds}/{chunking}/{rerank}")
+    if len(fwd):
+        r = fwd.iloc[0]
+        return {"diff": r["mean_diff"], "lo": r["ci_low"], "hi": r["ci_high"], "p_holm": r["p_holm"],
+                "significant": bool(r["significant"]), "holm_m": int(r["holm_m"])}
+    r = rev.iloc[0]
+    return {"diff": -r["mean_diff"], "lo": -r["ci_high"], "hi": -r["ci_low"], "p_holm": r["p_holm"],
+            "significant": bool(r["significant"]), "holm_m": int(r["holm_m"])}
+
+
+def o7_effect(stats: pd.DataFrame, family: str, ds: str, chunking: str, retriever: str, baseline: str,
+              variant: str, rerank: str = "", budget: int = BUDGET, metric: str = "recall_unique") -> dict:
+    """One row of stats_comparisons (rerank or chunking family) at B = budget."""
+    s = stats[(stats["family"] == family) & (stats["dataset"] == ds) & (stats["retriever"] == retriever)
+              & (stats["cut"] == "chars") & (stats["depth"] == budget) & (stats["metric"] == metric)
+              & (stats["baseline"].astype(str) == baseline) & (stats["variant"].astype(str) == variant)]
+    if family == "chunking":
+        s = s[s["rerank"] == rerank]
+    else:
+        s = s[s["chunking"] == chunking]
+    if len(s) != 1:
+        raise ValueError(f"O7: {len(s)} {family} rows for {ds}/{chunking}/{retriever} {baseline}->{variant}")
+    r = s.iloc[0]
+    return {"diff": r["mean_diff"], "lo": r["ci_low"], "hi": r["ci_high"], "p_holm": r["p_holm"],
+            "significant": bool(r["significant"]), "holm_m": int(r["holm_m"])}
+
+
+def _o7_counts(n: Numbers, key: str, rows: list[dict], what: str) -> None:
+    d = np.array([r["diff"] for r in rows], dtype=float)
+    sig = np.array([r["significant"] for r in rows], dtype=bool)
+    n.add(f"{key}-n", str(len(rows)), f"{what}: settings")
+    n.add(f"{key}-npos", str(int((d > 0).sum())), f"{what}: settings with a positive mean difference")
+    n.add(f"{key}-nneg", str(int((d < 0).sum())), f"{what}: settings with a negative mean difference")
+    n.add(f"{key}-nsigpos", str(int((sig & (d > 0)).sum())), f"{what}: significant gains (Holm)")
+    n.add(f"{key}-nsigneg", str(int((sig & (d < 0)).sum())), f"{what}: significant losses (Holm)")
+    n.add(f"{key}-min", signed(d.min()), f"{what}: smallest mean difference")
+    n.add(f"{key}-max", signed(d.max()), f"{what}: largest mean difference")
+
+
+def _o7_setting(n: Numbers, key: str, r: dict, what: str) -> None:
+    n.add(f"{key}-diff", signed(r["diff"]), f"{what}: mean paired difference")
+    n.add(f"{key}-ci", ci(r["lo"], r["hi"]), f"{what}: 95% document bootstrap CI")
+    n.add(f"{key}-p", pvalue(r["p_holm"]), f"{what}: Holm-adjusted p")
+
+
+def o7_groups(retrievers: list[str]) -> dict[str, list[str]]:
+    """Each new first stage alone, the dense ones, the fusions and all six."""
+    groups = {O7_RETR_SLUG[r]: [r] for r in retrievers}
+    groups.update({"dense": [r for r in retrievers if O7_FAMILY[r] == "dense"],
+                   "hyb": [r for r in retrievers if O7_FAMILY[r] == "hyb"], "new": list(retrievers)})
+    return groups
+
+
+def o7_numbers(o7: dict) -> Numbers:
+    """Keys o7-<lbr|cuad>-...: levels of all eleven first stages, the best first stage, every new first stage
+    against MPNet and BM25+MPNet, the MiniLM reranking effect and the splitters against fixed windows for the
+    new first stages (R_unique at B = 2500; Holm from the O7 runs' own statistics)."""
+    n = Numbers()
+    summary, stats = o7["summary"], o7["stats"]
+    new = list(O7_RETRIEVER_NAMES)
+    groups = o7_groups(new)
+    for ds in pt.DATASETS:
+        d = DS_SLUG[ds]
+        n.add(f"o7-{d}-queries", f"{int(summary[summary['dataset'] == ds]['n_queries'].max()):,}", "O7: queries of the collection")
+        for rr, rs in O7_RR.items():
+            for c in CHUNKINGS:
+                levels = {r: o7_level(summary, ds, r, c, rr) for r in O7_ALL_NAMES}
+                for r, v in levels.items():
+                    n.add(f"o7-{d}-{O7_ALL_SLUG[r]}-{CHUNK_SLUG[c]}-{rs}", plain(v),
+                          f"O7: R_unique at B={BUDGET}, {'MiniLM reranked' if rr else 'first stage'}")
+                    n.add(f"o7-{d}-{O7_ALL_SLUG[r]}-{CHUNK_SLUG[c]}-{rs}-k10", plain(o7_level(summary, ds, r, c, rr, "k", 10)),
+                          f"O7: R_unique at k=10, {'MiniLM reranked' if rr else 'first stage'}")
+                best = max(levels, key=levels.get)
+                n.add(f"o7-{d}-{CHUNK_SLUG[c]}-{rs}-best", O7_ALL_NAMES[best], f"O7: first stage with the highest R_unique at B={BUDGET}")
+                n.add(f"o7-{d}-{CHUNK_SLUG[c]}-{rs}-best-val", plain(levels[best]), "O7: its R_unique")
+            best_of = {c: max(O7_ALL_NAMES, key=lambda r, c=c: o7_level(summary, ds, r, c, rr)) for c in CHUNKINGS}
+            for ref, slug_ref in O7_REFS.items():
+                n.add(f"o7-{d}-{slug_ref}-nbest-{rs}", str(sum(b == ref for b in best_of.values())),
+                      f"O7: splitters in which {O7_ALL_NAMES[ref]} is the best of the eleven first stages")
+            n.add(f"o7-{d}-new-nbest-{rs}", str(sum(b in new for b in best_of.values())),
+                  "O7: splitters in which one of the six new first stages is the best")
+        grid = [(c, r, rr) for c in CHUNKINGS for r in O7_ALL_NAMES for rr in (False, True)]
+        top = max(grid, key=lambda g: o7_level(summary, ds, g[1], g[0], g[2]))
+        n.add(f"o7-{d}-best-config", f"{CHUNKING_NAMES[top[0]]}, {O7_ALL_NAMES[top[1]]}{' + MiniLM' if top[2] else ''}",
+              f"O7: configuration with the highest R_unique at B={BUDGET} of all 110")
+        n.add(f"o7-{d}-best-config-val", plain(o7_level(summary, ds, top[1], top[0], top[2])), "O7: its R_unique")
+        # every new first stage against MPNet and BM25+MPNet
+        for ref, slug_ref in O7_REFS.items():
+            for rr, rs in O7_RR.items():
+                rows_of = {}
+                for r in new:
+                    for c in CHUNKINGS:
+                        p = o7_pair(stats, ds, c, rr, ref, r)
+                        rows_of[(r, c)] = p
+                        _o7_setting(n, f"o7-{d}-{O7_RETR_SLUG[r]}-vs{slug_ref}-{CHUNK_SLUG[c]}-{rs}", p,
+                                    f"O7: {O7_RETRIEVER_NAMES[r]} minus {O7_ALL_NAMES[ref]}, R_unique B={BUDGET}")
+                for g, members in groups.items():
+                    _o7_counts(n, f"o7-{d}-{g}-vs{slug_ref}-{rs}", [rows_of[(r, c)] for r in members for c in CHUNKINGS],
+                               f"O7: {g} minus {O7_ALL_NAMES[ref]}, {'MiniLM reranked' if rr else 'first stage'}, R_unique B={BUDGET}")
+        holm = {int(m) for m in stats[(stats["family"] == "retriever") & (stats["cut"] == "chars")]["holm_m"]}
+        n.add(f"o7-{d}-holm-m-retriever", ", ".join(f"{m:,}" for m in sorted(holm)),
+              "O7: size of the Holm family of the retriever comparisons (all pairs of the eleven, budgets)")
+        # MiniLM reranking effect for the new first stages
+        rows_of = {}
+        for r in new:
+            for c in CHUNKINGS:
+                e = o7_effect(stats, "rerank", ds, c, r, "False", "True")
+                rows_of[(r, c)] = e
+                _o7_setting(n, f"o7-{d}-{O7_RETR_SLUG[r]}-{CHUNK_SLUG[c]}-rreffect", e,
+                            f"O7: MiniLM reranking effect for {O7_RETRIEVER_NAMES[r]}, R_unique B={BUDGET}")
+        for g, members in groups.items():
+            _o7_counts(n, f"o7-{d}-{g}-rreffect", [rows_of[(r, c)] for r in members for c in CHUNKINGS],
+                       f"O7: MiniLM reranking effect, {g}, R_unique B={BUDGET}")
+        # splitters against fixed windows (first stage) for the new first stages
+        for v in O7_SPLITTER_VARIANTS:
+            rows_of = {}
+            for r in new:
+                e = o7_effect(stats, "chunking", ds, "", r, "naive", v, rerank="False")
+                rows_of[r] = e
+                _o7_setting(n, f"o7-{d}-{O7_RETR_SLUG[r]}-{CHUNK_SLUG[v]}fixed", e,
+                            f"O7: {CHUNKING_NAMES[v]} minus fixed windows for {O7_RETRIEVER_NAMES[r]}, first stage, R_unique B={BUDGET}")
+            for g in ("dense", "hyb", "new"):
+                _o7_counts(n, f"o7-{d}-{g}-{CHUNK_SLUG[v]}fixed", [rows_of[r] for r in groups[g]],
+                           f"O7: {CHUNKING_NAMES[v]} minus fixed windows, {g}, first stage, R_unique B={BUDGET}")
+    return n
+
+
+def _bold_best(values: dict, fmt=plain) -> dict:
+    """Bold every value that prints the same as the largest (ties at the printed precision)."""
+    best = fmt(max(values.values()))
+    return {k: (f"\\textbf{{{fmt(v)}}}" if fmt(v) == best else fmt(v)) for k, v in values.items()}
+
+
+def o7_levels_table(o7: dict) -> pd.DataFrame:
+    """R_unique at B = 2500 of all eleven first stages per splitter, and A after MiniLM; best in bold."""
+    summary = o7["summary"]
+    cols = [(c, False, CHUNKING_NAMES[c]) for c in CHUNKINGS] + [("struct_a", True, "A + MiniLM")]
+    rows = []
+    for ds in pt.DATASETS:
+        cells = {}
+        for c, rr, label in cols:
+            cells[label] = _bold_best({r: o7_level(summary, ds, r, c, rr) for r in O7_ALL_NAMES})
+        for r, name in O7_ALL_NAMES.items():
+            rows.append({"dataset": pt.SHORT_NAMES[ds], "first stage": name, **{lab: cells[lab][r] for _, _, lab in cols}})
+    return pd.DataFrame(rows)
+
+
+def o7_vs_table(o7: dict, ref: str = "dense_generic") -> pd.DataFrame:
+    """Each new first stage minus ref per splitter, without and with MiniLM (* = Holm p < .05)."""
+    rows = []
+    for ds in pt.DATASETS:
+        for r, name in O7_RETRIEVER_NAMES.items():
+            for rr in (False, True):
+                row = {"dataset": pt.SHORT_NAMES[ds], "first stage": name, "reranker": "MiniLM" if rr else "none"}
+                for c in CHUNKINGS:
+                    p = o7_pair(o7["stats"], ds, c, rr, ref, r)
+                    row[CHUNKING_NAMES[c]] = star(p["diff"], p["significant"])
+                rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def o7_rerank_table(o7: dict) -> pd.DataFrame:
+    """MiniLM reranking effect on R_unique at B = 2500 for the new first stages (* = Holm p < .05)."""
+    rows = []
+    for ds in pt.DATASETS:
+        for r, name in O7_RETRIEVER_NAMES.items():
+            row = {"dataset": pt.SHORT_NAMES[ds], "first stage": name}
+            for c in CHUNKINGS:
+                e = o7_effect(o7["stats"], "rerank", ds, c, r, "False", "True")
+                row[CHUNKING_NAMES[c]] = star(e["diff"], e["significant"])
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def o7_log_times(run: Path, ds: str, chunking: str, retriever: str) -> tuple[float, float, int]:
+    """Mean first-stage and rerank milliseconds per query logged in one candidates file."""
+    first, rerank = [], []
+    with open(run / "candidates" / f"{ds}__{chunking}__{retriever}.jsonl", encoding="utf-8") as f:
+        for line in f:
+            m = _MS_RE.search(line[-200:])
+            if m is None:
+                raise ValueError(f"O7: no logged times in {run}/{ds}__{chunking}__{retriever}")
+            if m.group(1) != "null":
+                first.append(float(m.group(1)))
+            if m.group(2) != "null":
+                rerank.append(float(m.group(2)))
+    return (float(np.mean(first)) if first else float("nan"), float(np.mean(rerank)) if rerank else float("nan"),
+            len(first))
+
+
+def o7_times(runs: dict[str, Path], rerank_runs: dict[str, Path] | None, log=print) -> pd.DataFrame:
+    """Logged mean times per query with variant A in each main-scope run: first stage per retriever, MiniLM
+    reranking per retriever and, once the rerank runs are complete, bge-reranker-v2-m3 per retriever."""
+    rows = []
+    for ds, run in runs.items():
+        for r in O7_ALL_NAMES:
+            first, minilm, nq = o7_log_times(run, ds, O7_TIME_CHUNKING, r)
+            row = {"dataset": ds, "retriever": r, "n_queries": nq, "first_stage_ms": first, "minilm_ms": minilm,
+                   "linked": r in RETRIEVER_NAMES, "bge_ms": float("nan")}
+            if rerank_runs and ds in rerank_runs:
+                row["bge_ms"] = o7_log_times(rerank_runs[ds], ds, O7_TIME_CHUNKING, r)[1]
+            rows.append(row)
+        log(f"journal_tables: O7 times per query from {run} ({ds}, {O7_TIME_CHUNKING})")
+    return pd.DataFrame(rows)
+
+
+def o7_time_numbers(times: pd.DataFrame) -> Numbers:
+    """o7-ms-per-query-<ds>-<retriever> (first stage) and o7-ms-rerank-<ds>-<minilm|bge>[-<group>]."""
+    n = Numbers()
+    for row in times.to_dict("records"):
+        d, s = DS_SLUG[row["dataset"]], O7_ALL_SLUG[row["retriever"]]
+        n.add(f"o7-ms-per-query-{d}-{s}", f"{row['first_stage_ms']:.1f}",
+              f"O7: mean first-stage ms per query logged in the run (A; {'linked from the main run' if row['linked'] else 'O7 run'})")
+    for ds, t in times.groupby("dataset"):
+        d = DS_SLUG[ds]
+        est, new = t[t["linked"]], t[~t["linked"]]
+        n.add(f"o7-ms-rerank-{d}-minilm-est", f"{est['minilm_ms'].mean():.1f}",
+              "O7: MiniLM ms per query (top 50, A), mean over the five established first stages (main runs)")
+        n.add(f"o7-ms-rerank-{d}-minilm-new", f"{new['minilm_ms'].mean():.1f}",
+              "O7: MiniLM ms per query (top 50, A), mean over the six new first stages (O7 runs, GPU shared by two runs)")
+        if new["bge_ms"].notna().all():
+            n.add(f"o7-ms-rerank-{d}-bge-new", f"{new['bge_ms'].mean():.1f}",
+                  "O7: bge-reranker-v2-m3 ms per query (top 50, A), mean over the six new first stages")
+            n.add(f"o7-ms-rerank-{d}-bge-all", f"{t['bge_ms'].mean():.1f}",
+                  "O7: bge-reranker-v2-m3 ms per query (top 50, A), mean over all eleven first stages")
+    return n
+
+
+def o7_size_numbers(models: pd.DataFrame) -> Numbers:
+    n = Numbers()
+    for row in models.to_dict("records"):
+        n.add(f"o7-params-{row['slug']}", f"{row['params'] / 1e6:.0f}", f"O7.4: parameters of {row['name']} (millions)")
+        if pd.notna(row["dim"]) and str(row["dim"]) != "":
+            n.add(f"o7-dim-{row['slug']}", str(int(row["dim"])), f"O7.4: vector dimension of {row['name']}")
+        n.add(f"o7-maxtok-{row['slug']}", str(int(row["max_tokens"])), f"O7.4: maximum input tokens of {row['name']} as run")
+    return n
+
+
+def o7_models_table(models: pd.DataFrame, times: pd.DataFrame | None) -> pd.DataFrame:
+    """tab:models: one row per model; ms per query from the logged runs (variant A): first stage of the dense
+    retriever, or reranking of the top 50 over the six new first stages."""
+    def ms(ds: str, retriever: str | None, reranker: str | None) -> str:
+        if times is None:
+            return "--"
+        t = times[times["dataset"] == ds]
+        if retriever:
+            v = float(t[t["retriever"] == retriever]["first_stage_ms"].iloc[0])
+        elif reranker:
+            v = float(t[~t["linked"]][f"{reranker}_ms"].mean())
+        else:
+            return "--"
+        return "--" if np.isnan(v) else f"{v:.1f}"
+
+    rows = []
+    for row in models.to_dict("records"):
+        name, licence, retriever, reranker = O7_MODELS[row["slug"]]
+        rows.append({"model": name, "role": row["role"], "param. (M)": f"{row['params'] / 1e6:.0f}",
+                     "dim.": str(int(row["dim"])) if pd.notna(row["dim"]) and str(row["dim"]) != "" else "--",
+                     "tokens": str(int(row["max_tokens"])), "licence": licence,
+                     "ms LBR": ms("legalbenchrag", retriever, reranker), "ms CUAD": ms("cuad", retriever, reranker)})
+    return pd.DataFrame(rows)
+
+
+def read_o7_rerankers(rerank_runs: dict[str, Path]) -> dict | None:
+    """reranker_compare output (none, MiniLM, bge-reranker-v2-m3) of each dataset's main-scope rerank run;
+    None until every run is complete."""
+    if not rerank_runs or not all(o7_runs_complete(r) for r in rerank_runs.values()):
+        return None
+    summary, stats = [], []
+    for ds, run in rerank_runs.items():
+        s = pd.read_csv(run / "tables-rerankers" / "summary.csv")
+        summary.append(s[s["dataset"] == ds])
+        c = pd.read_csv(run / "tables-rerankers" / "stats_comparisons.csv", low_memory=False)
+        stats.append(c[c["dataset"] == ds])
+    summary, stats = pd.concat(summary, ignore_index=True), pd.concat(stats, ignore_index=True)
+    summary["rerank"] = summary["rerank"].astype(str)
+    stats["significant"] = as_bool(stats["significant"])
+    return {"summary": summary, "stats": stats}
+
+
+def o7_reranker_rows(rr: dict, budget: int = BUDGET, metric: str = "recall_unique") -> pd.DataFrame:
+    """One row per dataset, first stage, splitter and pair of rerank states (mn, bn, bm) at B = budget."""
+    s = rr["stats"]
+    s = s[(s["family"] == "rerank") & (s["cut"] == "chars") & (s["depth"] == budget) & (s["metric"] == metric)]
+    rows = []
+    for pair, (base, var) in O7_RERANKER_PAIRS.items():
+        part = s[(s["baseline"].astype(str) == base) & (s["variant"].astype(str) == var)]
+        for r in part.to_dict("records"):
+            rows.append({"dataset": r["dataset"], "retriever": r["retriever"], "chunking": r["chunking"], "pair": pair,
+                         "diff": r["mean_diff"], "lo": r["ci_low"], "hi": r["ci_high"], "p_holm": r["p_holm"],
+                         "significant": bool(r["significant"])})
+    return pd.DataFrame(rows)
+
+
+def o7_reranker_numbers(rows: pd.DataFrame, summary: pd.DataFrame) -> Numbers:
+    """o7bge-<ds>-<retriever>-<splitter>-<mn|bn|bm>-diff/ci/p, levels o7bge-<ds>-<retriever>-<splitter>-bge,
+    and counts per group (each retriever, est, dense, hyb, new, all) o7bge-<ds>-<group>-<pair>-*."""
+    n = Numbers()
+    groups = {O7_ALL_SLUG[r]: [r] for r in O7_ALL_NAMES}
+    groups.update({"est": list(RETRIEVER_NAMES), "all": list(O7_ALL_NAMES), **{
+        g: m for g, m in o7_groups(list(O7_RETRIEVER_NAMES)).items() if g in ("dense", "hyb", "new")}})
+    for ds, part in rows.groupby("dataset"):
+        d = DS_SLUG[ds]
+        for row in part.to_dict("records"):
+            _o7_setting(n, f"o7bge-{d}-{O7_ALL_SLUG[row['retriever']]}-{CHUNK_SLUG[row['chunking']]}-{row['pair']}", row,
+                        f"O7: {O7_RERANKER_LABEL[row['pair']]} (R_unique B={BUDGET}; MiniLM and BGE rerank the same top 50)")
+        s = summary[(summary["dataset"] == ds) & (summary["rerank"] == "bge") & (summary["cut"] == "chars")
+                    & (summary["depth"] == BUDGET)]
+        for r in s.to_dict("records"):
+            n.add(f"o7bge-{d}-{O7_ALL_SLUG[r['retriever']]}-{CHUNK_SLUG[r['chunking']]}-bge", plain(r["recall_unique"]),
+                  f"O7: R_unique at B={BUDGET} after bge-reranker-v2-m3")
+        for g, members in groups.items():
+            for pair in O7_RERANKER_PAIRS:
+                sel = part[(part["pair"] == pair) & part["retriever"].isin(members)]
+                if len(sel):
+                    _o7_counts(n, f"o7bge-{d}-{g}-{pair}", sel.to_dict("records"),
+                               f"O7: {O7_RERANKER_LABEL[pair]}, {g}, R_unique B={BUDGET}")
+    return n
+
+
+def o7_reranker_table(rows: pd.DataFrame) -> pd.DataFrame:
+    """BGE minus none and BGE minus MiniLM per collection, first stage (all eleven) and splitter."""
+    out = []
+    for ds in pt.DATASETS:
+        for r, name in O7_ALL_NAMES.items():
+            for pair in ("bn", "bm"):
+                row = {"dataset": pt.SHORT_NAMES[ds], "first stage": name, "difference": O7_RERANKER_LABEL[pair]}
+                for c in CHUNKINGS:
+                    x = rows[(rows["dataset"] == ds) & (rows["retriever"] == r) & (rows["chunking"] == c) & (rows["pair"] == pair)]
+                    row[CHUNKING_NAMES[c]] = star(float(x["diff"].iloc[0]), bool(x["significant"].iloc[0])) if len(x) else "--"
+                out.append(row)
+    return pd.DataFrame(out)
+
+
+def o7_tie_share(rerank_runs: dict[str, Path], log=print) -> tuple[int, int]:
+    """Rerank scores of bge-reranker-v2-m3 that repeat another score of the same query (ties keep the
+    first-stage order), over every candidates file of each dataset's main-scope rerank run."""
+    tied = total = 0
+    for ds, run in rerank_runs.items():
+        files = sorted((run / "candidates").glob(f"{ds}__*.jsonl"))
+        for i, path in enumerate(files, 1):
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    scores = [c["rerank_score"] for c in json.loads(line)["candidates"] if c.get("rerank_score") is not None]
+                    total += len(scores)
+                    tied += len(scores) - len(set(scores))
+            log(f"journal_tables: O7 ties {ds} {i}/{len(files)} files, {tied:,} of {total:,} scores tied so far")
+    return tied, total
+
+
 # --- O11: error analysis (src.eval.error_causes, src.eval.error_types) ----------------------------
 
 O11_FILES = ("mechanisms", "indicators", "selection", "generality", "by_category")
@@ -4347,6 +4802,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--o10-o7-runs", type=Path, nargs="*", default=None,
                         help="O10.3 on the O7 first stages, one run per reranker seed: keys o10o7-*, o10o7pu-* and "
                              "appendix_o10_o7 (default: every runs/o10-o7-minilm-seed*; pass no value to skip)")
+    parser.add_argument("--o7-corpus", type=Path, default=None,
+                        help="O7 first-stage run in corpus scope (runs/o7-corpus); LegalBench-RAG is read from it")
+    parser.add_argument("--o7-doc", type=Path, default=None,
+                        help="O7 first-stage run in document scope (runs/o7-doc); CUAD is read from it")
+    parser.add_argument("--o7-rerank-corpus", type=Path, default=None,
+                        help="bge-reranker-v2-m3 run over --o7-corpus (runs/o7-corpus-rerank); used only once "
+                             "tables-rerankers/stats_settings.json exists")
+    parser.add_argument("--o7-rerank-doc", type=Path, default=None, help="Same over --o7-doc (runs/o7-doc-rerank)")
+    parser.add_argument("--o7-models", type=Path, default=None,
+                        help="src.eval.model_sizes output (runs/o7-models) for tab:models and o7-params-*/o7-dim-*")
+    parser.add_argument("--o7-ties", action="store_true",
+                        help="Count tied bge-reranker-v2-m3 scores over every candidates file of the rerank runs (slow)")
     parser.add_argument("--o11-causes", type=Path, default=Path("runs/o11-causes"),
                         help="src.eval.error_causes output (O11.2): keys o11-*, results_error_* and appendix_error_* tables")
     parser.add_argument("--o11-types", type=Path, default=Path("runs/o11-types"),
@@ -4380,6 +4847,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     log = lambda msg: print(msg, flush=True)  # noqa: E731
 
+    if bool(args.o7_corpus) != bool(args.o7_doc):
+        parser.error("--o7-corpus and --o7-doc go together")
     if args.out.exists() and any(args.out.iterdir()) and not args.overwrite:
         parser.error(f"{args.out} exists and is not empty; choose a new --out or pass --overwrite")
     runs = {"corpus": args.corpus, "document": args.doc}
@@ -4633,6 +5102,47 @@ def main(argv: list[str] | None = None) -> int:
         log(f"journal_tables: O10.3 on the O7 first stages from {[str(r) for r in o10o7_dirs]}: {len(o10o7)} rows")
     else:
         log("journal_tables: no runs/o10-o7-minilm-seed*, o10o7-* keys skipped")
+
+    if args.o7_corpus and args.o7_doc:
+        o7_runs = {"legalbenchrag": args.o7_corpus, "cuad": args.o7_doc}
+        o7 = read_o7(o7_runs, args.stats_dir)
+        gap = o7_check(o7, {d: runs[s] for d, s in MAIN_SCOPE.items()})
+        log(f"journal_tables: O7 first stage from {args.o7_corpus} and {args.o7_doc}; established first stages "
+            f"equal the main runs (max |diff| {gap:.1e})")
+        numbers.update(o7_numbers(o7))
+        tables["results_o7_first_stage"] = o7_levels_table(o7)
+        tables["appendix_o7_vs_mpnet"] = o7_vs_table(o7)
+        tables["appendix_o7_rerank"] = o7_rerank_table(o7)
+        aligned.update({"results_o7_first_stage": "ll" + "r" * (len(CHUNKINGS) + 1),
+                        "appendix_o7_vs_mpnet": "lll" + "r" * len(CHUNKINGS),
+                        "appendix_o7_rerank": "ll" + "r" * len(CHUNKINGS)})
+        o7_rr_runs = {d: r for d, r in (("legalbenchrag", args.o7_rerank_corpus), ("cuad", args.o7_rerank_doc)) if r}
+        o7_rr = read_o7_rerankers(o7_rr_runs) if len(o7_rr_runs) == 2 else None
+        if o7_rr is None:
+            log("journal_tables: O7 rerank runs not given or not complete (tables-rerankers/stats_settings.json); "
+                "o7bge-* keys, appendix_o7_rerankers, bge times and ties skipped")
+        else:
+            o7_rr_rows = o7_reranker_rows(o7_rr)
+            o7_rr_rows.to_csv(args.out / "o7_reranker_rows.csv", index=False)
+            numbers.update(o7_reranker_numbers(o7_rr_rows, o7_rr["summary"]))
+            tables["appendix_o7_rerankers"] = o7_reranker_table(o7_rr_rows)
+            aligned["appendix_o7_rerankers"] = "lll" + "r" * len(CHUNKINGS)
+            log(f"journal_tables: O7 rerankers from {[str(r) for r in o7_rr_runs.values()]}: {len(o7_rr_rows)} rows")
+            if args.o7_ties:
+                tied, total = o7_tie_share(o7_rr_runs, log)
+                numbers.add("o7-bgererank-tie-share", f"{100 * tied / total:.1f}\\%",
+                            "O7: bge-reranker-v2-m3 scores (top 50, fp16 logits) that repeat a score of the same query")
+                numbers.add("o7-bgererank-tie-n", f"{tied:,}", "O7: tied bge-reranker-v2-m3 scores")
+                numbers.add("o7-bgererank-score-n", f"{total:,}", "O7: bge-reranker-v2-m3 scores counted for ties")
+        times = o7_times(o7_runs, o7_rr_runs if o7_rr is not None else None, log)
+        times.to_csv(args.out / "o7_times.csv", index=False)
+        numbers.update(o7_time_numbers(times))
+        if args.o7_models:
+            sizes = pd.read_csv(args.o7_models / "models.csv")
+            numbers.update(o7_size_numbers(sizes))
+            tables["methods_models"] = o7_models_table(sizes, times)
+            aligned["methods_models"] = "llrrrlrr"
+            log(f"journal_tables: O7.4 model sizes from {args.o7_models}")
 
     o11 = read_o11(args.o11_causes)
     if o11 is not None:

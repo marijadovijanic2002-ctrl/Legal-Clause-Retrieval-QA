@@ -372,6 +372,24 @@ Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the r
 \input{tables/appendix_rerank_lift_compact}
 \end{table}
 
+\section{Newer embedders per setting}\label{app:o7}
+
+Table~\ref{tab:app-o7-vs-mpnet} gives, for every newer first stage of Section~\ref{sec:res-overall} and every splitter, the difference in $\Runique$ at $B = 2500$ to MPNet, without reranking and with the MiniLM reranker after both. Table~\ref{tab:app-o7-rerank} gives the effect of the MiniLM reranker on each newer first stage. LegalBench-RAG is in corpus scope and CUAD in document scope, as in the main results.
+
+\begin{table}[htbp]
+\caption{Newer first stages minus MPNet, $\Runique$ at $B = 2500$, without reranking (none) and with the MiniLM reranker after both (MiniLM). * marks a difference significant after Holm's correction (document-level sign-flip test, 100{,}000 permutations).}
+\label{tab:app-o7-vs-mpnet}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\fittable{\textwidth}{tables/appendix_o7_vs_mpnet}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Effect of the MiniLM reranker on the newer first stages, $\Runique$ at $B = 2500$ (reranked minus first stage). * marks an effect significant after Holm's correction.}
+\label{tab:app-o7-rerank}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\fittable{\textwidth}{tables/appendix_o7_rerank}
+\end{table}
+
 \section{Legal sentence encoders per setting}\label{app:o9}
 
 Tables~\ref{tab:app-o9-b2500} and~\ref{tab:app-o9-k10} repeat Table~\ref{tab:res-2x2} with 95\% document-level bootstrap intervals, at $B = 2500$ and at $k = 10$. Table~\ref{tab:app-o9-seeds} gives the range of the single-seed means of the trained models and of the contrasts that involve them (seeds paired by position), and Table~\ref{tab:app-o9-depths} the main contrasts of dense retrieval without reranking at every depth. * marks significance after Holm's correction within each contrast, metric and kind of depth.
