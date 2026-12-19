@@ -143,7 +143,7 @@ We asked which pipelines return the evidence a contract reviewer needs, measured
 
 \paragraph{RQ2: qualifications and expert judgement.} Within the team the span typology is applied consistently: two annotators agreed with a mean kappa of \res{a1-kappa-pilot} on \res{a1-pilot-n} pilot spans, and an independent second annotation of \res{a1-main-n} spans of the main sample gave a mean kappa of \res{a1-kappa-main-mean} per type and \res{a1-kappa-main-groups} on the groups of the test. A legal expert who labelled \res{a1-expert-n} spans independently agrees with the team on most types (mean kappa \res{a1-kappa-expert}) but not on conditions (\res{a1-kappa-expert-condition}), which the team marks more often, so the team's group of qualifications is broader than the expert's (kappa on the groups \res{a1-kappa-expert-groups}). Per CUAD category, reranking loses on substantive commercial clauses and gains on formulaic ones, and part of this pattern is due to the question template; pricing and control clauses lose with either wording. At the level of spans, the configurations do not lose qualifications more often than general rules: in a test fixed before the analysis, none of the \res{a1q-con-n} contrasts between fixed windows or reranking and A without reranking is significant, with the team's labels or with the expert's on the expert's subset, and the largest point to reranking costing general rules more than qualifications. Coverage differs little between span types; where reranking after MPNet loses on LegalBench-RAG, it loses every type. Because most qualifications share a span with their rule, this does not exclude losses of the qualifying words inside a returned clause, which the examples of Section~\ref{sec:disc-legal} show. An exploratory analysis of every error of two kinds, with indicators computed by rule, shows where evidence is lost. When the reranker drops a relevant passage from the first five, no relevant passage replaces it in \res{o11-lbr-mech-nonrelevant} of the cases on LegalBench-RAG and \res{o11-cuad-mech-nonrelevant} on CUAD, and another cut of the same evidence replaces it in only \res{o11-lbr-mech-samespan} and \res{o11-cuad-mech-samespan}; the passages that enter are ones the reranker returns for many questions about the same document. No configuration finds \res{o11-lbr-missed-share} of the gold spans of LegalBench-RAG and \res{o11-cuad-missed-share} of those of CUAD; these spans more often share no content word with the question, and \res{o11-cuad-missed-cat-1-of-missed} of the missed CUAD spans belong to one category, \res{o11-cuad-missed-cat-1}. Qualifications are longer than general rules and are cut by clause boundaries more often, but they are neither missed nor dropped by the reranker more often. Labels by hand for a sample of these errors agree with the indicator of boundaries and name a cut clause as the most frequent cause of a demotion (\res{o11m-dem-all-cut} of \res{o11m-dem-all-n}), less often with A than with fixed windows; for the spans that no configuration finds they most often name lexical mismatch (\res{o11m-miss-all-lex} of \res{o11m-miss-all-n}) or context outside the span (\res{o11m-miss-all-def}), and \res{o11m-miss-goldq} comments question the gold annotation itself. \todo{O11: the ablation of the question template on LegalBench-RAG.} A legal expert rated the first five passages of three configurations for \res{a4u-n-queries} queries, blinded: the passages were enough for a legal conclusion in \res{a4u-all-r3-share} of the sets and not enough in \res{a4u-all-r1-share}, the configurations did not differ significantly, and the rating followed distinct coverage closely (Spearman's $\rho$ = \res{a4u-all-rho-all}, also within a query). Full coverage of the gold spans was not always enough, because the answer can depend on a definition or a provision elsewhere in the contract.
 
-\paragraph{RQ3: legal adaptation and context.} Fine-tuning the MS MARCO reranker on legal pairs from the training documents makes it better than the original on held-out CUAD contracts in all \res{o10-cuad-lm-b2500-n} settings, by \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max}, but only in \res{o10-lbr-lm-b2500-npos} of \res{o10-lbr-lm-b2500-n} settings on LegalBench-RAG; it narrows the loss of reranking after MPNet without removing it, and part of its gain on CUAD may come from questions that recur across contracts. Expanding retrieved passages with the definitions and provisions they refer to does not help within a fixed budget: the apparent gain from definitions on CUAD comes from four categories whose evidence is the preamble, and referenced provisions lower coverage in \res{a3-cuad-refs-nneg} of \res{a3-cuad-refs-n} settings. The gap between MPNet and LEGAL-BERT is a gap of similarity training, not of legal pretraining: on the held-out documents, training on legal pairs raises LEGAL-BERT by \res{o9-lbr-dense-norr-tr-lb} on LegalBench-RAG and \res{o9-cuad-dense-norr-tr-lb} on CUAD, legal pretraining adds nothing without training and \res{o9-lbr-dense-norr-pre-t} and \res{o9-cuad-dense-norr-pre-t} with it, and MPNet trained on the same pairs is as good as the trained LEGAL-BERT. These gains are measured on new documents for questions seen in training, and they shrink under fusion with BM25 and under reranking, general-purpose or legally fine-tuned, all of which lower the coverage of every trained encoder; no reranked configuration reaches a trained encoder alone. \todo{A3: result with the final rule for generic terms.}
+\paragraph{RQ3: legal adaptation and context.} Fine-tuning the MS MARCO reranker on legal pairs from the training documents makes it better than the original on held-out CUAD contracts in all \res{o10-cuad-lm-b2500-n} settings, by \res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max}, but only in \res{o10-lbr-lm-b2500-npos} of \res{o10-lbr-lm-b2500-n} settings on LegalBench-RAG; it narrows the loss of reranking after MPNet without removing it, and part of its gain on CUAD may come from questions that recur across contracts. Expanding retrieved passages with the definitions and provisions they refer to does not help within a fixed budget: with the definitions of generic terms and of the preamble left out, definitions lower coverage on CUAD significantly in \res{a3v2-cuad-stoplist-nneg} of \res{a3v2-cuad-stoplist-n} settings and never raise it significantly on LegalBench-RAG; the gain that all definitions showed on CUAD came from four categories whose evidence is the preamble; and referenced provisions lower coverage in \res{a3-cuad-refs-nneg} of \res{a3-cuad-refs-n} settings. The gap between MPNet and LEGAL-BERT is a gap of similarity training, not of legal pretraining: on the held-out documents, training on legal pairs raises LEGAL-BERT by \res{o9-lbr-dense-norr-tr-lb} on LegalBench-RAG and \res{o9-cuad-dense-norr-tr-lb} on CUAD, legal pretraining adds nothing without training and \res{o9-lbr-dense-norr-pre-t} and \res{o9-cuad-dense-norr-pre-t} with it, and MPNet trained on the same pairs is as good as the trained LEGAL-BERT. These gains are measured on new documents for questions seen in training, and they shrink under fusion with BM25 and under reranking, general-purpose or legally fine-tuned, all of which lower the coverage of every trained encoder; no reranked configuration reaches a trained encoder alone.
 
 \paragraph{Implications.} A retrieval pipeline for contract review should be chosen per scope and collection, compared at an equal amount of text with distinct coverage, and tested with the questions its users ask; a reranker should be tested against its own first stage and per clause category, not adopted because it helps on average. Section~\ref{sec:disc-guide} turns these results into a guide. Future work should measure whether the qualifying words inside a returned clause are themselves returned, give the reader the definitions and provisions on which a clause depends without spending the budget on generic ones, and repeat the expert assessment with more queries and more than one expert, so that differences between configurations, not only the validity of the measure, can be judged.
 
@@ -438,34 +438,62 @@ Table~\ref{tab:app-cuad} gives, per CUAD category, the mean effect of reranking 
 
 \section{Definitions and cross-references}\label{app:expansion}
 
-Tables~\ref{tab:app-expansion-cuad} and~\ref{tab:app-expansion-lbr} give the effect of adding definitions, referenced provisions or both on $\Runique$ at $B = 2500$ per setting; for CUAD also the query-weighted effect of definitions without the four preamble categories. Table~\ref{tab:app-expansion-categories} gives the effect per CUAD category, and Table~\ref{tab:app-expansion-types} the effect on the coverage of the annotated spans by span type. The run is preliminary (Section~\ref{sec:expansion}). \todo{Replace with the final A3 run.}
+Tables~\ref{tab:app-expansion-cuad} and~\ref{tab:app-expansion-lbr} give the effect of adding definitions, referenced provisions or both on $\Runique$ at $B = 2500$ per setting; for CUAD also the query-weighted effect of definitions without the four preamble categories. Table~\ref{tab:app-expansion-categories} gives the effect per CUAD category, and Table~\ref{tab:app-expansion-types} the effect on the coverage of the annotated spans by span type. These four tables are from the first run, which added all definitions, referenced provisions or both. The final run (Section~\ref{sec:expansion}) adds definitions only, with the stop-list, the preamble rule, or both (the final mode); its mode with all definitions repeats the first run exactly. Tables~\ref{tab:app-expansion-v2-cuad} and~\ref{tab:app-expansion-v2-lbr} give its effects per setting, Table~\ref{tab:app-expansion-v2-categories} per CUAD category, and Table~\ref{tab:app-expansion-v2-types} by span type.
 
 \begin{table}[p]
-\caption{Expansion on standalone CUAD: definitions (defs), referenced provisions (refs) or both, minus no expansion, $\Runique$ at $B = 2500$.}
+\caption{Expansion on standalone CUAD, first run: definitions (defs), referenced provisions (refs) or both, minus no expansion, $\Runique$ at $B = 2500$; $^{*}$ significant after the Holm correction.}
 \label{tab:app-expansion-cuad}
 \centering\scriptsize
 \fittable{\textwidth}{tables/appendix_expansion_cuad}
 \end{table}
 
 \begin{table}[p]
-\caption{Expansion on LegalBench-RAG, as in Table~\ref{tab:app-expansion-cuad}.}
+\caption{Expansion on LegalBench-RAG, first run, as in Table~\ref{tab:app-expansion-cuad}.}
 \label{tab:app-expansion-lbr}
 \centering\scriptsize
 \input{tables/appendix_expansion_lbr}
 \end{table}
 
 \begin{table}[p]
-\caption{Expansion per CUAD category: mean effect over 30 settings (significantly positive / negative settings in parentheses); $^\dagger$ marks the four categories whose gold span lies in the preamble.}
+\caption{Expansion per CUAD category, first run: mean effect over 30 settings (significantly positive / negative settings in parentheses); $^\dagger$ marks the four categories whose gold span lies in the preamble.}
 \label{tab:app-expansion-categories}
 \centering\scriptsize\setlength{\tabcolsep}{4pt}
 \fittable{\textwidth}{tables/appendix_expansion_categories_compact}
 \end{table}
 
 \begin{table}[p]
-\caption{Expansion and span types: coverage of the annotated spans at $B = 2500$ without expansion, and the change when definitions, referenced provisions or both are added, as the mean over the \res{a3t-lbr-all-defs-nset} settings (fixed windows, RCTS and A, five first stages, without and with reranking), weighted to the collection. A span counts for each of its types; the three groups are those of the test for qualifications. Brackets give 95\% bootstrap intervals over documents. $^{*}$ marks a change that is significant after the Holm correction over the eight span types; the rows for all spans and for the groups are not corrected and carry no mark. Definition and cross-reference were named in advance, the other rows are exploratory.}
+\caption{Expansion and span types, first run: coverage of the annotated spans at $B = 2500$ without expansion, and the change when definitions, referenced provisions or both are added, as the mean over the \res{a3t-lbr-all-defs-nset} settings (fixed windows, RCTS and A, five first stages, without and with reranking), weighted to the collection. A span counts for each of its types; the three groups are those of the test for qualifications. Brackets give 95\% bootstrap intervals over documents. $^{*}$ marks a change that is significant after the Holm correction over the eight span types; the rows for all spans and for the groups are not corrected and carry no mark. Definition and cross-reference were named in advance, the other rows are exploratory.}
 \label{tab:app-expansion-types}
 \centering\scriptsize\setlength{\tabcolsep}{4pt}
 \fittable{\textwidth}{tables/appendix_expansion_types}
+\end{table}
+
+\begin{table}[p]
+\caption{Final run of the expansion on standalone CUAD: definitions added with no exception (all), with the stop-list only, with the preamble rule only, and with both rules (the final mode), minus no expansion, $\Runique$ at $B = 2500$; $^{*}$ significant after the Holm correction.}
+\label{tab:app-expansion-v2-cuad}
+\centering\scriptsize
+\fittable{\textwidth}{tables/appendix_expansion_v2_cuad}
+\end{table}
+
+\begin{table}[p]
+\caption{Final run of the expansion on LegalBench-RAG, as in Table~\ref{tab:app-expansion-v2-cuad}.}
+\label{tab:app-expansion-v2-lbr}
+\centering\scriptsize
+\fittable{\textwidth}{tables/appendix_expansion_v2_lbr}
+\end{table}
+
+\begin{table}[p]
+\caption{Final run of the expansion per CUAD category: mean effect over \res{a3v2-cuad-stoplist-n} settings (significantly positive / negative settings in parentheses), columns as in Table~\ref{tab:app-expansion-v2-cuad}, sorted by the final mode; $^\dagger$ marks the four categories whose gold span lies in the preamble.}
+\label{tab:app-expansion-v2-categories}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\fittable{\textwidth}{tables/appendix_expansion_v2_categories_compact}
+\end{table}
+
+\begin{table}[p]
+\caption{Final run of the expansion and span types: coverage of the annotated spans at $B = 2500$ without expansion, and the change when all definitions are added and when definitions are added with both rules, as in Table~\ref{tab:app-expansion-types}. $^{*}$ marks a change that is significant after the Holm correction over the eight span types; the rows for all spans and for the groups are not corrected and carry no mark.}
+\label{tab:app-expansion-v2-types}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\fittable{\textwidth}{tables/appendix_expansion_v2_types}
 \end{table}
 
 \section{Error analysis}\label{app:errors}

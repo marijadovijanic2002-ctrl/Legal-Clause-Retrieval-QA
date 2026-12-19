@@ -591,22 +591,29 @@ def expansion_numbers(rows: pd.DataFrame, pre: pd.DataFrame | None, budget: int 
     return n
 
 
-def expansion_category_table(cat_effects: pd.DataFrame, budget: int = BUDGET) -> pd.DataFrame:
+def expansion_category_table(cat_effects: pd.DataFrame, budget: int = BUDGET, modes: list[str] | None = None,
+                             sort: str = "defs") -> pd.DataFrame:
     e = cat_effects[(cat_effects["budget"] == budget) & (cat_effects["metric"] == "recall_unique")].copy()
     e["significant"] = as_bool(e["significant"])
     out = e.groupby("category")["n_queries"].first().rename("queries").to_frame()
-    for mode in EXPANSION_MODES:
+    for mode in modes or EXPANSION_MODES:
         g = e[e["mode"] == mode].groupby("category")
         out[mode] = g["mean_diff"].mean()
         out[f"{mode} sig+"] = g.apply(lambda x: int((x["significant"] & (x["mean_diff"] > 0)).sum()))
         out[f"{mode} sig-"] = g.apply(lambda x: int((x["significant"] & (x["mean_diff"] < 0)).sum()))
     out.insert(1, "preamble", out.index.isin(PREAMBLE_CATEGORIES))
-    return out.reset_index().sort_values("defs", ascending=False).reset_index(drop=True)
+    return out.reset_index().sort_values(sort, ascending=False).reset_index(drop=True)
 
 
-def expansion_category_numbers(table: pd.DataFrame) -> Numbers:
+def expansion_category_numbers(table: pd.DataFrame, modes: dict[str, str] | None = None, prefix: str = "a3cat",
+                               who: str = "A3") -> Numbers:
+    """Keys <prefix>-<slug>-...; ``modes`` maps the mode of the table to the slug in the key (default: the
+    three modes of the first run, slug = mode)."""
     n = Numbers()
-    for mode in EXPANSION_MODES:
+    for mode, ms in (modes or {m: m for m in EXPANSION_MODES}).items():
+        if prefix != "a3cat":
+            _expansion_category_counts(n, table, mode, ms, prefix, who)
+            continue
         n.add(f"a3cat-{mode}-posmean", str(int((table[mode] > 0).sum())),
               f"A3: CUAD categories whose mean {mode} effect over 30 settings is positive")
         n.add(f"a3cat-{mode}-poscats", str(int((table[f"{mode} sig+"] > 0).sum())),
@@ -624,6 +631,177 @@ def expansion_category_numbers(table: pd.DataFrame) -> Numbers:
         n.add(f"a3cat-rest-{mode}-poscats", str(int((rest[f"{mode} sig+"] > 0).sum())),
               f"A3: non-preamble categories where {mode} is significantly positive in >=1 setting")
     return n
+
+
+def _expansion_category_counts(n: Numbers, table: pd.DataFrame, mode: str, ms: str, prefix: str, who: str) -> None:
+    """Category keys of a later expansion run (prefix-<category>-<slug>, prefix-<slug>-...)."""
+    what = f"{who}: CUAD categories,"
+    n.add(f"{prefix}-{ms}-n", str(len(table)), f"{what} {mode}: number of categories")
+    n.add(f"{prefix}-{ms}-posmean", str(int((table[mode] > 0).sum())), f"{what} {mode}: mean effect over the settings positive")
+    n.add(f"{prefix}-{ms}-negmean", str(int((table[mode] < 0).sum())), f"{what} {mode}: mean effect over the settings negative")
+    n.add(f"{prefix}-{ms}-poscats", str(int((table[f"{mode} sig+"] > 0).sum())),
+          f"{what} {mode}: significantly positive in >=1 setting (Holm over categories)")
+    n.add(f"{prefix}-{ms}-negcats", str(int((table[f"{mode} sig-"] > 0).sum())),
+          f"{what} {mode}: significantly negative in >=1 setting (Holm over categories)")
+    n.add(f"{prefix}-{ms}-negall", str(int((table[f"{mode} sig-"] == A3V2_N_SETTINGS).sum())),
+          f"{what} {mode}: significantly negative in all {A3V2_N_SETTINGS} settings")
+    for row in table.to_dict("records"):
+        n.add(f"{prefix}-{slug(row['category'])}-{ms}", signed(row[mode]),
+              f"{who}: {row['category']}, mean {mode} effect over the settings (R_unique, B=2500)")
+        n.add(f"{prefix}-{slug(row['category'])}-{ms}-nsigup", str(int(row[f"{mode} sig+"])),
+              f"{who}: {row['category']}, settings where {mode} is significantly positive (Holm over categories)")
+        n.add(f"{prefix}-{slug(row['category'])}-{ms}-nsigdown", str(int(row[f"{mode} sig-"])),
+              f"{who}: {row['category']}, settings where {mode} is significantly negative (Holm over categories)")
+    pre = table[table["category"].isin(PREAMBLE_CATEGORIES)]
+    rest = table[~table["category"].isin(PREAMBLE_CATEGORIES)]
+    if len(pre):
+        n.add(f"{prefix}-preamble-{ms}-min", signed(pre[mode].min()), f"{who}: smallest mean {mode} effect over the preamble categories")
+        n.add(f"{prefix}-preamble-{ms}-max", signed(pre[mode].max()), f"{who}: largest mean {mode} effect over the preamble categories")
+        n.add(f"{prefix}-preamble-{ms}-poscats", str(int((pre[f"{mode} sig+"] > 0).sum())),
+              f"{who}: preamble categories where {mode} is significantly positive in >=1 setting")
+    n.add(f"{prefix}-rest-{ms}-n", str(len(rest)), f"{who}: non-preamble CUAD categories")
+    n.add(f"{prefix}-rest-{ms}-poscats", str(int((rest[f"{mode} sig+"] > 0).sum())),
+          f"{who}: non-preamble categories where {mode} is significantly positive in >=1 setting")
+    n.add(f"{prefix}-rest-{ms}-negcats", str(int((rest[f"{mode} sig-"] > 0).sum())),
+          f"{who}: non-preamble categories where {mode} is significantly negative in >=1 setting")
+
+
+# --- A3, second run: definitions with the team's stop-list and preamble rule (expansion-v2) --------
+# Modes of src.eval.expansion in runs/<id>/expansion-v2: all definitions (as the first run), the
+# stop-list only, the preamble rule only, and both rules (defs_stoplist, the final mode). Keys a3v2-*,
+# a3v2cat-* (CUAD categories), a3v2t-* / a3v2tp-* (annotated spans, src.eval.expansion_types).
+
+A3V2_MODES = {"defs": "defs", "defs_stop_only": "stoponly", "defs_preamble_only": "preonly", "defs_stoplist": "stoplist"}
+A3V2_NAMES = {"defs": "all", "defs_stop_only": "stop-list", "defs_preamble_only": "preamble", "defs_stoplist": "both rules"}
+A3V2_LONG = {"defs": "All definitions", "defs_stop_only": "Stop-list only", "defs_preamble_only": "Preamble rule only",
+             "defs_stoplist": "Stop-list and preamble rule"}
+A3V2_N_SETTINGS = 30
+A3V2T_MODES = {"defs": "all definitions", "defs_stoplist": "both rules"}
+A3V2T_PREFIX = {"span_r_unique": "a3v2t", "query_p_unique": "a3v2tp"}
+
+
+def a3v2_group_effects(cat_effects: pd.DataFrame, budget: int = BUDGET) -> pd.DataFrame:
+    """Per (setting, mode): query-weighted mean effect over the four preamble categories and over the others."""
+    e = cat_effects[(cat_effects["budget"] == budget) & (cat_effects["metric"] == "recall_unique")].copy()
+    e["rerank"] = as_bool(e["rerank"])
+    e["weighted"] = e["mean_diff"] * e["n_queries"]
+    e["group"] = np.where(e["category"].isin(PREAMBLE_CATEGORIES), "pre", "rest")
+    g = e.groupby(["chunking", "retriever", "rerank", "mode", "group"]).agg(w=("weighted", "sum"), n=("n_queries", "sum"))
+    g["effect"] = g["w"] / g["n"]
+    return g["effect"].unstack("group").reset_index()
+
+
+def a3v2_numbers(rows: pd.DataFrame, groups: pd.DataFrame | None, excluded: dict[str, dict], stoplist: list[str],
+                 n_candidates: int | None, max_chars: int | None, budget: int = BUDGET) -> Numbers:
+    """Keys a3v2-*: the four definition modes of the second A3 run against no expansion, R_unique at B."""
+    n = Numbers()
+    who = "A3 second run"
+    for row in rows.to_dict("records"):
+        ms = A3V2_MODES[row["mode"]]
+        key = "-".join(["a3v2", DS_SLUG[row["dataset"]], CHUNK_SLUG[row["chunking"]], RETR_SLUG[row["retriever"]],
+                        "rr" if row["rerank"] else "first", ms])
+        n.add(f"{key}-diff", signed(row["mean_diff"]), f"{who}: R_unique B={budget}, {row['mode']} minus no expansion")
+        n.add(f"{key}-ci", ci(row["ci_low"], row["ci_high"]), f"{who}: 95% doc bootstrap CI of {key}-diff")
+    for (dataset, mode), g in rows.groupby(["dataset", "mode"]):
+        key = f"a3v2-{DS_SLUG[dataset]}-{A3V2_MODES[mode]}"
+        what = f"{who}: {mode} on {dataset} (B={budget})"
+        n.add(f"{key}-n", str(len(g)), f"{what}: settings (splitter x retriever x rerank)")
+        n.add(f"{key}-mean", signed(g["mean_diff"].mean()), f"{what}: mean effect over the settings")
+        n.add(f"{key}-min", signed(g["mean_diff"].min()), f"{what}: smallest effect over the settings")
+        n.add(f"{key}-max", signed(g["mean_diff"].max()), f"{what}: largest effect over the settings")
+        n.add(f"{key}-npos", str(int((g["significant"] & (g["mean_diff"] > 0)).sum())), f"{what}: settings significantly higher (Holm)")
+        n.add(f"{key}-nneg", str(int((g["significant"] & (g["mean_diff"] < 0)).sum())), f"{what}: settings significantly lower (Holm)")
+        n.add(f"{key}-nup", str(int((g["mean_diff"] > 0).sum())), f"{what}: settings with a positive mean effect")
+        n.add(f"{key}-ndown", str(int((g["mean_diff"] < 0).sum())), f"{what}: settings with a negative mean effect")
+    if groups is not None:
+        for mode, g in groups.groupby("mode"):
+            key = f"a3v2-cuad-{A3V2_MODES[mode]}"
+            for col, name in (("pre", "the four preamble categories"), ("rest", "the other categories")):
+                what = f"{who}: {mode} on CUAD, query-weighted effect over {name}"
+                n.add(f"{key}-{col}-mean", signed(g[col].mean()), f"{what}, mean over the settings")
+                n.add(f"{key}-{col}-min", signed(g[col].min()), f"{what}, smallest over the settings")
+                n.add(f"{key}-{col}-max", signed(g[col].max()), f"{what}, largest over the settings")
+                n.add(f"{key}-{col}-nneg", str(int((g[col] < 0).sum())), f"{what}, settings where it is negative")
+                n.add(f"{key}-{col}-npos", str(int((g[col] > 0).sum())), f"{what}, settings where it is positive")
+    for dataset, c in excluded.items():
+        key = f"a3v2-{DS_SLUG[dataset]}-excl"
+        what = f"{who}: {dataset}, extracted definitions"
+        n.add(f"{key}-ndefs", f"{c['n_definitions']:,}", f"{what}: all")
+        n.add(f"{key}-ndocs", f"{c['n_documents_with_definitions']:,}", f"{what}: documents with at least one")
+        n.add(f"{key}-n", f"{c['n_excluded']:,}", f"{what}: never added (stop-list or preamble)")
+        n.add(f"{key}-share", pct1(c["n_excluded"] / c["n_definitions"]), f"{what}: share never added")
+        n.add(f"{key}-nstop", f"{c['n_stoplist']:,}", f"{what}: of a term on the stop-list")
+        n.add(f"{key}-npre", f"{c['n_preamble']:,}", f"{what}: made in the preamble")
+        n.add(f"{key}-nboth", f"{c['n_stoplist_and_preamble']:,}", f"{what}: both on the stop-list and in the preamble")
+        n.add(f"{key}-npreonly", f"{c['n_preamble_not_stoplist']:,}", f"{what}: in the preamble, term not on the stop-list")
+        n.add(f"{key}-nstoponly", f"{c['n_stoplist_not_preamble']:,}", f"{what}: on the stop-list, outside the preamble")
+    if stoplist:
+        n.add("a3v2-stoplist-n", str(len(stoplist)), f"{who}: terms on the stop-list")
+        n.add("a3v2-stoplist-terms", ", ".join(f"``{t}''" for t in stoplist), f"{who}: the stop-list (configs/a3_stoplist.yaml)")
+    if n_candidates is not None:
+        n.add("a3v2-stoplist-candidates", str(n_candidates), f"{who}: terms shown to the team (defined in the most CUAD contracts)")
+    if max_chars is not None:
+        n.add("a3v2-maxchars", f"{max_chars:,}", f"{who}: cap on the characters of one added definition")
+    return n
+
+
+def a3v2_table(rows: pd.DataFrame) -> pd.DataFrame:
+    """appendix_expansion_v2_<ds>: effect of each definition mode per setting (* = significant after Holm)."""
+    out = []
+    for (dataset, chunking, retriever, rerank), g in rows.groupby(["dataset", "chunking", "retriever", "rerank"], sort=False):
+        rec = {"dataset": DATASET_NAMES[dataset], "chunking": CHUNKING_NAMES[chunking],
+               "retriever": RETRIEVER_NAMES[retriever], "rerank": "yes" if rerank else "no"}
+        for mode, name in A3V2_NAMES.items():
+            r = g[g["mode"] == mode]
+            rec[name] = star(float(r["mean_diff"].iloc[0]), bool(r["significant"].iloc[0])) if len(r) else "--"
+        out.append(rec)
+    df = pd.DataFrame(out)
+    order = {v: i for i, v in enumerate(DATASET_NAMES.values())}
+    corder = {v: i for i, v in enumerate(CHUNKING_NAMES.values())}
+    rorder = {v: i for i, v in enumerate(RETRIEVER_NAMES.values())}
+    return df.sort_values(["dataset", "chunking", "retriever", "rerank"],
+                          key=lambda c: c.map({**order, **corder, **rorder, "no": 0, "yes": 1})).reset_index(drop=True)
+
+
+def a3v2_summary_table(rows: pd.DataFrame, groups: pd.DataFrame | None) -> pd.DataFrame:
+    """results_expansion: per collection and definition mode, the mean effect over the settings, its range,
+    the settings significantly lower / higher, and on CUAD the query-weighted effect on the four preamble
+    categories and on the others (mean over the settings)."""
+    out = []
+    for dataset in ("cuad", "legalbenchrag"):
+        part = rows[rows["dataset"] == dataset]
+        for mode, name in A3V2_LONG.items():
+            g = part[part["mode"] == mode]
+            if not len(g):
+                continue
+            sig = g["significant"]
+            rec = {"collection": DATASET_NAMES[dataset], "definitions added": name,
+                   "mean": signed(g["mean_diff"].mean()),
+                   "range": f"{signed(g['mean_diff'].min())} to {signed(g['mean_diff'].max())}",
+                   "lower / higher": f"{int((sig & (g['mean_diff'] < 0)).sum())} / {int((sig & (g['mean_diff'] > 0)).sum())}",
+                   "preamble cat.": "--", "other cat.": "--"}
+            if dataset == "cuad" and groups is not None:
+                gg = groups[groups["mode"] == mode]
+                rec["preamble cat."], rec["other cat."] = signed(gg["pre"].mean()), signed(gg["rest"].mean())
+            out.append(rec)
+    return pd.DataFrame(out)
+
+
+def read_stoplist(path: Path) -> list[str]:
+    import yaml
+    path = Path(path)
+    if not path.exists():
+        return []
+    return list(yaml.safe_load(path.read_text(encoding="utf-8"))["terms"])
+
+
+def stoplist_candidates(xlsx: Path) -> int | None:
+    """Number of terms in sheet ``pojmovi`` of the team's stop-list workbook."""
+    xlsx = Path(xlsx)
+    if not xlsx.exists():
+        return None
+    df = pd.read_excel(xlsx, sheet_name="pojmovi")
+    return int(df["pojam"].notna().sum())
 
 
 # --- main results (journal v3) -------------------------------------------------
@@ -3273,29 +3451,34 @@ def read_a3t(folder: Path) -> dict[str, pd.DataFrame] | None:
     return {name: pd.read_csv(folder / f"{name}.csv") for name in A3T_FILES}
 
 
-def a3t_numbers(t: dict[str, pd.DataFrame]) -> Numbers:
+def a3t_numbers(t: dict[str, pd.DataFrame], prefixes: dict[str, str] | None = None,
+                mode_slugs: dict[str, str] | None = None, who: str = "A3.5") -> Numbers:
     """Keys a3t-* (coverage of the annotated span) and a3tp-* (unique precision of its query): the A3
     expansion by span type (plan A3.5, src.eval.expansion_types). Mode minus no expansion, per span pooled
     over the splitter x first stage x rerank settings; weighted (a3t-eq-*: equal weights); B = 2500 unless
-    the key ends in -b<budget>. -pholm: Holm over the eight span types (not for all spans and the groups)."""
+    the key ends in -b<budget>. -pholm: Holm over the eight span types (not for all spans and the groups).
+    ``prefixes`` (metric -> key prefix) and ``mode_slugs`` (mode -> slug in the key) serve later runs
+    (a3v2t-*, a3v2tp-*); the defaults give the keys of the first run."""
     n = Numbers()
-    who = "A3.5"
+    pre_of = prefixes or A3T_PREFIX
+    ms = (lambda m: (mode_slugs or {}).get(m, m))
+    span = pre_of["span_r_unique"]
     rep = t["reproduction"]
     if (rep["status"] != "OK").any():
         raise ValueError("A3.5: the reproduction check of expansion_types failed; its effects are not used")
     required = rep[as_bool(rep["required"])]
-    n.add("a3t-repro-n", f"{int(rep.loc[rep['field'] == 'recall_unique', 'n_compared'].sum()):,}",
+    n.add(f"{span}-repro-n", f"{int(rep.loc[rep['field'] == 'recall_unique', 'n_compared'].sum()):,}",
           f"{who}: query x setting values of R_unique rebuilt and compared with the stored expansion runs")
-    n.add("a3t-repro-ndiff", str(int(required["n_different"].sum() + required["n_missing_in_stored"].sum())),
+    n.add(f"{span}-repro-ndiff", str(int(required["n_different"].sum() + required["n_missing_in_stored"].sum())),
           f"{who}: of them (and of P_unique), different from or missing in the stored runs")
     for name in ("effects", "precision_effects"):
         e = t[name]
         measure = "coverage of the annotated span" if name == "effects" else "unique precision of the span's query"
         for r in e[e["scope"] == "pooled"].to_dict("records"):
-            prefix, ds, suf = A3T_PREFIX[r["metric"]], DS_SLUG[r["dataset"]], A1_WEIGHTING[r["weighting"]]
+            prefix, ds, suf = pre_of[r["metric"]], DS_SLUG[r["dataset"]], A1_WEIGHTING[r["weighting"]]
             row, budget = a1_type_slug(r["type"]), int(r["budget"])
             b = "" if budget == BUDGET else f"-b{budget}"
-            key = f"{prefix}{suf}-{ds}-{row}-{r['mode']}{b}"
+            key = f"{prefix}{suf}-{ds}-{row}-{ms(r['mode'])}{b}"
             what = f"{who} {r['dataset']} ({r['weighting']}), {r['type']}, B = {budget}: {measure}"
             n.add(key, signed(r["mean_diff"]), f"{what}, {r['mode']} minus no expansion, pooled over the settings")
             n.add(f"{key}-ci", ci(r["ci_low"], r["ci_high"]), O11_INTERVAL)
@@ -3304,12 +3487,12 @@ def a3t_numbers(t: dict[str, pd.DataFrame]) -> Numbers:
                 n.add(f"{key}-pholm", pvalue(r["p_holm"]), "sign-flip test over documents, Holm over the eight span types")
             n.add(f"{prefix}{suf}-{ds}-{row}-none{b}", plain(r["level_none"]), f"{what}, without expansion")
             if name == "effects" and r["weighting"] == "weighted" and budget == BUDGET:
-                n.add(f"a3t-{ds}-{row}-n", str(int(r["n_spans"])), f"{who} {r['dataset']}, {r['type']}: annotated spans")
-                n.add(f"a3t-{ds}-{row}-n-docs", str(int(r["n_docs"])), f"{who} {r['dataset']}, {r['type']}: their documents")
+                n.add(f"{span}-{ds}-{row}-n", str(int(r["n_spans"])), f"{who} {r['dataset']}, {r['type']}: annotated spans")
+                n.add(f"{span}-{ds}-{row}-n-docs", str(int(r["n_docs"])), f"{who} {r['dataset']}, {r['type']}: their documents")
         typed = e[(e["scope"] == "pooled") & e["p_holm"].notna()]
         for (dataset, weighting, mode, budget), g in typed.groupby(["dataset", "weighting", "mode", "budget"]):
             b = "" if int(budget) == BUDGET else f"-b{int(budget)}"
-            key = f"{A3T_PREFIX[g['metric'].iloc[0]]}{A1_WEIGHTING[weighting]}-{DS_SLUG[dataset]}-types-{mode}{b}"
+            key = f"{pre_of[g['metric'].iloc[0]]}{A1_WEIGHTING[weighting]}-{DS_SLUG[dataset]}-types-{ms(mode)}{b}"
             what = f"{who} {dataset} ({weighting}), {mode}, B = {int(budget)}: {measure}, span types"
             sig = as_bool(g["significant"])
             n.add(f"{key}-n", str(len(g)), f"{what} with a pooled test")
@@ -3317,9 +3500,9 @@ def a3t_numbers(t: dict[str, pd.DataFrame]) -> Numbers:
             n.add(f"{key}-nsigup", str(int((sig & (g["mean_diff"] > 0)).sum())), f"{what} significantly higher after Holm (pooled over the settings)")
         s = e[e["scope"] == "setting"]
         for (dataset, weighting, ty, mode, budget), g in s.groupby(["dataset", "weighting", "type", "mode", "budget"]):
-            prefix = A3T_PREFIX[g["metric"].iloc[0]]
+            prefix = pre_of[g["metric"].iloc[0]]
             b = "" if int(budget) == BUDGET else f"-b{int(budget)}"
-            key = f"{prefix}{A1_WEIGHTING[weighting]}-{DS_SLUG[dataset]}-{a1_type_slug(ty)}-{mode}{b}"
+            key = f"{prefix}{A1_WEIGHTING[weighting]}-{DS_SLUG[dataset]}-{a1_type_slug(ty)}-{ms(mode)}{b}"
             what = f"{who} {dataset} ({weighting}), {ty}, {mode}, B = {int(budget)}: {measure}, settings"
             n.add(f"{key}-nset", str(len(g)), f"{what} (splitter x first stage x rerank)")
             n.add(f"{key}-nup", str(int((g["mean_diff"] > 0).sum())), f"{what} with a positive mean change")
@@ -3334,19 +3517,20 @@ def a3t_numbers(t: dict[str, pd.DataFrame]) -> Numbers:
     for r in t["added"].to_dict("records"):
         if r["weighting"] != "weighted":
             continue
-        key = f"a3t-{DS_SLUG[r['dataset']]}-{a1_type_slug(r['type'])}-{r['mode']}-added"
+        key = f"{span}-{DS_SLUG[r['dataset']]}-{a1_type_slug(r['type'])}-{ms(r['mode'])}-added"
         what = f"{who} {r['dataset']} (weighted), {r['type']}, {r['mode']}, B = {int(r['budget'])}"
         n.add(f"{key}-chars", f"{r['mean_added_chars']:,.0f}", f"{what}: mean characters of added text kept after the cut")
         n.add(f"{key}-share", pct1(r["share_added"]), f"{what}: share of query x settings with at least one addition")
     return n
 
 
-def a3t_table(t: dict[str, pd.DataFrame]) -> pd.DataFrame:
+def a3t_table(t: dict[str, pd.DataFrame], modes: dict[str, str] | None = None) -> pd.DataFrame:
     """appendix_expansion_types: change in the coverage of the annotated span (mode minus no expansion,
     weighted, pooled over the settings, B = 2500) per span type and A1.7 group, with the 95% interval;
     * = significant after Holm over the eight span types (types only)."""
     e = t["effects"]
     e = e[(e["scope"] == "pooled") & (e["weighting"] == "weighted") & (e["budget"] == BUDGET)]
+    modes = modes or A3T_MODES
     rows = []
     for dataset in pt.DATASETS:
         part = e[e["dataset"] == dataset].set_index(["type", "mode"])
@@ -3356,7 +3540,7 @@ def a3t_table(t: dict[str, pd.DataFrame]) -> pd.DataFrame:
             first = part.loc[(ty, "defs")]
             row = {"collection": DATASET_NAMES[dataset], "spans": A3T_GROUP_NAMES.get(ty) or A1_TYPES[ty],
                    "n": str(int(first["n_spans"])), "no expansion": plain(first["level_none"])}
-            for mode, column in A3T_MODES.items():
+            for mode, column in modes.items():
                 r = part.loc[(ty, mode)]
                 star = "*" if str(r["significant"]) == "True" else ""
                 row[column] = f"{signed(r['mean_diff'])}{star} {ci(r['ci_low'], r['ci_high'])}"
@@ -3946,6 +4130,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="src.eval.error_types output (O11.3): keys o11t-*, results_error_types, appendix_error_types")
     parser.add_argument("--a3-types", type=Path, default=Path("runs/a3-expansion-types"),
                         help="src.eval.expansion_types output (A3.5): keys a3t-*, a3tp-* and appendix_expansion_types")
+    parser.add_argument("--expansion-v2", default="expansion-v2",
+                        help="Folder in each main run with the second A3 run (stop-list and preamble rule): keys a3v2-*, a3v2cat-*")
+    parser.add_argument("--a3-types-v2", type=Path, default=Path("runs/a3-expansion-types-v2"),
+                        help="src.eval.expansion_types output on the second A3 run: keys a3v2t-*, a3v2tp-*")
+    parser.add_argument("--a3-stoplist", type=Path, default=Path("configs/a3_stoplist.yaml"))
+    parser.add_argument("--a3-stoplist-xlsx", type=Path, default=Path("annotations/a3/stop_lista_odluka.xlsx"),
+                        help="The team's workbook; only the number of candidate terms is read")
     parser.add_argument("--a4-usability", type=Path, default=None,
                         help="src.annotation.usability analyze output with usability_comments in comments/ (A4.3-A4.6): "
                              "keys a4u-*, results_a4_usability, results_a4_comments, appendix_a4_correlation, "
@@ -4025,7 +4216,56 @@ def main(argv: list[str] | None = None) -> int:
         tables["appendix_expansion"] = expansion_table(rows, pre)
         numbers.update(expansion_numbers(rows, pre))
 
+    # A3, second run (expansion-v2): definitions with the team's stop-list and preamble rule.
+    v2_effects = {d: pd.read_csv(runs[s] / args.expansion_v2 / "effects.csv") for d, s in MAIN_SCOPE.items()
+                  if (runs[s] / args.expansion_v2 / "effects.csv").exists()}
+    if v2_effects:
+        v2_rows = expansion_rows(v2_effects)
+        if exp_effects:  # mode defs of the second run must repeat the first run
+            old = expansion_rows(exp_effects)
+            both = old[old["mode"] == "defs"].merge(v2_rows[v2_rows["mode"] == "defs"],
+                                                    on=["dataset", "chunking", "retriever", "rerank"])
+            gap = float((both["mean_diff_x"] - both["mean_diff_y"]).abs().max())
+            log(f"journal_tables: A3 second run, defs against the first run: {len(both)} settings, max |diff| = {gap:.2e}")
+            if gap > 1e-12:
+                raise ValueError("A3: mode defs of the second run differs from the first run")
+        v2_groups = None
+        v2_cat_path = args.doc / args.expansion_v2 / "category_effects.csv"
+        if v2_cat_path.exists():
+            v2_cats = pd.read_csv(v2_cat_path)
+            v2_groups = a3v2_group_effects(v2_cats)
+            check = v2_rows[v2_rows["dataset"] == "cuad"].merge(preamble_effects(v2_cats),
+                                                               on=["chunking", "retriever", "rerank", "mode"])
+            gap = float((check["mean_diff"] - check["all"]).abs().max())
+            log(f"journal_tables: A3 second run, category means vs overall effect, max |diff| = {gap:.2e}")
+            if gap > 1e-9:
+                raise ValueError("A3 second run: category effects do not add up to the overall effects")
+            v2_cat = expansion_category_table(v2_cats, modes=list(A3V2_MODES), sort="defs_stoplist")
+            tables["appendix_expansion_v2_categories"] = v2_cat
+            numbers.update(expansion_category_numbers(v2_cat, modes=A3V2_MODES, prefix="a3v2cat", who="A3 second run"))
+            compact_v2 = counts_compact(v2_cat, {m: A3V2_NAMES[m] for m in A3V2_MODES})
+            compact_v2["category"] = [c + r"$^\dagger$" if c in PREAMBLE_CATEGORIES else c for c in compact_v2["category"]]
+            tables["appendix_expansion_v2_categories_compact"] = compact_v2
+        excluded, max_chars = {}, None
+        for d, s in MAIN_SCOPE.items():
+            sp = runs[s] / args.expansion_v2 / "settings.json"
+            if sp.exists():
+                st = json.loads(sp.read_text(encoding="utf-8"))
+                excluded[d] = st["excluded_counts"]
+                max_chars = st.get("max_def_chars", max_chars)
+        numbers.update(a3v2_numbers(v2_rows, v2_groups, excluded, read_stoplist(args.a3_stoplist),
+                                    stoplist_candidates(args.a3_stoplist_xlsx), max_chars))
+        v2_table = a3v2_table(v2_rows)
+        tables["appendix_expansion_v2_cuad"] = v2_table[v2_table["dataset"] == DATASET_NAMES["cuad"]].drop(columns="dataset")
+        tables["appendix_expansion_v2_lbr"] = v2_table[v2_table["dataset"] == DATASET_NAMES["legalbenchrag"]].drop(columns="dataset")
+        tables["results_expansion"] = a3v2_summary_table(v2_rows, v2_groups)
+        log(f"journal_tables: A3 second run from {args.expansion_v2}: {len(v2_rows)} rows")
+    else:
+        log(f"journal_tables: no {args.expansion_v2}/effects.csv in the main runs, a3v2-* keys skipped")
+
     aligned: dict[str, str] = {}
+    if "results_expansion" in tables:
+        aligned["results_expansion"] = "llrrrrr"
     o10_main_rows = o10_main_by_seed = None
     o10_dirs = args.o10 if args.o10 is not None else sorted(Path("runs").glob("o10-minilm-seed*"))
     if o10_dirs:
@@ -4181,6 +4421,13 @@ def main(argv: list[str] | None = None) -> int:
                         "appendix_error_types": "ll" + "r" * (tables["appendix_error_types"].shape[1] - 2)})
     else:
         log(f"journal_tables: no error_types output in {args.o11_types}, o11t-* keys skipped")
+    a3t2 = read_a3t(args.a3_types_v2) if args.a3_types_v2 else None
+    if a3t2 is not None:
+        numbers.update(a3t_numbers(a3t2, prefixes=A3V2T_PREFIX, mode_slugs=A3V2_MODES, who="A3.5 second run"))
+        tables["appendix_expansion_v2_types"] = a3t_table(a3t2, modes=A3V2T_MODES)
+        aligned["appendix_expansion_v2_types"] = "llrr" + "r" * len(A3V2T_MODES)
+    elif args.a3_types_v2:
+        log(f"journal_tables: no expansion_types output in {args.a3_types_v2}, a3v2t-* keys skipped")
     a3t = read_a3t(args.a3_types)
     if a3t is not None:
         numbers.update(a3t_numbers(a3t))

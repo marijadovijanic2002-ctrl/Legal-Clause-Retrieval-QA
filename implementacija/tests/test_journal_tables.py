@@ -113,6 +113,61 @@ def test_expansion_tables_and_numbers():
     assert cn.values["a3cat-defs-posmean"] == "2" and cn.values["a3cat-antiassignment-defs"] == "$-$0.100"
 
 
+def v2_category_effects():
+    """Second A3 run: the preamble categories gain with all definitions and lose nothing with both rules."""
+    rows = []
+    effects = {"defs": (0.5, 0.3, -0.1), "defs_stop_only": (0.4, 0.2, -0.1),
+               "defs_preamble_only": (0.0, 0.0, -0.05), "defs_stoplist": (0.0, -0.01, -0.04)}
+    for mode, values in effects.items():
+        for (cat, n_q), d in zip((("Parties", 10), ("Agreement Date", 10), ("Anti-Assignment", 30)), values):
+            for rerank in (False, True):
+                rows.append({"category": cat, "chunking": "naive", "retriever": "bm25", "rerank": rerank,
+                             "budget": 2500, "mode": mode, "metric": "recall_unique", "n_queries": n_q,
+                             "mean_diff": d, "ci_low": d, "ci_high": d, "significant": d != 0})
+    return pd.DataFrame(rows)
+
+
+def test_a3v2_numbers_and_tables():
+    cats = v2_category_effects()
+    groups = jt.a3v2_group_effects(cats)
+    g = groups[(groups["mode"] == "defs_stop_only") & (~groups["rerank"])].iloc[0]
+    assert g["pre"] == pytest.approx(0.3) and g["rest"] == pytest.approx(-0.1)
+    overall = jt.preamble_effects(cats).rename(columns={"all": "mean_diff"}).assign(
+        budget=2500, metric="recall_unique", ci_low=-0.1, ci_high=0.1, category="")
+    overall["significant"] = overall["mean_diff"].abs() > 0.02
+    rows = jt.expansion_rows({"cuad": overall})
+    excluded = {"cuad": {"n_definitions": 1000, "n_documents_with_definitions": 40, "n_excluded": 250, "n_stoplist": 80,
+                         "n_preamble": 200, "n_stoplist_and_preamble": 30, "n_preamble_not_stoplist": 170,
+                         "n_stoplist_not_preamble": 50}}
+    v = jt.a3v2_numbers(rows, groups, excluded, ["Agreement", "Party"], 80, 1000).values
+    # both rules: (10 * 0 + 10 * -0.01 + 30 * -0.04) / 50 = -0.026, significantly lower in both settings
+    assert (v["a3v2-cuad-stoplist-mean"], v["a3v2-cuad-stoplist-nneg"], v["a3v2-cuad-stoplist-npos"]) == ("$-$0.026", "2", "0")
+    assert v["a3v2-cuad-fixed-bm25-first-stoplist-diff"] == "$-$0.026" and v["a3v2-cuad-stoplist-n"] == "2"
+    assert (v["a3v2-cuad-stoplist-pre-mean"], v["a3v2-cuad-stoplist-rest-mean"]) == ("$-$0.005", "$-$0.040")
+    assert (v["a3v2-cuad-stoponly-pre-mean"], v["a3v2-cuad-stoponly-npos"]) == ("+0.300", "2")
+    assert (v["a3v2-cuad-preonly-pre-min"], v["a3v2-cuad-preonly-rest-nneg"]) == ("+0.000", "2")
+    assert (v["a3v2-cuad-excl-n"], v["a3v2-cuad-excl-share"], v["a3v2-cuad-excl-npreonly"]) == ("250", "25.0\\%", "170")
+    assert v["a3v2-stoplist-terms"] == "``Agreement'', ``Party''" and v["a3v2-stoplist-n"] == "2"
+    assert (v["a3v2-stoplist-candidates"], v["a3v2-maxchars"]) == ("80", "1,000")
+
+    table = jt.a3v2_table(rows)
+    assert list(table.columns) == ["dataset", "chunking", "retriever", "rerank", "all", "stop-list", "preamble", "both rules"]
+    assert table.iloc[0]["both rules"] == "-0.026*" and table.iloc[0]["all"] == "+0.100*"
+    summary = jt.a3v2_summary_table(rows, groups)
+    assert list(summary["definitions added"]) == list(jt.A3V2_LONG.values())
+    last = summary.iloc[-1].to_dict()
+    assert (last["mean"], last["lower / higher"], last["preamble cat."], last["other cat."]) == ("$-$0.026", "2 / 0", "$-$0.005", "$-$0.040")
+
+    ct = jt.expansion_category_table(cats, modes=list(jt.A3V2_MODES), sort="defs_stoplist")
+    assert ct.iloc[0]["category"] == "Parties"
+    cn = jt.expansion_category_numbers(ct, modes=jt.A3V2_MODES, prefix="a3v2cat", who="A3 second run").values
+    assert (cn["a3v2cat-parties-stoplist"], cn["a3v2cat-antiassignment-stoplist-nsigdown"]) == ("+0.000", "2")
+    assert (cn["a3v2cat-stoplist-negcats"], cn["a3v2cat-rest-stoplist-negcats"], cn["a3v2cat-preamble-stoponly-poscats"]) == ("2", "1", "2")
+    assert not any(k.startswith("a3cat-") for k in cn)
+    # the first run's keys are unchanged by the new arguments
+    assert "a3cat-defs-posmean" in jt.expansion_category_numbers(jt.expansion_category_table(category_effects())).values
+
+
 def test_counts_and_numbers_file(tmp_path):
     counts = pd.DataFrame([
         {"dataset": "legalbenchrag", "source": s, "n_queries": q, "n_documents": d}
@@ -1265,6 +1320,14 @@ def test_a3t_numbers_and_table(tmp_path):
                                        "definitions": "$-$0.030* [$-$0.040, $-$0.020]", "references": "+0.010* [0.000, 0.020]",
                                        "both": "$-$0.020* [$-$0.030, $-$0.010]"}
     assert table.iloc[0]["definitions"] == "$-$0.030 [$-$0.040, $-$0.020]"  # all spans: no Holm, so no star
+
+    v2 = jt.a3t_numbers(t, prefixes=jt.A3V2T_PREFIX, mode_slugs={"defs": "defs", "refs": "refsx"}).values
+    assert not any(k.startswith("a3t-") or k.startswith("a3tp-") for k in v2)
+    assert v2["a3v2t-lbr-definition-defs"] == v["a3t-lbr-definition-defs"] and v2["a3v2t-repro-n"] == "2,000"
+    assert v2["a3v2t-cuad-crossreference-refsx-pholm"] == "$p = 0.003$" and v2["a3v2tp-cuad-grpqualification-both"] == "$-$0.020"
+    assert v2["a3v2t-lbr-all-refsx-added-share"] == "93.9\\%"
+    t2 = jt.a3t_table(t, modes={"defs": "all definitions"})
+    assert list(t2.columns) == ["collection", "spans", "n", "no expansion", "all definitions"]
 
     failed = jt.read_a3t(a3t_folder(tmp_path / "failed", status="FAILED"))
     with pytest.raises(ValueError, match="reproduction check"):
