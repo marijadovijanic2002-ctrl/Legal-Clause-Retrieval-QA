@@ -22,6 +22,7 @@ Oznake: `[ ]` treba uraditi; `[x]` urađeno u `journal/`; **NIJE POTVRĐENO** zn
 
 - [ ] **Vrsta rada.** Časopis traži originalne radove o formalnim i računarskim modelima pravnog znanja, zaključivanja i odlučivanja. Prima i radove o AI metodama i sistemima za pravo, kao i o njihovim pravnim, etičkim i društvenim posledicama. Pregledni radovi se primaju samo ako „additionally contain substantial contributions“ tehničke, empirijske ili formalne prirode; postoje i prikazi knjiga. [S] Naš rad je originalni istraživački rad.
 - [ ] **Najveća dužina: NIJE POTVRĐENO.** Ni [U] ni [S] ne navode ograničenje broja strana ni reči. Plan kaže „do 30 strana“, ali za to nema izvora. Do odgovora urednika držati se predloga iz plana (oko 26 strana).
+  - Stanje 19. 12. 2026 (`implementacija/scripts/build_journal.sh`): 137 strana; glavni tekst (odeljci 1–10) strane 1–86, od toga rezultati 30–66; prilozi i literatura ostatak. Odluka o ciljnoj dužini i o dodatnom materijalu (Online Resource) čeka tim.
 - [x] **Odnos prema ICIST radovima: odlučeno 18. 12. 2026 (Matija, varijanta 1).** Časopis je potpuno odvojen rad: ne citira i ne pominje ICIST radove, ni u tekstu ni u propratnom pismu. Upozoren na pravilo o preklapanju ispod. Ranije beleška: [U] ne pominje konferencijske radove ni preprinte. Traži samo da rad „has not been published before“ i da ne bude „published elsewhere in any form or language (partially or in full)“, kao i „transparency on the re-use of material to avoid the concerns about text-recycling“. Zato u propratnom pismu (A10) treba navesti oba ICIST rada i šta je novo, a odnos prema objavljenim radovima proveriti sa urednikom. Proveriti i uslove Springerovog zbornika ICIST-a (LNNS).
 - [ ] **Istovremeno slanje** nije dozvoljeno („should not be submitted to more than one journal for simultaneous consideration“), kao ni deljenje jedne studije na više radova. [U]
 
@@ -40,8 +41,8 @@ Oznake: `[ ]` treba uraditi; `[x]` urađeno u `journal/`; **NIJE POTVRĐENO** zn
 
 ## 3. Sažetak i ključne reči
 
-- [ ] **Sažetak** ima 150–250 reči: „Please provide an abstract of 150 to 250 words.“ Ne sme da sadrži nedefinisane skraćenice ni reference. [U] U `main.tex` je zasad TODO.
-- [x] **Ključne reči**: 4–6 („Please provide 4 to 6 keywords which can be used for indexing purposes“) [U]. Skelet ima 5, preuzetih iz rada 2; konačan izbor je TODO.
+- [x] **Sažetak** ima 150–250 reči: „Please provide an abstract of 150 to 250 words.“ Ne sme da sadrži nedefinisane skraćenice ni reference. [U] Sada 247 reči, bez referenci; skraćenice su definisane (CUAD) ili su imena (LegalBench-RAG). Tekst je u `sections/abstract.tex`, koji koriste i `main.tex` i `title_page.tex` (19. 12. 2026).
+- [x] **Ključne reči**: 4–6 („Please provide 4 to 6 keywords which can be used for indexing purposes“) [U]. Šest, iste u `main.tex` i `title_page.tex`.
 
 ## 4. Recenzija i anonimizacija
 
@@ -70,7 +71,7 @@ Prema [U]: „Declarations include Funding, Competing interests, Ethics approval
 ## 6. Upotreba LLM-ova
 
 - [ ] LLM ne može biti autor: „Large Language Models (LLMs), such as ChatGPT, do not currently satisfy our authorship criteria.“ [U]
-- [ ] **Upotrebu LLM-a opisati u metodama**: „Use of an LLM should be properly documented in the Methods section“. [U] Kod nas to važi za predanotaciju u A1 ako se koristi, i za LLM rerankere ako se koriste. Mesto za to je u `main.tex`, odeljak 3.
+- [ ] **Upotrebu LLM-a opisati u metodama**: „Use of an LLM should be properly documented in the Methods section“. [U] Predanotacija u A1 se ne koristi (odluka 18. 12. 2026), a LLM rerankera nema; `methods.tex` to već kaže. Otvoreno je šta autori prijavljuju za generativnu pomoć pri pisanju teksta i koda: ona nije lektura, pa se po [U] prijavljuje (`\todo` u `methods.tex`, pasus „No large language model …“). Odluka autora.
 - [ ] **AI lektura se ne prijavljuje**: „The use of an LLM (or other AI-tool) for “AI assisted copy editing” purposes does not need to be declared.“ To ne obuhvata generativni urednički rad. Za konačan tekst uvek odgovaraju ljudi. [U]
 - [ ] **AI generisane slike**: pratiti Springerovu politiku [AI]. Mi ih ne koristimo.
 
@@ -96,12 +97,10 @@ Prema [U]: „Declarations include Funding, Competing interests, Ethics approval
 - [ ] **Plagijat**: časopis može da proveri preklapanje softverom [U]. Pazi na tekst preuzet iz ICIST radova.
 - [ ] **Brojevi u radu** dolaze samo iz tabela generisanih iz `runs/` (CLAUDE.md, kontrolna lista plana).
 
-## 10. Prevođenje skeleta (stanje 18. 12. 2026)
+## 10. Prevođenje
 
-Test sa `pdflatex main.tex` na ovoj mašini pada već kod klase, jer nedostaju LaTeX paketi. Instaliran je samo `texlive-latex-base`.
-
-- `sn-jnl.cls` traži bar `cuted` (sttools), `wrapfig`, `breakurl`, `setspace`, `threeparttable`, `multirow` i `vruler`, a `main.tex` još `appendix`, `xcolor` i `booktabs`.
-- Rešenje (traži sudo): `sudo apt install texlive-latex-recommended texlive-latex-extra`. Drugi način je Overleaf.
+- 19. 12. 2026: `bash scripts/build_journal.sh` (iz `implementacija/`) prevodi `main.tex` i `title_page.tex` bez sudo-a, uz pakete sa CTAN-a u `implementacija/runs/latex_tools/texpkgs` (appendix, booktabs, multirow, sttools, threeparttable, wrapfig, xcolor). Jedina greška je `kvsetkeys ... Undefined key target-prefix` (klasa i hyperref); PDF nastaje, bez nedefinisanih referenci i citata.
+- Ranije (18. 12. 2026) `pdflatex main.tex` je padao kod klase, jer je instaliran samo `texlive-latex-base`. Trajno rešenje (traži sudo): `sudo apt install texlive-latex-recommended texlive-latex-extra`. Drugi način je Overleaf.
 
 ## 11. A8: pokrivenost ograničenja iz rada 1 i rada 2
 
@@ -127,5 +126,5 @@ Mapa je i na kraju `journal/sections/limitations.tex`. „Otklonjeno“ znači d
 | Poverljivost ugovora uz API modele; lokalni modeli kao alternativa | plan A8 | navedeno („Confidentiality“) |
 | Lažna sigurnost korisnika | plan A8 | navedeno („A false sense of security“) |
 | Pravila parsera su pravljena na evaluacionim dokumentima | novo | navedeno („Parser“) |
-| Intervali ne uzimaju u obzir zavisnost upita sa istim tekstom pitanja | novo | navedeno; TODO: analiza osetljivosti |
+| Intervali ne uzimaju u obzir zavisnost upita sa istim tekstom pitanja | novo | otklonjeno: analiza osetljivosti sa intervalima po pitanjima (prilog `app:question-clusters`); navedeno |
 | Pravnik iz druge jurisdikcije ocenjuje ugovore iz SAD | novo | navedeno („What is not measured“) |

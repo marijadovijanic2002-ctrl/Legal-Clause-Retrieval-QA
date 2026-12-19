@@ -1105,11 +1105,15 @@ def intervals_compact(long3: pd.DataFrame) -> pd.DataFrame:
 # --- figures -------------------------------------------------------------------
 
 def journal_style(plt) -> None:
-    """paper_style with a TrueType Times (Liberation Serif) first: matplotlib embeds fonts as TrueType
-    (pdf.fonttype 42), and the OpenType/CFF Nimbus Roman would be embedded under a mismatched font type."""
+    """paper_style with a sans-serif face: the journal's artwork guidelines ask for Helvetica or Arial in
+    figures. Liberation Sans has the metrics of Arial and is TrueType, which matplotlib embeds as is
+    (pdf.fonttype 42); Arial and Helvetica follow if a machine has them. Math is set in the same face.
+    The conference papers keep paper_style (serif)."""
     PAPER_STYLE(plt)
-    plt.rcParams.update({"pdf.fonttype": 42, "font.size": 8,
-                         "font.serif": ["Liberation Serif", "Nimbus Roman", "TeX Gyre Termes", "Times New Roman"]})
+    plt.rcParams.update({"pdf.fonttype": 42, "font.size": 8, "font.family": "sans-serif",
+                         "font.sans-serif": ["Liberation Sans", "Arial", "Helvetica", "Nimbus Sans"],
+                         "mathtext.fontset": "custom", "mathtext.rm": "sans", "mathtext.it": "sans:italic",
+                         "mathtext.bf": "sans:bold"})
 
 
 PAPER_STYLE = pt.paper_style
@@ -1285,8 +1289,8 @@ def main_results(runs: dict[str, Path], stats_dir: str, out: Path, sample: Path 
 
     stats = read_rows("stats_comparisons")
     sp = effect_rows(stats, "chunking")
-    forest_figure(sp, "variant", SPLITTER_VARIANTS, out, "figure_splitters",
-                  r"$\Delta R^{\mathrm{unique}}$ against fixed windows ($B = 2500$)")
+    forest_figure(sp, "variant", SPLITTER_VARIANTS, out, "figure_splitters",  # two lines: in one, the panels' labels meet
+                  r"$\Delta R^{\mathrm{unique}}$ against fixed windows" "\n" r"($B = 2500$)")
     rr = effect_rows(stats, "rerank")
     forest_figure(rr, "chunking", CHUNKINGS, out, "figure_rerank_effect",
                   r"$\Delta R^{\mathrm{unique}}$ after reranking ($B = 2500$)")

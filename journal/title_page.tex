@@ -4,8 +4,15 @@
 % acknowledgements and the statements and declarations go here as well.
 % Build: pdflatex title_page
 \documentclass[pdflatex,sn-basic]{sn-jnl}
+\usepackage{amsmath}% sn-jnl calls \allowdisplaybreaks at \begin{document}
 \usepackage{xcolor}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+% Numbers in the abstract come from the same generated files as in main.tex.
+\IfFileExists{tables/numbers.tex}{\input{tables/numbers.tex}}{}
+\IfFileExists{tables/category_examples_numbers.tex}{\input{tables/category_examples_numbers.tex}}{}
+\makeatletter
+\providecommand{\res}[1]{\@ifundefined{res@#1}{\textcolor{red}{??#1??}}{\@nameuse{res@#1}}}
+\makeatother
 
 \begin{document}
 
@@ -14,7 +21,7 @@
 
 \input{sections/authors}
 
-\abstract{\todo{Same abstract as main.tex.}}
+\abstract{\input{sections/abstract}}
 \keywords{Legal information retrieval, Contract review, Retrieval-augmented generation, Text segmentation, Passage reranking, Evaluation methodology}
 
 \maketitle
