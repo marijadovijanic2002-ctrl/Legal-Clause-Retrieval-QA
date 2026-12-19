@@ -11,6 +11,7 @@ Subcommands (run from ``implementacija/``)::
     python -m src.annotation.qualification_test reliability A.xlsx B.xlsx      # kappa on the A1.7 groups
     python -m src.annotation.qualification_test disagreements A.xlsx B.xlsx --names pravnik tim --out X.xlsx
     python -m src.annotation.qualification_test analyze --labels F1 F2 --override A.xlsx --out-dir runs/<name>
+    python -m src.annotation.qualification_test analyze --labels F1 F2 --decisions D.xlsx --out-dir runs/<name>
 
 ``disagreements`` lists the spans to which two annotators gave different
 sets of types, with the text, both sets, the A1.7 groups and the comments,
@@ -19,6 +20,11 @@ is a sensitivity analysis: the labels of the spans in the override files
 replace the final ones (for example the legal expert's labels on the
 expert's subset) and the same test is run again; its outputs carry the
 status ``SENSITIVITY`` and never go to the folder of the main analysis.
+``analyze --decisions`` applies the settled disagreements of A4.2
+(``span_types.read_decisions``: the final type set of every disputed span)
+to the final labels and runs the same test; outputs carry the status
+``RESOLVED`` and, like a sensitivity analysis, never go to the folder of
+the main analysis, which stays the pre-registered one.
 
 **Groups** (decisions 1-4; every span is counted once):
 
@@ -132,6 +138,7 @@ ALPHA = 0.05
 PILOT_STATUS = "PILOT (pilot labels only; not for the paper)"
 MAIN_STATUS = "MAIN"
 SENSITIVITY_STATUS = "SENSITIVITY"  # followed by what was replaced (override_labels)
+RESOLVED_STATUS = "RESOLVED"  # followed by the decisions file (span_types.apply_decisions)
 
 # A1.7 groups as the team names them (disagreement tables are read by the annotators)
 GROUP_NAMES_SR = {QUALIFICATION: "kvalifikacija", GENERAL_RULE: "opšte pravilo",
@@ -545,15 +552,19 @@ def cmd_analyze(args) -> int:
     status = PILOT_STATUS if args.dry_run else MAIN_STATUS
     labels = [Path(p) for p in (args.labels or (PILOT_LABELS if args.dry_run else DEFAULT_LABELS))]
     overrides = [Path(p) for p in (args.override or [])]
-    if overrides and (args.dry_run or not args.out_dir):
-        raise SystemExit("--override is a sensitivity analysis: give --out-dir (not the folder of the main analysis) "
-                         "and do not combine it with --dry-run")
+    decisions_path = Path(args.decisions) if args.decisions else None
+    if (overrides or decisions_path) and (args.dry_run or not args.out_dir):
+        raise SystemExit("--override and --decisions are checks of the main analysis: give --out-dir (not the folder "
+                         "of the main analysis) and do not combine them with --dry-run")
+    if overrides and decisions_path:
+        raise SystemExit("give --override or --decisions, not both")
     out_dir = Path(args.out_dir or (PILOT_OUT if args.dry_run else DEFAULT_OUT))
     log = st.Log(Path(args.log or f"runs/{out_dir.name}.log"))
-    log(f"A1.7 qualification test [{SENSITIVITY_STATUS if overrides else status}]: labels {[str(p) for p in labels]}, "
+    shown = SENSITIVITY_STATUS if overrides else (RESOLVED_STATUS if decisions_path else status)
+    log(f"A1.7 qualification test [{shown}]: labels {[str(p) for p in labels]}, "
         f"out {out_dir}, n_boot {args.n_boot}, seed {args.seed}, budget {BUDGET}")
-    if overrides and out_dir.resolve() == DEFAULT_OUT.resolve():
-        log(f"{out_dir} holds the pre-registered analysis; a sensitivity analysis needs another --out-dir")
+    if (overrides or decisions_path) and out_dir.resolve() == DEFAULT_OUT.resolve():
+        log(f"{out_dir} holds the pre-registered analysis; a check needs another --out-dir")
         log.close()
         return 1
     if out_dir.exists() and any(out_dir.iterdir()) and not args.force:
@@ -569,6 +580,21 @@ def cmd_analyze(args) -> int:
                   f"{', '.join(p.name for p in overrides)}; not the pre-registered analysis)")
         log(f"override: {override['spans']} spans from {[str(p) for p in overrides]}; type sets changed "
             f"{override['type_sets_changed']}, A1.7 groups changed {override['groups_changed']} {override['group_moves']}")
+    resolved = None
+    if decisions_path:
+        before = {r["span_id"]: a17_group(r) for r in merged}
+        decisions = st.read_decisions(decisions_path)
+        changes = st.apply_decisions(merged, decisions, decisions_path.name)
+        moves = Counter(f"{before[r['span_id']]}->{a17_group(r)}" for r in merged
+                        if before[r["span_id"]] != a17_group(r))
+        resolved = {"file": str(decisions_path), "spans": len(changes),
+                    "type_sets_changed": sum(c["before"] != c["after"] for c in changes),
+                    "groups_changed": sum(moves.values()), "group_moves": dict(sorted(moves.items())),
+                    "decision_equal_to": dict(sorted(st.decision_sources(decisions).items()))}
+        status = (f"{RESOLVED_STATUS} (settled decisions for {resolved['spans']} spans from {decisions_path.name}; "
+                  f"a check, not the pre-registered analysis)")
+        log(f"decisions: {resolved['spans']} spans from {decisions_path}; type sets changed "
+            f"{resolved['type_sets_changed']}, A1.7 groups changed {resolved['groups_changed']} {resolved['group_moves']}")
     spans, cuts = grouped_spans(merged)
     log(f"{len(spans)} labelled spans of {len(sample)}")
     for c in group_counts(spans):
@@ -603,6 +629,8 @@ def cmd_analyze(args) -> int:
     }
     if override:
         settings["override"] = {**override, "sha256": {str(p): st.sha256(p) for p in overrides}}
+    if resolved:
+        settings["decisions"] = {**resolved, "sha256": st.sha256(decisions_path)}
     (out_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
     log(f"wrote {out_dir}: {len(results['levels'])} level, {len(results['deltas'])} delta, "
         f"{len(results['contrasts'])} contrast rows")
@@ -685,6 +713,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--partial", action="store_true", help="allow sampled spans without labels")
     a.add_argument("--override", nargs="*",
                    help="sensitivity analysis: files whose labels replace the final ones for their spans (needs --out-dir)")
+    a.add_argument("--decisions", help="settled disagreements (A4.2, odluka column) applied to the final labels")
     a.add_argument("--out-dir")
     a.add_argument("--n-boot", type=int, default=DEFAULT_N_BOOT)
     a.add_argument("--seed", type=int, default=0)

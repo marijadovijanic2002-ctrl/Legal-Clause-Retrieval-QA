@@ -1,9 +1,11 @@
 """A1.6: coverage per span type (R_unique and P_unique per type, weighted, with intervals).
 
-    python -m src.annotation.type_coverage [--labels F1 F2 ...] [--out-dir runs/a1-span-types]
+    python -m src.annotation.type_coverage [--labels F1 F2 ...] [--decisions D.xlsx] [--out-dir runs/a1-span-types]
 
 Labels are the final labels of the main annotation (``span_types.merge``
-over the pilot and the main file, 500 spans). Each dataset comes from its
+over the pilot and the main file, 500 spans). ``--decisions`` substitutes the settled
+disagreements of A4.2 (``span_types.apply_decisions``), a check that must
+go to another ``--out-dir`` than the default one. Each dataset comes from its
 main-scope run, as in the A1.7 test (``qualification_test.RUNS``: CUAD from
 ``runs/paper2-doc-fixed``, LegalBench-RAG from ``runs/paper2-corpus``), for
 every splitter, retriever and rerank setting of the run and every cut of
@@ -193,12 +195,23 @@ def cmd_run(args) -> int:
     log = st.Log(Path(args.log or f"runs/{out_dir.name}.log"))
     log(f"A1.6 coverage per span type: labels {[str(p) for p in labels]}, out {out_dir}, "
         f"n_boot {args.n_boot}, seed {args.seed}")
+    if args.decisions and out_dir.resolve() == DEFAULT_OUT.resolve():
+        log(f"{out_dir} holds the analysis with the pre-registered labels; --decisions needs another --out-dir")
+        log.close()
+        return 1
     if out_dir.exists() and any(out_dir.iterdir()) and not args.force:
         log(f"{out_dir} is not empty; refusing to overwrite (use --force or another --out-dir)")
         log.close()
         return 1
     sample = st.read_sample(Path(args.sample))
     spans = st.merge(labels, sample)
+    decisions_info = None
+    if args.decisions:
+        changes = st.apply_decisions(spans, st.read_decisions(Path(args.decisions)), Path(args.decisions).name)
+        decisions_info = {"file": str(args.decisions), "sha256": st.sha256(Path(args.decisions)),
+                          "spans": len(changes), "type_sets_changed": sum(c["before"] != c["after"] for c in changes)}
+        log(f"decisions: {decisions_info['spans']} spans from {args.decisions}, "
+            f"type sets changed {decisions_info['type_sets_changed']}")
     log(f"{len(spans)} labelled spans of {len(sample)}")
     counts = type_counts(spans)
     for c in counts:
@@ -238,6 +251,8 @@ def cmd_run(args) -> int:
         "effect_p_value": "two-sided bootstrap p from the centred bootstrap distribution (exploratory)",
         "effect_holm": "over the 8 span types x retrievers per dataset, weighting and effect",
     }
+    if decisions_info:
+        settings["decisions"] = decisions_info
     (out_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
     log(f"wrote {out_dir}: {len(summary)} summary rows")
     log.close()
@@ -248,6 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     p.add_argument("--labels", nargs="*", help="final label files (default: pilot_konacno.csv odgovori/glavna_anotacija.xlsx)")
     p.add_argument("--sample", default=str(st.SAMPLE_FILE))
+    p.add_argument("--decisions", help="settled disagreements (A4.2) substituted into the final labels")
     p.add_argument("--out-dir", default=str(DEFAULT_OUT))
     p.add_argument("--n-boot", type=int, default=10_000)
     p.add_argument("--seed", type=int, default=0)

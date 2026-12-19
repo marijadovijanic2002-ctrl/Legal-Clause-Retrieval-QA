@@ -79,3 +79,18 @@ def test_effect_numbers_and_numbers_tex():
     table = ce.latex_table([{"category": "Minimum Commitment", "group": "Loss turns into gain", "orig": -0.2,
                              "details": 0.1, **desc}])
     assert "Minimum Commitment & $-$0.200 & +0.100" in table and "(X)" in table
+
+
+def test_expert_flags_mark_the_rule_chosen_example_only(tmp_path):
+    import pytest
+
+    rec = {"category": "Covenant Not To Sue", "group": "Loss turns into gain", "orig": -0.1, "details": 0.1,
+           "example": {"doc_id": "D1_x", "text": "The parties desire peace."}}
+    path = tmp_path / "flags.csv"
+    path.write_text("category,doc_id,mark,note_en\nCovenant Not To Sue,D1_x,disputed,Disputed: 10% of it.\n",
+                    encoding="utf-8")
+    table = ce.latex_table([rec], ce.read_flags(path, [rec]))
+    assert "(D1)\\textsuperscript{a}" in table and "\\textsuperscript{a}Disputed: 10\\% of it." in table
+    path.write_text("category,doc_id,mark,note_en\nCovenant Not To Sue,OTHER,disputed,x\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="rule chose"):
+        ce.read_flags(path, [rec])

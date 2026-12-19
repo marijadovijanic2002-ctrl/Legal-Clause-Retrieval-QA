@@ -61,3 +61,10 @@ def test_missing_values_are_an_error():
     spans, rows = synthetic()
     with pytest.raises(ValueError):
         tc.summarize_dataset(spans, rows[:-1], "cuad", n_boot=10)
+
+
+def test_decisions_need_another_out_dir(tmp_path):
+    from src.annotation import type_coverage as tc
+
+    assert tc.main(["--decisions", "d.xlsx", "--log", str(tmp_path / "log")]) == 1
+    assert "pre-registered labels" in (tmp_path / "log").read_text(encoding="utf-8")

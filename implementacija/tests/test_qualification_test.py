@@ -281,3 +281,12 @@ def test_override_never_writes_to_the_main_analysis(tmp_path):
     assert qt.main(["analyze", "--override", "expert.xlsx", "--out-dir", str(qt.DEFAULT_OUT),
                     "--log", str(tmp_path / "log")]) == 1
     assert "pre-registered analysis" in (tmp_path / "log").read_text(encoding="utf-8")
+
+
+def test_decisions_never_write_to_the_main_analysis(tmp_path):
+    with pytest.raises(SystemExit):
+        qt.main(["analyze", "--decisions", "d.xlsx", "--log", str(tmp_path / "log")])
+    with pytest.raises(SystemExit):
+        qt.main(["analyze", "--decisions", "d.xlsx", "--override", "e.xlsx", "--out-dir", str(tmp_path / "out")])
+    assert qt.main(["analyze", "--decisions", "d.xlsx", "--out-dir", str(qt.DEFAULT_OUT),
+                    "--log", str(tmp_path / "log")]) == 1

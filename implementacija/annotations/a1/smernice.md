@@ -1,6 +1,6 @@
 # A1: Smernice za označavanje tipova ciljnih spanova
 
-Verzija 0.3 (18. 12. 2026): pravila označavanja kao u 0.2, dodat odeljak „Analiza (A1.7)“. Dalje dopune se upisuju; izmene se upisuju u odeljak „Izmene“ na kraju.
+Verzija 0.4 (19. 12. 2026): dodata pravila 22–49 iz rešenih neslaganja tima i pravnika (A4.2); odeljak „Analiza (A1.7)“ nepromenjen (v0.3). Dalje dopune se upisuju; izmene se upisuju u odeljak „Izmene“ na kraju.
 
 ## Šta se označava
 
@@ -153,6 +153,57 @@ Pravila 14–21 dodata su posle pilota (v0.2), iz odluka o neslaganjima.
 20. **Opšte pozivanje na pravo.** Opšte pozivanje na pravo države nije upucivanje ako nije izdvojen konkretan pravni izvor čiji je sadržaj potreban za tumačenje.
 21. **Zabrana uz saglasnost.** Zabrana formulisana kao „shall not … without approval“ dobija uslov za potrebnu saglasnost, a izuzetak se dodaje samo ako tekst izričito izdvaja slučaj iz šire zabrane.
 
+Pravila 22–49 dodata su posle rešavanja 40 neslaganja tima i pravnika na pravnikovom podskupu (v0.4, `annotations/a1/odgovori/neslaganja_odluke.xlsx`, kolona `napomena`). U zagradi je span iz kog je pravilo proisteklo. Glavna anotacija je urađena po v0.3; ova pravila se primenjuju samo u proveri sa rešenim oznakama (`annotations/span_types_resolved.csv`), ne u unapred utvrđenoj analizi.
+
+**Uslov**
+
+22. **Omeđena svrha nije uslov.** Kada „except to the extent necessary“ samo omeđuje dozvoljenu svrhu, `uslov` se dodaje jedino ako postoji zaseban preduslov (a1-213).
+23. **Opšta rezerva nije uslov.** Opšte podvrgavanje svim odredbama ugovora, odnosno opšta rezerva primene ostalih odredaba, bez određenog preduslova ili konkretnog događaja ne dobija `uslov` (a1-369, a1-287).
+24. **„Even if“.** Izraz „even if“ koji potvrđuje istu posledicu bez obzira na događaj ne uvodi uslov (a1-346).
+25. **Saglasnost u listi izuzetaka.** Pisanu saglasnost u listi izuzetaka označiti i kao `uslov` kada je neophodna za korišćenje tog izuzetka (a1-416).
+26. **Izdvojena stavka uslovnog nabrajanja.** Izdvojenu stavku označiti kao `uslov` ako sama opisuje događaj iz uslovnog nabrajanja (a1-413).
+27. **Neizvršenje kao okidač.** Neizvršenje označiti kao `uslov` kada od njega zavisi ugovorena pretpostavka o šteti (a1-428).
+28. **Preduslov sa datumom.** Ispunjenost obaveza do relevantnog datuma u listi preduslova označiti kao `uslov` i `rok_trajanje` (a1-426).
+29. **Radnja potrebna za zaštitu.** Izričitu radnju označavanja potrebnu za zaštitu informacije označiti i kao `uslov` (a1-222).
+30. **Merila prepoznavanja nisu uslov.** Alternativna opisna merila prepoznavanja informacije u otvorenoj listi sama po sebi ne uvode zaseban uslov (a1-248).
+31. **Uputstvo za popunjavanje obrasca.** Uredničko uputstvo za izbor verzije obrasca izostaviti pri označavanju uslova (a1-059).
+32. **Politike privatnosti: okidač.** U politici privatnosti označiti `uslov` kada je konkretna radnja korisnika okidač za opisano prikupljanje, i kada zavisnost prikupljanja od podešavanja uređaja menja mogućnost prikupljanja (a1-469, a1-499).
+33. **Politike privatnosti: opis nije uslov.** Opis tehnologije koja omogućava praćenje sam po sebi ne postavlja uslov primene; ljubazan poziv da se postave pitanja ne uslovljava pravo na kontakt (a1-455, a1-466).
+
+**Izuzetak**
+
+34. **„Only“ nije automatski izuzetak.** Reč „only“ koja određuje predmet prava ne tretirati automatski kao izuzetak (a1-059).
+35. **Razgraničenje obima pojma.** Razgraničenje obima definisanog pojma (npr. znanja) označiti kao `izuzetak` samo ako ukida već ustanovljenu obavezu ili pretpostavku (a1-393).
+36. **Izuzeti primalac.** Primaoca izričito izuzetog od zabrane označiti kao `izuzetak` (ne kao uslov) kada njegov pravni status samo opisuje krug primalaca (a1-231).
+37. **Obnova i prestanak.** Obnovu koja ima prednost nad prestankom označiti kao `izuzetak`, a obaveznu najavu kao `uslov` (a1-136).
+38. **Automatska obnova.** Kod automatske obnove razlikovati istek kao događaj koji pokreće obnovu (`uslov`) i izričiti izuzetak uveden sa „unless“ (`izuzetak`) (a1-359).
+
+**Pravilo i obaveza**
+
+39. **Zadržana odgovornost.** Zadržavanje postojeće odgovornosti označiti kao pravilo (`zabrana_pravilo`), a ne kao `obaveza`, kada nema novog naloga za činidbu (a1-020).
+40. **Pretpostavka poverljivosti.** Posebno pravilo o pretpostavci poverljivosti označiti (`zabrana_pravilo`) uz definiciju (a1-238).
+
+**Definicija**
+
+41. **Naslov u zagradi.** Naslov citiranog odeljka u zagradi sam po sebi ne uvodi definisani pojam (a1-194).
+42. **Stavka koja određuje obim pojma.** Stavku koja određuje šta ulazi u pojam označiti kao `definiciju`; uslov za traženu naknadnu potvrdu označiti posebno kao `uslov` (a1-247).
+
+**Rok ili trajanje**
+
+43. **Okolnosti nisu trajanje.** Opis okolnosti saopštavanja ne određuje trajanje prava ili obaveze i nije `rok_trajanje` (a1-237).
+44. **Radno vreme.** Radno vreme označiti kao `rok_trajanje` (vremensko ograničenje) ako određuje kada se pravo sme koristiti (a1-309).
+45. **Obračunski period.** Period koji služi samo za obračun iznosa naknade ne označavati kao rok za plaćanje (a1-118).
+
+**Upućivanje**
+
+46. **„This Section“.** Izraz „this Section“ ne označavati kao `upucivanje` kada se sankcija u celosti može povezati sa zabranom u istom odlomku (a1-019).
+47. **Samoupućivanje.** Samoupućivanje označiti kao `upucivanje` ako relevantni deo nabrajanja ostaje izvan odlomka (a1-243).
+48. **Imenovana konvencija ili politika.** Imenovanu konvenciju označiti kao `upucivanje` kada je njen sadržaj potreban za razgraničenje isključenih pravila; poziv na čitanje imenovane politike je `upucivanje` bez `uslov`a kada interesovanje čitaoca nema pravnu posledicu (a1-305, a1-482).
+
+**Ostalo**
+
+49. **Bez normativne sadržine.** Sam završetak naziva bez pojma koji se definiše i bez sadržaja definicije, kao i opis mogućeg prisustva tuđih oglasa bez pravila o obradi podataka ili pravima korisnika, označiti kao `ostalo` (a1-092, a1-456).
+
 ## Analiza (A1.7), utvrđeno unapred
 
 Odlučio tim 18. 12. 2026, pre analize i dok glavna anotacija traje (`annotations/a1/grupisanje_odluke.xlsx`). Ne menja se posle uvida u rezultate.
@@ -191,3 +242,4 @@ Komanda ispisuje Cohenovu kappu po tipu, udeo spanova sa istim skupom tipova i s
 - 0.1 (18. 12. 2026): nacrt pre pilota.
 - 0.2 (18. 12. 2026): posle pilota (kappa 0,956, 8 neslaganja); dodata pravila 14–21 iz odluka o neslaganjima (`annotations/a1/neslaganja_pilot_odluke.xlsx`); konačne oznake pilota u `annotations/a1/pilot_konacno.csv`.
 - 0.3 (18. 12. 2026): dodat odeljak „Analiza (A1.7)“ sa odlukom tima o grupama, meri, poređenju, težinama, dužini i pouzdanosti; pravila označavanja nepromenjena.
+- 0.4 (19. 12. 2026): dodata pravila 22–49 iz rešenih 40 neslaganja tima i pravnika (A4.2; `annotations/a1/odgovori/neslaganja_odluke.xlsx`: 23 odluke kao pravnik, 14 kao tim, 3 drugačije). Glavna anotacija i unapred utvrđena analiza ostaju po v0.3; rešene oznake su u `annotations/span_types_resolved.csv` (`span_types resolve`) i služe kao provera.

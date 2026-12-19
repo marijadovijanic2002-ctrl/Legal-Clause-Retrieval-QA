@@ -227,3 +227,63 @@ def test_type_summary_means_and_intervals():
     assert exc["span_recall_low"] <= 0.5 <= exc["span_recall_high"]
     obl = next(r for r in out if r["type"] == "obligation")
     assert obl["n_spans"] == 3 and obl["span_recall"] == 1.0
+
+
+def write_decisions(path, rows):
+    """rows: {span_id: (odluka, pravnik, tim)}"""
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=["span_id", "pravnik", "tim", "odluka", "napomena"])
+        w.writeheader()
+        for sid, (decision, expert, team) in rows.items():
+            w.writerow({"span_id": sid, "pravnik": expert, "tim": team, "odluka": decision, "napomena": f"rule {sid}"})
+    return path
+
+
+def typed_rows():
+    base = {k: 0 for k in st.TYPE_KEYS}
+    return [{"span_id": "a1-001", **base, "prohibition_rule": 1, "condition": 1, "files": "main.xlsx"},
+            {"span_id": "a1-002", **base, "definition": "1", "files": "main.xlsx"},  # as read from CSV
+            {"span_id": "a1-003", **base, "other": 1, "files": "main.xlsx"}]
+
+
+def test_read_and_apply_decisions(tmp_path):
+    d = st.read_decisions(write_decisions(tmp_path / "d.csv", {
+        "a1-001": ("zabrana_pravilo", "zabrana_pravilo", "zabrana_pravilo, uslov"),   # expert's
+        "a1-002": ("Definicija ,uslov", "ostalo", "definicija")}))                   # neither
+    assert d["a1-001"]["prohibition_rule"] == 1 and d["a1-001"]["condition"] == 0 and d["a1-001"]["rule"] == "rule a1-001"
+    assert st.decision_sources(d) == {"pravnik": 1, "other": 1}
+    rows = typed_rows()
+    changes = st.apply_decisions(rows, d, "d.csv")
+    assert [(c["span_id"], sorted(c["after"])) for c in changes] == [
+        ("a1-001", ["prohibition_rule"]), ("a1-002", ["condition", "definition"])]
+    assert rows[0]["condition"] == 0 and rows[0]["n_types"] == 1 and rows[0]["files"] == "main.xlsx|decision:d.csv"
+    assert rows[1]["definition"] == 1 and isinstance(rows[1]["definition"], int)
+    assert rows[2]["other"] == 1 and rows[2]["files"] == "main.xlsx"
+
+
+def test_decisions_reject_unknown_labels_ids_and_rule_breaks(tmp_path):
+    with pytest.raises(ValueError, match="unknown labels"):
+        st.read_decisions(write_decisions(tmp_path / "a.csv", {"a1-001": ("zabrana, uslov", "", "")}))
+    with pytest.raises(ValueError, match="no label"):
+        st.read_decisions(write_decisions(tmp_path / "b.csv", {"a1-001": ("", "", "")}))
+    with pytest.raises(ValueError, match="ostalo"):
+        st.read_decisions(write_decisions(tmp_path / "c.csv", {"a1-001": ("ostalo, uslov", "", "")}))
+    d = st.read_decisions(write_decisions(tmp_path / "e.csv", {"a1-001": ("uslov", "", ""), "a1-999": ("uslov", "", "")}))
+    rows = typed_rows()
+    with pytest.raises(ValueError, match="a1-999"):
+        st.apply_decisions(rows, d)
+    assert rows[0]["prohibition_rule"] == 1  # nothing changed on error
+
+
+def test_resolve_writes_new_file_and_never_the_preregistered_one(tmp_path):
+    types = tmp_path / "span_types.csv"
+    st.write_csv(types, [{**r, "dataset": "cuad", "weight": 1.0} for r in typed_rows()], st.SPAN_TYPES_FIELDS)
+    dec = write_decisions(tmp_path / "d.csv", {"a1-003": ("upucivanje", "upucivanje", "ostalo")})
+    log = str(tmp_path / "log")
+    assert st.main(["resolve", "--types", str(types), "--decisions", str(dec), "--out", str(types), "--log", log]) == 1
+    out = tmp_path / "resolved.csv"
+    assert st.main(["resolve", "--types", str(types), "--decisions", str(dec), "--out", str(out), "--log", log]) == 0
+    rows = {r["span_id"]: r for r in csv.DictReader(open(out, encoding="utf-8"))}
+    assert rows["a1-003"]["cross_reference"] == "1" and rows["a1-003"]["other"] == "0"
+    assert rows["a1-001"]["condition"] == "1"
+    assert st.main(["resolve", "--types", str(types), "--decisions", str(dec), "--out", str(out), "--log", log]) == 1

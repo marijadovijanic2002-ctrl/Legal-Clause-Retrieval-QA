@@ -85,3 +85,39 @@ def test_excerpt_and_latex():
            "n_missed": 3, "n_rule_found": 8}
     tex = me.latex_table([row], 2500)
     assert r"\label{tab:disc-misses}" in tex and "41\\%" in tex and r"fixed/\allowbreak BM25/\allowbreak rerank (3 of 8)" in tex
+
+
+def _expert_csv(tmp_path, rows):
+    import csv
+
+    path = tmp_path / "posledice_en.csv"
+    fields = ["rb", "slot", "ugovor", "posledica_tacna", "verdict", "ispravka", "correction_en", "komentar", "comment_en"]
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+    return path
+
+
+def test_expert_verdicts_attach_and_replace_partly_correct_consequence(tmp_path):
+    import pytest
+
+    chosen = [{"slot": "S1", "doc_id": "d1", "consequence": "Authors' reading.", "excerpt": "except x", "dataset": "cuad",
+               "category": "C", "source": "cuad", "position_pct": 10.0, "first_config": "fixed/BM25/rerank",
+               "n_missed": 2, "n_rule_found": 3},
+              {"slot": "S2", "doc_id": "d2", "consequence": "Second reading.", "excerpt": "unless y", "dataset": "cuad",
+               "category": "C", "source": "cuad", "position_pct": 20.0, "first_config": "A/MPNet",
+               "n_missed": 1, "n_rule_found": 1}]
+    rows = [{"rb": "1", "slot": "S1", "ugovor": "d1", "posledica_tacna": "da", "verdict": "correct", "ispravka": "",
+             "correction_en": "", "komentar": "k", "comment_en": "c"},
+            {"rb": "2", "slot": "S2", "ugovor": "d2", "posledica_tacna": "delimično", "verdict": "partly correct",
+             "ispravka": "i", "correction_en": "Fee & costs 10% missed.", "komentar": "k", "comment_en": "c"}]
+    out = me.attach_expert(chosen, me.read_expert(_expert_csv(tmp_path, rows)))
+    table = me.latex_table_expert(out, 2500)
+    assert "& yes & Authors' reading." in table
+    assert r"& partly & Fee \& costs 10\% missed." in table and "Second reading." not in table
+    with pytest.raises(ValueError, match="not selected example"):
+        me.attach_expert(chosen[::-1], me.read_expert(_expert_csv(tmp_path, rows)))
+    rows[0]["correction_en"] = "x"  # a correction without the verdict 'partly correct'
+    with pytest.raises(ValueError, match="exactly when"):
+        me.read_expert(_expert_csv(tmp_path, rows))

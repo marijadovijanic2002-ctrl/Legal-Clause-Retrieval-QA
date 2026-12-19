@@ -6,6 +6,7 @@ Subcommands (run from ``implementacija/``)::
     python -m src.annotation.span_types export      # annotator spreadsheets in annotations/a1/
     python -m src.annotation.span_types kappa A.csv B.csv --out annotations/a1/kappa_pilot.csv
     python -m src.annotation.span_types merge F1.csv [F2.csv ...] --out annotations/span_types.csv
+    python -m src.annotation.span_types resolve     # + settled disagreements -> annotations/span_types_resolved.csv
     python -m src.annotation.span_types span-recall runs/<id> --types annotations/span_types.csv
 
 Unit of annotation: one gold span, i.e. one ``[start, end)`` pair of one query.
@@ -551,6 +552,106 @@ def merge(files: Sequence[Path], sample: Sequence[SampledSpan], partial: bool = 
     return rows
 
 
+# --- settled disagreements (A4.2) -------------------------------------------------------
+#
+# The team and the legal expert settled the spans on which they disagreed
+# (``qualification_test disagreements`` -> neslaganja_pravnik.xlsx); the
+# returned table has the final type set of every span in ``odluka``
+# (comma-separated annotator column names, e.g. "zabrana_pravilo, izuzetak")
+# and the rule behind it in ``napomena``. The resolved labels are the team's
+# final labels (``merge``) with these sets substituted. They are a check:
+# ``annotations/span_types.csv`` stays the pre-registered labels.
+
+DECISIONS_FILE = OUT_DIR / "odgovori" / "neslaganja_odluke.xlsx"
+SPAN_TYPES_RESOLVED_FILE = Path("annotations/span_types_resolved.csv")
+DECISION_COLUMN = "odluka"
+RULE_COLUMN = "napomena"
+
+
+def parse_label_list(value: str | None) -> dict[str, int]:
+    """'zabrana_pravilo, izuzetak' -> {type key: 0/1}; unknown, repeated or no labels raise."""
+    names = [x.strip().lower() for x in (value or "").replace(";", ",").split(",") if x.strip()]
+    unknown = [x for x in names if x not in COLUMN_TO_KEY]
+    if unknown:
+        raise ValueError(f"unknown labels {unknown} (allowed: {', '.join(TYPE_COLUMNS)})")
+    if not names:
+        raise ValueError("no label given")
+    if len(set(names)) != len(names):
+        raise ValueError(f"repeated label in '{value}'")
+    return {k: int(c in names) for k, c in TYPES}
+
+
+def read_decisions(path: Path) -> dict[str, dict]:
+    """span_id -> {type key: 0/1, 'rule': napomena, plus the annotators' sets if
+    the table has them}. Every row with a span_id must have a valid decision."""
+    fieldnames, reader = read_table(Path(path))
+    missing = [c for c in ("span_id", DECISION_COLUMN) if c not in fieldnames]
+    if missing:
+        raise ValueError(f"{path}: missing columns {missing}")
+    out: dict[str, dict] = {}
+    errors = []
+    for line_no, row in enumerate(reader, start=2):
+        sid = (row.get("span_id") or "").strip()
+        if not sid:
+            continue
+        if sid in out:
+            errors.append(f"line {line_no}: span {sid} appears twice")
+            continue
+        try:
+            labels = parse_label_list(row.get(DECISION_COLUMN))
+        except ValueError as e:
+            errors.append(f"line {line_no}, {sid}: {e}")
+            continue
+        labels["done"] = True
+        errors += [f"line {line_no}, {sid}: {p}" for p in label_problems(labels)]
+        labels.pop("done")
+        rule = (row.get(RULE_COLUMN) or "").strip()
+        labels["rule"] = "" if rule.lower() == "nan" else rule
+        labels["annotator_sets"] = {c: row[c] for c in fieldnames
+                                    if c not in ("span_id", DECISION_COLUMN, RULE_COLUMN) and c in ("pravnik", "tim")}
+        out[sid] = labels
+    if errors:
+        raise ValueError(f"{path}: invalid decisions:\n  " + "\n  ".join(errors))
+    return out
+
+
+def type_set(labels: dict) -> frozenset[str]:
+    return frozenset(k for k in TYPE_KEYS if int(labels.get(k, 0) or 0))
+
+
+def decision_sources(decisions: dict[str, dict]) -> Counter:
+    """How many decisions equal each annotator's set ('pravnik', 'tim', 'both', 'other')."""
+    out: Counter = Counter()
+    for d in decisions.values():
+        sets = {name: type_set(parse_label_list(v)) for name, v in d["annotator_sets"].items() if (v or "").strip()}
+        same = sorted(name for name, s in sets.items() if s == type_set(d))
+        out["both" if len(same) > 1 else (same[0] if same else "other")] += 1
+    return out
+
+
+def apply_decisions(rows: list[dict], decisions: dict[str, dict], name: str = "decisions") -> list[dict]:
+    """Substitute the settled type sets into ``rows`` (span_types rows, from
+    ``merge`` or read from span_types.csv), in place. Every decided span must
+    be among the rows; otherwise nothing is changed. Returns one record per
+    decided span: span_id, types before and after, rule."""
+    by_id = {r["span_id"]: r for r in rows}
+    unknown = sorted(sid for sid in decisions if sid not in by_id)
+    if unknown:
+        raise ValueError(f"{name}: spans not among the labelled spans: {unknown}")
+    changes = []
+    for sid, d in sorted(decisions.items()):
+        row = by_id[sid]
+        before = type_set(row)
+        row.update({k: d[k] for k in TYPE_KEYS})
+        for k in TYPE_KEYS:
+            if not isinstance(row[k], int):
+                row[k] = int(row[k])
+        row["n_types"] = sum(d[k] for k in TYPE_KEYS)
+        row["files"] = "|".join(x for x in (str(row.get("files", "") or ""), f"decision:{name}") if x)
+        changes.append({"span_id": sid, "before": before, "after": type_set(d), "rule": d["rule"]})
+    return changes
+
+
 def write_csv(path: Path, rows: Sequence[dict], fieldnames: Sequence[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as f:
@@ -803,6 +904,37 @@ def cmd_merge(args) -> int:
     return 0
 
 
+def cmd_resolve(args) -> int:
+    log = Log(Path(args.log))
+    base, decisions_path, out = Path(args.types), Path(args.decisions), Path(args.out)
+    log(f"resolve: labels {base} (sha256 {sha256(base)[:12]}), decisions {decisions_path} "
+        f"(sha256 {sha256(decisions_path)[:12]}), out {out}")
+    if out.resolve() == base.resolve() or out.resolve() == SPAN_TYPES_FILE.resolve():
+        log(f"{out} holds the pre-registered labels; refusing to overwrite it")
+        log.close()
+        return 1
+    if out.exists() and not args.force:
+        log(f"{out} exists; refusing to overwrite (use --force)")
+        log.close()
+        return 1
+    with open(base, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    for r in rows:
+        r.update({k: int(r[k]) for k in TYPE_KEYS})
+    decisions = read_decisions(decisions_path)
+    log(f"{len(decisions)} decisions; equal to: {dict(sorted(decision_sources(decisions).items()))}")
+    changes = apply_decisions(rows, decisions, decisions_path.name)
+    changed = [c for c in changes if c["before"] != c["after"]]
+    log(f"{len(changed)} of {len(rows)} spans get another type set")
+    for c in changed:
+        log(f"  {c['span_id']}: {','.join(sorted(c['before']))} -> {','.join(sorted(c['after']))}")
+    write_csv(out, rows, SPAN_TYPES_FIELDS)
+    counts = {k: sum(r[k] for r in rows) for k in TYPE_KEYS}
+    log(f"wrote {len(rows)} spans to {out}: {counts}")
+    log.close()
+    return 0
+
+
 def cmd_span_recall(args) -> int:
     run_dir = Path(args.run_dir)
     log = Log(Path(args.log or f"runs/a1-span-recall-{run_dir.name}.log"))
@@ -859,6 +991,14 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--partial", action="store_true", help="allow spans without labels")
     m.add_argument("--log", default="runs/a1-merge.log")
     m.set_defaults(func=cmd_merge)
+
+    v = sub.add_parser("resolve", help="final labels with the settled disagreements (A4.2) substituted")
+    v.add_argument("--types", default=str(SPAN_TYPES_FILE), help="pre-registered labels (span_types merge)")
+    v.add_argument("--decisions", default=str(DECISIONS_FILE))
+    v.add_argument("--out", default=str(SPAN_TYPES_RESOLVED_FILE))
+    v.add_argument("--force", action="store_true")
+    v.add_argument("--log", default="runs/a1-resolve.log")
+    v.set_defaults(func=cmd_resolve)
 
     r = sub.add_parser("span-recall", help="per-span recall from a run's candidate logs")
     r.add_argument("run_dir")
