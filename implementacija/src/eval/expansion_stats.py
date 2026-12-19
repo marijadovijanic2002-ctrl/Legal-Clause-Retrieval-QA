@@ -2,13 +2,15 @@
 
     python -m src.eval.expansion_stats runs/paper2-doc-fixed
     python -m src.eval.expansion_stats runs/paper2-corpus
+    python -m src.eval.expansion_stats runs/paper2-doc-fixed --expansion-dir runs/paper2-doc-fixed/expansion-v2
 
 Reads ``runs/<id>/expansion/per_query.csv`` (written by src.eval.expansion)
-and compares every expansion mode (defs, refs, both) with no expansion,
+(or ``--expansion-dir``) and compares every expansion mode in it (defs,
+refs, both; the excluding modes of the second run) with no expansion,
 paired by query, in each setting (chunking, retriever, rerank, budget).
 95% bootstrap interval over documents and a two-sided sign-flip test by
 document, as in src.eval.stats; Holm over the settings of each mode and
-metric. Writes ``runs/<id>/expansion/effects.csv``.
+metric. Writes ``effects.csv`` into the same folder.
 
 For standalone CUAD it also writes ``category_effects.csv``: the same
 comparison per clause category at one budget (default 2500), with Holm over
@@ -29,10 +31,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.eval import stats
+from src.eval import expansion, stats
 
 METRICS = ["recall_unique", "precision_unique"]
-MODES = ["defs", "refs", "both"]
+MODES = ["defs", "refs", "both"]  # the modes of the first run; any other mode in the file is compared too
 SETTING = ["chunking", "retriever", "rerank", "budget"]
 FIELDS = [
     "category", *SETTING, "mode", "metric", "n_queries", "base_mean", "mode_mean", "mean_diff", "ci_low", "ci_high",
@@ -53,9 +55,11 @@ def compare(rows: pd.DataFrame, category: str, n_boot: int, n_perm: int, seed: i
     resampler = stats.DocResampler(list(wide["doc_id"]), n_boot, n_perm, np.random.default_rng(seed))
     exact = resampler.exact_signs is not None
     settings = rows[SETTING].drop_duplicates().itertuples(index=False, name=None)
+    present = set(rows["mode"])
+    modes = [m for m in expansion.ALL_MODES if m != "none" and m in present]
     out = []
     for setting in sorted(settings):
-        for mode in MODES:
+        for mode in modes:
             for metric in METRICS:
                 base_key, mode_key = (metric, *setting, "none"), (metric, *setting, mode)
                 if base_key not in wide or mode_key not in wide:
@@ -101,6 +105,7 @@ def write(rows: list[dict], path: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("run_dir", type=Path)
+    parser.add_argument("--expansion-dir", type=Path, help="folder of per_query.csv (default: <run_dir>/expansion)")
     parser.add_argument("--category-budget", type=int, default=2500)
     parser.add_argument("--n-boot", type=int, default=stats.DEFAULT_N_BOOT)
     parser.add_argument("--n-perm", type=int, default=stats.DEFAULT_N_PERM)
@@ -109,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     log = lambda msg: print(msg, flush=True)  # noqa: E731
 
     started = time.time()
-    out = args.run_dir / "expansion"
+    out = args.expansion_dir or args.run_dir / "expansion"
     df = load(out / "per_query.csv")
     dataset = df["dataset"].iloc[0]
     log(f"expansion_stats: {len(df)} rows, dataset {dataset}, {df['query_id'].nunique()} queries")

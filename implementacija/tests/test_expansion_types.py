@@ -280,7 +280,10 @@ def test_settings_come_from_the_stored_run_unless_given():
     args = type("Args", (), blank)
     assert et.resolve_settings(stored, config, args) == {
         "chunking": ["naive", "struct_a"], "retriever": ["bm25", "dense_generic"], "rerank": [False, True],
-        "budgets": [500, 2500], "modes": ["none", "defs"], "max_def_chars": 1000, "max_ref_chars": 800}
+        "budgets": [500, 2500], "modes": ["none", "defs"], "max_def_chars": 1000, "max_ref_chars": 800,
+        "stoplist": None}
+    with_list = {**stored, "modes": ["defs_stoplist"], "stoplist_terms": ["agreement"]}
+    assert et.resolve_settings(with_list, config, args)["stoplist"] == ["agreement"]
     given = type("Args", (), {**blank, "chunking": ["rcts"], "rerank": "no", "max_def_chars": 0, "budgets": [100]})
     resolved = et.resolve_settings(stored, config, given)
     assert (resolved["chunking"], resolved["rerank"], resolved["max_def_chars"], resolved["budgets"]) == (

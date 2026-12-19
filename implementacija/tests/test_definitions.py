@@ -174,3 +174,136 @@ def test_evaluation_rows_and_summary():
     summary = {s["mode"]: s for s in expansion.summarize(rows)}
     assert summary["defs"]["diff_recall_unique"] == 1.0 and summary["defs"]["n_recall_unique_up"] == 1
     assert summary["none"]["diff_recall_unique"] == 0.0
+
+
+# --- preamble and stop-list (A3, second run) -----------------------------------
+
+
+def test_preamble_ends_at_the_first_operative_unit():
+    e = defs.extract(DOC)
+    assert e.preamble_end == CONTRACT.index("ARTICLE I\n")
+    assert {t for t in e.definitions if e.in_preamble(t)} == {"Agreement", "Supplier", "Party", "Parties"}
+
+
+TOC_CONTRACT = """LICENSE AGREEMENT
+
+TABLE OF CONTENTS
+
+1. Definitions 1
+
+2. License 3
+
+3. Term 5
+
+4. Miscellaneous 7
+
+This License Agreement (the "Agreement") is made between Alpha Inc. ("Licensor") and Beta LLC ("Licensee").
+
+WHEREAS, Licensor owns certain software (the "Software").
+
+1. Definitions
+
+1.1 "Territory" means Canada.
+
+2. License
+
+Licensor grants Licensee a license to the Software in the Territory.
+"""
+
+
+def test_preamble_skips_a_table_of_contents():
+    doc = Document("t", TOC_CONTRACT, "cuad")
+    e = defs.extract(doc)
+    body = TOC_CONTRACT.index("1. Definitions\n\n1.1")
+    assert e.preamble_end == body
+    assert {t for t in e.definitions if e.in_preamble(t)} == {"Agreement", "Licensor", "Licensee", "Software"}
+    assert not e.in_preamble("Territory")
+
+
+def test_page_footers_are_not_a_table_of_contents():
+    text = ('This Agreement (the "Agreement") is made by Alpha ("Alpha").\n\n'
+            "1. Scope. Alpha shall deliver the goods.   17\n\n"
+            "2. Price. Alpha shall invoice monthly. 18\n\n"
+            '3. Term. The term (the "Term") is one year.\n')
+    e = defs.extract(Document("f", text, "cuad"))
+    assert e.preamble_end == text.index("1. Scope")
+    assert not e.in_preamble("Term")
+
+
+def test_toc_entries_need_a_title_before_the_page_number():
+    text = "ARTICLE 5\n\nDEFINITIONS\n\nSection 5.1 Terms."
+    unit = defs.parse(Document("x", text, "cuad"))[0]
+    assert defs.toc_entries(text, unit) == 0  # "ARTICLE 5" is a marker, not a page number
+    text = "7. CONFIDENTIALITY 46 7.1 Confidentiality 46 7.2 Use 47\n\nmore"
+    unit = defs.parse(Document("y", text, "cuad"))[0]
+    assert defs.toc_entries(text, unit) >= 2
+
+
+def test_preamble_ends_at_the_first_means_definition():
+    text = ('This Agreement (the "Agreement") is made by Alpha ("Alpha").\n\n'
+            '"Products" means the goods.\n\nAlpha sells Products (the "Sales").\n')
+    e = defs.extract(Document("m", text, "cuad"))
+    assert e.preamble_end == text.index('"Products" means')
+    assert e.in_preamble("Alpha") and not e.in_preamble("Products") and not e.in_preamble("Sales")
+
+
+def test_expand_with_stoplist_and_preamble_rule():
+    e = {"d": defs.extract(DOC)}
+    texts = {"d": CONTRACT}
+    p = passage("Section 3.1 Term. This Agreement runs for five years unless terminated under Section 2.2(a).")
+    q = passage("Section 2.1 Orders. Beta may order Products in the Territory, subject to Section 2.2 and Article III.")
+    ids = lambda out: [c.chunk_id for c in out]  # noqa: E731
+    assert "d::def::Agreement" in ids(defs.expand([p], e, texts, references=False))
+    stop = frozenset({defs.stop_key("AGREEMENT")})
+    out = defs.expand([p], e, texts, references=False, stoplist=stop)
+    assert out == [p]  # the passage itself stays whole
+    out = defs.expand([p], e, texts, references=False, exclude_preamble=True)
+    assert out == [p]
+    # definitions outside the preamble and not on the list are still added
+    out = defs.expand([q], e, texts, references=False, stoplist=stop, exclude_preamble=True)
+    assert ids(out)[1:] == ["d::def::Products", "d::def::Territory"]
+
+
+def test_excluding_modes_in_the_evaluation():
+    e = expansion.Extractions({"d": DOC})
+    texts = {"d": CONTRACT}
+    p = passage("Section 3.1 Term. This Agreement runs for five years unless terminated under Section 2.2(a).")
+    q = passage("Section 2.1 Orders. Beta may order Products in the Territory, subject to Section 2.2 and Article III.")
+    stop = frozenset({"agreement"})
+    for mode in expansion.EXCLUDING_MODES:
+        assert expansion.cut([p], mode, 500, e, texts, 1000, 1000, stop) == [p]
+        assert expansion.cut([q], mode, 500, e, texts, 1000, 1000, stop) == \
+            expansion.cut([q], "defs", 500, e, texts, 1000, 1000)
+    # the old modes ignore a stop-list
+    assert expansion.cut([p], "defs", 500, e, texts, 1000, 1000, stop) == \
+        expansion.cut([p], "defs", 500, e, texts, 1000, 1000)
+    rows = expansion.excluded_definitions(e, stop)
+    by_term = {r["term"]: r for r in rows}
+    assert set(by_term) == {"Agreement", "Supplier", "Party", "Parties"}
+    assert by_term["Agreement"]["stoplist"] and by_term["Agreement"]["preamble"]
+    assert not by_term["Supplier"]["stoplist"] and by_term["Supplier"]["preamble"]
+
+
+def test_stoplist_file_and_xlsx(tmp_path):
+    import openpyxl
+
+    from src.chunking import stoplist
+
+    terms = stoplist.load()
+    assert "agreement" in terms and "party" in terms and "territory" not in terms
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "pojmovi"
+    ws.append(["rb", "pojam", "stop_lista"])
+    ws.append([1, "Agreement", "da"])
+    ws.append([2, "Territory", "ne"])
+    qs = wb.create_sheet("pitanja")
+    qs.append(["pitanje", "opcije", "odgovor", "napomena"])
+    qs.append(["1. ?", "da / ne", "da", None])
+    path = tmp_path / "s.xlsx"
+    wb.save(path)
+    found, questions = stoplist.read_xlsx(path)
+    assert found == ["Agreement"] and questions[0]["answer"] == "da"
+    out = tmp_path / "s.yaml"
+    assert stoplist.main(["--xlsx", str(path), "--out", str(out)]) == 0
+    assert stoplist.load(out) == frozenset({"agreement"})

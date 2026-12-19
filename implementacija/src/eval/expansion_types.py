@@ -189,6 +189,7 @@ def resolve_settings(stored: dict, config: dict, args) -> dict:
         "modes": modes,
         "max_def_chars": int(pick(args.max_def_chars, "max_def_chars")),
         "max_ref_chars": int(pick(args.max_ref_chars, "max_ref_chars")),
+        "stoplist": stored.get("stoplist_terms"),  # the stop-list of the excluding modes, as the stored run used it
     }
 
 
@@ -227,6 +228,7 @@ def span_rows(run_dir: Path, dataset: str, spans: Sequence[dict], documents: dic
         by_query[(dataset, s["query_id"])].append(s)
     extractions = expansion.Extractions(documents)
     texts = {doc_id: d.text for doc_id, d in documents.items()}
+    stoplist = frozenset(settings["stoplist"]) if settings.get("stoplist") is not None else None
     files = [(c, r) for c in settings["chunking"] for r in settings["retriever"]]
     per_file = len(settings["rerank"]) * len(settings["modes"]) * len(settings["budgets"])
     rows: list[dict] = []
@@ -247,7 +249,7 @@ def span_rows(run_dir: Path, dataset: str, spans: Sequence[dict], documents: dic
                 for mode in settings["modes"]:
                     for budget in settings["budgets"]:
                         chunks = expansion.cut(ranked, mode, budget, extractions, texts,
-                                               settings["max_def_chars"], settings["max_ref_chars"])
+                                               settings["max_def_chars"], settings["max_ref_chars"], stoplist)
                         metrics = expansion.query_metrics(chunks, query)
                         for s in by_query[(qlog.dataset, qlog.query_id)]:
                             rows.append({
@@ -337,7 +339,7 @@ def _cube(spans: Sequence[dict], rows: Sequence[dict], field: str, dataset: str)
     present = {r["mode"] for r in rows}
     if BASE not in present:
         raise ValueError(f"{dataset}: no rows of mode '{BASE}' to compare with")
-    modes = [BASE, *(m for m in expansion.MODES if m != BASE and m in present)]
+    modes = [BASE, *(m for m in expansion.ALL_MODES if m != BASE and m in present)]
     index = {s["span_id"]: i for i, s in enumerate(spans)}
     si, bi, mi = ({v: j for j, v in enumerate(axis)} for axis in (settings, budgets, modes))
     cube = np.full((len(spans), len(settings), len(budgets), len(modes)), np.nan)
@@ -583,7 +585,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--retriever", nargs="+", help="default: the stored run's")
     p.add_argument("--rerank", choices=["both", "yes", "no"], help="default: the stored run's")
     p.add_argument("--budgets", type=int, nargs="+", help="default: the stored run's")
-    p.add_argument("--modes", nargs="+", choices=list(expansion.MODES), help="default: the stored run's")
+    p.add_argument("--modes", nargs="+", choices=expansion.ALL_MODES, help="default: the stored run's")
     p.add_argument("--max-def-chars", type=int, help="default: the stored run's")
     p.add_argument("--max-ref-chars", type=int, help="default: the stored run's")
     p.add_argument("--added-budget", type=int, default=ADDED_BUDGET, help="budget of added.csv")

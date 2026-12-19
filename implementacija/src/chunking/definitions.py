@@ -58,6 +58,33 @@ Expansion (``expand``)
     displace the lowest-ranked passages and every character, repeated or
     not, spends budget.
 
+Preamble and stop-list (A3, second run; ``expand(..., stoplist=...,
+exclude_preamble=True)``)
+    The team decided (``annotations/a3/stop_lista_odluka.xlsx``) that the
+    definitions of the terms on a stop-list (``configs/a3_stoplist.yaml``:
+    the agreement itself, the parties, general dates) are never added, and
+    that every definition located in the preamble is never added either,
+    whatever its term (other names of the parties, the agreement or the
+    product introduced there), because adding them pulls in the preamble,
+    which is itself the gold text of some clause categories. The retrieved
+    passage itself is never changed. Stop-list terms match case-insensitively,
+    with whitespace normalized.
+
+    The preamble, operationally (``preamble_end``): the text before the
+    first parser unit of kind article, section, numbered, exhibit or
+    definition that is not an entry of a table of contents. It includes the
+    title, the parties paragraph and the recitals (WHEREAS ...). A unit is a
+    table-of-contents entry when its first 200 characters contain a title
+    followed by a page number (``Definitions .... 3``, ``CONFIDENTIALITY 46
+    7.1 ...``): a letter or a closing bracket, whitespace or dot leaders, a
+    number of at most three digits that is not a section number, and then a
+    line end, the end of the unit or another marker; a number right after
+    ``Article``, ``Section``, ``Exhibit``, ``Page`` and the like does not
+    count. A document without such a unit (11 of 510 CUAD contracts) has
+    only its first unit as preamble. A definition is in the preamble when
+    its quoted term starts before ``preamble_end``. Privacy policies have no
+    definitions at all.
+
 ``python -m src.chunking.definitions --dataset cuad`` writes per-document
 extraction counts (and, with ``--export``, every term and reference with its
 text) for review.
@@ -113,6 +140,10 @@ class Extraction:
     references: list[Reference]
     term_pattern: re.Pattern | None  # matches a use of any defined term
     term_of: dict[str, str]  # matched form ("Parties") -> term ("Party")
+    preamble_end: int = 0  # definitions whose term starts before this offset are in the preamble
+
+    def in_preamble(self, term: str) -> bool:
+        return self.definitions[term].term_start < self.preamble_end
 
     def terms_in(self, start: int, end: int, text: str) -> list[str]:
         """Defined terms used in [start, end), in order of first use; a use
@@ -359,6 +390,66 @@ def find_references(text: str, units: Sequence[Unit]) -> list[Reference]:
     return out
 
 
+# --- preamble --------------------------------------------------------------------
+
+PREAMBLE_END_KINDS = frozenset({"article", "section", "numbered", "definition"})
+TOC_HEAD_CHARS = 200
+TOC_LOOKAHEAD = 5  # a table of contents ends where none of the next units is an entry with a page number
+TOC_MIN_ENTRIES = 3  # fewer entries with a page number are page footers, not a table of contents
+_TOC_MARKER = r"(?:ARTICLE|Article|SECTION|Section|EXHIBIT|Exhibit|SCHEDULE|Schedule|ANNEX|Annex|APPENDIX|Appendix)\s"
+_TOC_PAGE = re.compile(
+    r"(?<=[A-Za-z\]\)])(?:[ \t]*\.{2,}[ \t]*|[ \t]+)(?<![\d.])(\d{1,3})(?![\d.,%:/)\-])[ \t]*"
+    rf"(?:\n|\Z|(?=\s*{_TOC_MARKER})|(?=\s*\d{{1,2}}(?:\.\d{{1,3}})*[.)]?\s))"
+)
+_TOC_NOT_PAGE = re.compile(
+    r"(?:article|section|exhibit|schedule|annex|appendix|attachment|clause|paragraph|page|part|no|item|rule)\Z",
+    re.IGNORECASE,
+)
+
+
+def toc_entries(text: str, unit: Unit) -> int:
+    """Table-of-contents lines (a title followed by a page number) in the first characters of a unit."""
+    head_end = min(unit.end, unit.start + TOC_HEAD_CHARS)
+    window_end = min(unit.end, head_end + 60)  # room for the next marker after a page number
+    n = 0
+    for m in _TOC_PAGE.finditer(text, unit.start, window_end):
+        if m.start() >= head_end:
+            break
+        if m.end() == window_end and window_end < unit.end:
+            continue  # the window, not the unit, ends here
+        word = re.search(r"([A-Za-z]+)\Z", text[max(unit.start, m.start() - 20) : m.start()])
+        if word is None or _TOC_NOT_PAGE.match(word.group(1)) is None:
+            n += 1
+    return n
+
+
+def is_toc_entry(text: str, unit: Unit) -> bool:
+    return toc_entries(text, unit) > 0
+
+
+def preamble_end(text: str, units: Sequence[Unit], definitions: Sequence[Definition] = ()) -> int:
+    """End of the preamble (see the module docstring)."""
+    candidates = [u for u in units if u.kind in PREAMBLE_END_KINDS]
+    end = units[0].end if units else 0
+    if candidates:
+        flags = [toc_entries(text, u) for u in candidates]
+        first = next((i for i, f in enumerate(flags[: TOC_LOOKAHEAD + 1]) if f), None)
+        last, count = first, 0
+        if first is not None:
+            count = flags[first]
+            for j in range(first + 1, len(flags)):
+                if j - last > TOC_LOOKAHEAD:
+                    break
+                if flags[j]:
+                    last, count = j, count + flags[j]
+        if first is None or count < TOC_MIN_ENTRIES:
+            end = candidates[0].start
+        elif last + 1 < len(candidates):
+            end = candidates[last + 1].start
+    means = [d.start for d in definitions if d.style == "means"]
+    return min([end, *means])
+
+
 def extract(document: Document, units: Sequence[Unit] | None = None) -> Extraction:
     """Definitions and cross-references of a contract; privacy policies have neither."""
     if units is None:
@@ -367,10 +458,12 @@ def extract(document: Document, units: Sequence[Unit] | None = None) -> Extracti
     if is_privacy_policy(document):
         return Extraction(document.doc_id, units, {}, [], None, {})
     definitions: dict[str, Definition] = {}
-    for d in find_definitions(document.text, units):
+    found = find_definitions(document.text, units)
+    for d in found:
         definitions.setdefault(d.term, d)
     pattern, term_of = _term_pattern(list(definitions))
-    return Extraction(document.doc_id, units, definitions, find_references(document.text, units), pattern, term_of)
+    return Extraction(document.doc_id, units, definitions, find_references(document.text, units), pattern, term_of,
+                      preamble_end(document.text, units, found))
 
 
 # --- expansion ----------------------------------------------------------------
@@ -388,12 +481,18 @@ def additions(
     max_ref_chars: int = DEFAULT_MAX_REF_CHARS,
     definitions: bool = True,
     references: bool = True,
+    stoplist: frozenset[str] = frozenset(),
+    exclude_preamble: bool = False,
 ) -> list[Chunk]:
-    """The definition and reference spans a passage calls for, capped, in order."""
+    """The definition and reference spans a passage calls for, capped, in order.
+    Definitions of stop-list terms (``stop_key``) and, with
+    ``exclude_preamble``, definitions in the preamble are left out."""
     out: list[Chunk] = []
     doc_id = passage.doc_id
     if definitions:
         for term in extraction.terms_in(passage.start_char, passage.end_char, text):
+            if is_excluded(extraction, term, stoplist, exclude_preamble):
+                continue
             d = extraction.definitions[term]
             start, end = d.start, d.end
             if end - start > max_def_chars:
@@ -408,6 +507,16 @@ def additions(
     return out
 
 
+def stop_key(term: str) -> str:
+    """How stop-list terms are compared: case-insensitive, whitespace normalized."""
+    return _norm(term).casefold()
+
+
+def is_excluded(extraction: Extraction, term: str, stoplist: frozenset[str], exclude_preamble: bool) -> bool:
+    """Whether the definition of ``term`` is never added (``stoplist`` holds ``stop_key`` values)."""
+    return stop_key(term) in stoplist or (exclude_preamble and extraction.in_preamble(term))
+
+
 def expand(
     ranked: Sequence[Chunk],
     extractions: dict[str, Extraction],
@@ -417,6 +526,8 @@ def expand(
     definitions: bool = True,
     references: bool = True,
     stop_at: int | None = None,
+    stoplist: frozenset[str] = frozenset(),
+    exclude_preamble: bool = False,
 ) -> list[Chunk]:
     """The ranked passages with their additions interleaved (see the module
     docstring); not yet cut to a budget. A passage whose document has no
@@ -441,7 +552,7 @@ def expand(
         if extraction is None:
             continue
         for add in additions(passage, extraction, texts[passage.doc_id], max_def_chars, max_ref_chars,
-                             definitions, references):
+                             definitions, references, stoplist, exclude_preamble):
             if add.end_char > add.start_char and not _covered(add.start_char, add.end_char, covered.get(add.doc_id, [])):
                 emit(add)
     return out
