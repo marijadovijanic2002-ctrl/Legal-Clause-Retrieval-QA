@@ -28,7 +28,7 @@ Poslednja provera: 19. 12. 2026. Isto stanje je na grafu na strani 3 plana i u [
 | A4 | Pravnik i ocena upotrebljivosti | Janko i Matija (pravnik: Janko i Dražen) | U toku: pravnik označio 100 spanova, slaganje sa timom izmereno (κ po tipu 0,83, za uslov 0,54; grupe testa 0,67) i uneto u časopis; 40 neslaganja rešeno sa pravnikom (pravila 22–49 u smernicama v0.4), provera sa rešenim oznakama u časopisu (`runs/journal-tables-v22`); ocena upotrebljivosti (60 upita × 3 sistema) vraćena, analizirana i uneta u časopis 19. 12. 2026 (`runs/a4-usability/`, `sec:expert`) |
 | O12 | Novi srodni radovi | Janko i Dražen | Gotovo: tim proverio listu 19. 12. 2026 |
 | A5 | Pozicioniranje u AI and Law | Janko i Dražen | Gotovo: 1–4 urađeni (19. 12. 2026) |
-| A6 | Vodič za praksu | Matija i Dražen | U toku: vodič iz gotovih rezultata (tabele `tab:disc-guide`, `-b`, `-c`), red za O7 popunjen 19. 12. 2026; ablacija šablona na LBR-u (O11) uneta 19. 12. 2026 u redove za reranker posle jakog prvog stepena i za ulaz rerankera i u pravila kada ne uključivati reranker; `\todo` u odeljku više nema |
+| A6 | Vodič za praksu | Matija i Dražen | Gotovo (19. 12. 2026): vodič iz gotovih rezultata (tabele `tab:disc-guide`, `-b`, `-c`), red za O7 popunjen 19. 12. 2026; ablacija šablona na LBR-u (O11) uneta 19. 12. 2026 u redove za reranker posle jakog prvog stepena i za ulaz rerankera i u pravila kada ne uključivati reranker; `\todo` u odeljku više nema |
 | A7 | Šta propust znači pravno | Janko i Dražen | Tabela (7 primera) sa ocenom pravnika u časopisu (`tab:disc-misses`, 19. 12. 2026) |
 | A8 | Ograničenja i etika | Matija i Dražen | U toku: odeljak napisan (`journal/sections/limitations.tex`); 3 mesta `\todo` čekaju O7, O10 i O13 |
 | O13 | Reproduktivnost | Janko i Matija | Korak 5 gotov; objava čeka kraj |
@@ -186,7 +186,7 @@ Napomena: u tekstu časopisa ostaju tri mesta `\todo` koja pominju O10. Plan ih 
 ### A6 · Vodič za praksu
 - [x] 1. Tabela preporuka: `journal/sections/discussion.tex`, podeljena 19. 12. 2026 u tri tabele (`tab:disc-guide`, `tab:disc-guide-b`, `tab:disc-guide-c`) da stane na stranu; redovi za O9, A1 (kvalifikacije), A3 (proširenje, artefakt preambule), A4 (mera) i izvor pri tri budžeta su popunjeni; red za O7 (noviji enkoderi i reranker) popunjen 19. 12. 2026.
 - [x] 2. Pravila kada ne uključivati reranker: isti odeljak (uključuje O10, O7 i ablaciju šablona na LBR-u iz O11, 19. 12. 2026).
-- [~] 3. Redosled evaluacije: isti odeljak; O9 dopisan (korak 2), O7 dopisan 19. 12. 2026 (korak 2 i pravila za reranker); korak za A3 je TODO.
+- [x] 3. Redosled evaluacije: isti odeljak; O9 dopisan (korak 2), O7 dopisan 19. 12. 2026 (korak 2 i pravila za reranker); A3 je korak 5 (kontekst poslednji, samo ako nadmaši pasuse koje istiskuje).
 
 ### A7 · Šta propust znači pravno
 - [x] 1. Tabela 5–8 propusta i posledica: `python -m src.eval.miss_examples --corpus runs/paper2-corpus --doc runs/paper2-doc-fixed --out runs/a7-miss-examples --latex-out ../journal/tables/discussion_misses.tex` (log `runs/a7-miss-examples.log`); 7 primera (izbor po leksičkim znacima, ilustracija, ne A1 tipologija) u `journal/tables/discussion_misses.tex`, uvod u `journal/sections/discussion.tex` (odeljak 8.1). Kolona posledica je čitanje autora, proverio pravnik (korak 2).
