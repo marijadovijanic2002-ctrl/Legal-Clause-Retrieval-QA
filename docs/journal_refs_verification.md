@@ -2,7 +2,7 @@
 
 Provereno 18. 12. 2026. Za svaki ključ: izvor koji je otvoren i šta je potvrđeno. „Crossref“ znači `https://api.crossref.org/works/<DOI>` (ili `https://doi.org/<DOI>` sa `Accept: application/x-bibtex`); „OpenAlex“ znači `https://api.openalex.org/works/https://doi.org/<DOI>` (sažetak iz `abstract_inverted_index`). Unosi iz ACL Anthology-ja prate njihov `.bib`, a NeurIPS unosi `.bib` sa proceedings.neurips.cc. Unosi iz O12 (2025–2026) provereni su ranije, vidi [o12_srodni_radovi.md](o12_srodni_radovi.md).
 
-Provera ključeva: svi `\cite*` ključevi iz `journal/**/*.tex` postoje u `journal/refs.bib` (97 unosa posle druge A5 runde, bez duplikata; nekorišćen je samo `qu2024`, zamenjen sa `qu2025semantic`). Probni bibtex sa `sn-basic.bst` (`\nocite{*}`, natbib) prolazi bez upozorenja; ceo `main.tex` se lokalno ne prevodi (nema `cuted.sty`).
+Provera ključeva: svi `\cite*` ključevi iz `journal/**/*.tex` postoje u `journal/refs.bib` (95 unosa 19. 12. 2026, posle druge A5 runde i čišćenja, bez duplikata; nekorišćen je samo `qu2024`, zamenjen sa `qu2025semantic`). Probni bibtex sa `sn-basic.bst` (`\nocite{*}`, natbib) prolazi bez upozorenja; ceo `main.tex` se lokalno ne prevodi (nema `cuted.sty`).
 
 ## Skupovi podataka
 
@@ -110,6 +110,50 @@ Za A8 (`journal/sections/limitations.tex`, „Data and people“) i izjavu o dos
 
 Zaključak za O13: CC BY 4.0 i MIT dozvoljavaju redistribuciju uz navođenje autora i licence. Pošto LegalBench-RAG fajlovi nemaju svoju licencu, javni repozitorijum daje samo imena dokumenata, offsete, anotacije i izvedene rezultate, bez kopija dokumenata (tako piše i u radu).
 
+## DOI (19. 12. 2026)
+
+Časopis traži DOI kao pun link gde postoji. Od 95 unosa u `journal/refs.bib` DOI je imalo 61; dodato je 24, pa ga sada ima 85. Ostala polja nisu menjana. Za svaki dodat DOI provereni su naslov, svi autori i godina u metapodacima registra: arXiv DOI-ji (10.48550) u DataCite API-ju (`https://api.datacite.org/dois/10.48550/arxiv.<id>`), ostali u Crossref-u (`https://api.crossref.org/works/<DOI>`). arXiv DOI je dodat samo unosima koji su citirani kao arXiv preprint (`@misc` sa `eprint` ili „arXiv:…“).
+
+| Ključ | DOI | Izvor |
+| --- | --- | --- |
+| `densex` | 10.18653/v1/2024.emnlp-main.845 | Crossref: EMNLP 2024, str. 15159–15177, 8 autora kao u unosu |
+| `lumberchunker` | 10.18653/v1/2024.findings-emnlp.377 | Crossref: Findings of EMNLP 2024, str. 6473–6486, 6 autora |
+| `reuter2025` | 10.18653/v1/2025.nllp-1.3 | Crossref: Proceedings of the Natural Legal Language Processing Workshop 2025, str. 17–30, 8 autora; unos navodi NLLP 2025, pa je uzet DOI objavljene verzije, ne arXiv |
+| `weller2025rank1` | 10.52202/087201-0217 | Crossref: Second Annual Conference on Language Modeling (COLM 2025), str. 5696–5713, 6 autora |
+| `legalbenchrag` | 10.48550/arXiv.2408.10343 | DataCite (arXiv) |
+| `althammer2021` | 10.48550/arXiv.2108.03937 | DataCite (arXiv) |
+| `qu2024` | 10.48550/arXiv.2410.13070 | DataCite (arXiv) |
+| `monobert` | 10.48550/arXiv.1901.04085 | DataCite (arXiv) |
+| `strucchunk` | 10.48550/arXiv.2610.26313 | DataCite (arXiv) |
+| `prior2026` | 10.48550/arXiv.2605.19806 | DataCite (arXiv) |
+| `nitibench` | 10.48550/arXiv.2502.10868 | DataCite (arXiv) |
+| `jimeno2024` | 10.48550/arXiv.2402.05131 | DataCite (arXiv) |
+| `li2026legaldc` | 10.48550/arXiv.2603.11772 | DataCite (arXiv) |
+| `rampisela2026legalpincite` | 10.48550/arXiv.2608.03756 | DataCite (arXiv) |
+| `keisha2025allforlaw` | 10.48550/arXiv.2508.13107 | DataCite (arXiv) |
+| `li2025lexrag` | 10.48550/arXiv.2502.20640 | DataCite (arXiv) |
+| `stammbach2026public` | 10.48550/arXiv.2601.14348 | DataCite (arXiv) |
+| `merola2025reconstructing` | 10.48550/arXiv.2504.19754 | DataCite (arXiv) |
+| `gunther2024late` | 10.48550/arXiv.2409.04701 | DataCite (arXiv) |
+| `butler2025mleb` | 10.48550/arXiv.2510.19365 | DataCite (arXiv) |
+| `zhang2025qwen3` | 10.48550/arXiv.2506.05176 | DataCite (arXiv) |
+| `e5` | 10.48550/arXiv.2212.03533 | DataCite (arXiv) |
+| `gte` | 10.48550/arXiv.2308.03281 | DataCite (arXiv) |
+| `henderson2017` | 10.48550/arXiv.1705.00652 | DataCite (arXiv) |
+
+**Bez DOI-ja (10 unosa):**
+
+- `cuad`, `beir` (NeurIPS Datasets and Benchmarks 2021), `mpnet`, `minilm`, `rag` (NeurIPS 2020) i `raptor` (ICLR 2024): ovi zbornici nemaju DOI; Crossref pretraga po naslovu ne nalazi nijedan zapis.
+- `holm` (Scandinavian Journal of Statistics 6(2), 1979): JSTOR 4615733 nema DOI; Crossref nema nijedan rad tog časopisa iz 1979 (filter ISSN 0303-6898).
+- `msmarco` (CEUR Workshop Proceedings 1773): CEUR ne dodeljuje DOI.
+- `langchain` (softver) i `rankbm25` (softver, verzija 0.2.2): nemaju DOI. Zenodo DOI 10.5281/zenodo.4520057 važi za verziju 0.2.1 i već je u napomeni unosa, pa nije dodat kao `doi`, da ne bi označio drugu verziju.
+
+**Za odluku (polja nisu menjana):**
+
+- `li2025lexrag` je citiran kao arXiv preprint uz napomenu „reported as SIGIR 2025, proceedings entry not verified“. Crossref sada potvrđuje objavljenu verziju: SIGIR 2025, str. 3606–3615, DOI 10.1145/3726302.3730340, istih 10 autora. Unos se može prebaciti na `@inproceedings` sa tim DOI-jem.
+- `qu2024` (arXiv 2410.13070) ima objavljenu verziju u Findings of NAACL 2025, DOI 10.18653/v1/2025.findings-naacl.114 (Crossref, isti autori); po napomeni iznad nije citiran (zamenjen sa `qu2025semantic`).
+- `weller2025rank1` u polju `url` i `note` i dalje upućuje na arXiv; uz COLM DOI to je suvišno, ali nije menjano.
+
 ## Nije provereno ili nije uključeno
 
 - Volumen i strane za `li2026berttsr`, `alshehri2026ukstatute` i `li2026legalmalr` još ne postoje (online first); dopuniti pre slanja.
@@ -117,3 +161,5 @@ Zaključak za O13: CC BY 4.0 i MIT dozvoljavaju redistribuciju uz navođenje aut
 - COLIEE pregledi u The Review of Socionetwork Strategies (2021, 2023, 2025) postoje (Crossref), ali su citirani ICAIL pregledi.
 - Volumen i strane za `colombo2025legissearch`, `olsen2026pincite` i `bakker2025semantic` još ne postoje (online first); dopuniti pre slanja.
 - Pročitani, ali neuključeni (druga runda): Thenmozhi i dr. 2025 (graf znanja, indijsko pravo), Mentzingen i dr. 2025 (presedani, ADA embeddinzi), Do i dr. 2025 (R2GQA, vijetnamski propisi), Dal Pont i dr. ICAIL 2025 (obaveze u GDPR/DSA/AI Act), Libal i dr. ICAIL 2025 (anotacije za tumačenje zakona), Darji i dr. ICAIL 2023 (nemačka upućivanja), Nguyen i Satoh JURIX 2024 (ConsRAG), de Martim JURIX 2025/2026 (SAT-Graph RAG, Probability Isolation), Gordon, Prakken i Walton 2007 (Carneades; sažetak nije bio dostupan, ScienceDirect 403).
+
+- `li2025lexrag` prebačen 19. 12. 2026 sa preprinta na SIGIR 2025 (str. 3606–3615, DOI 10.1145/3726302.3730340), po Crossref-u; isti autori i naslov.
