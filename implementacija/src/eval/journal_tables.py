@@ -90,6 +90,31 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   (o10o7-<ds>[-<stage|splitter|dense|hyb>]-<mn|ln|lm>-<b2500|k10>-*), the same for
   P_unique (o10o7pu-*), and appendix_o10_o7 (the three pairwise differences at
   B = 2500). The held-out documents and queries must equal those of the O10 runs.
+- O11, the error analysis (--o11-causes runs/o11-causes, src.eval.error_causes
+  over the full error populations): keys o11-<lbr|cuad>[-<splitter>][-<stage>]-...
+  for the relevant first-stage top-5 passages the reranker drops and keeps
+  (counts from demoted_cases.csv), what replaces a dropped passage (-mech-*),
+  the non-relevant entrants (-entrant-*), dropped against kept passages
+  (-pas-*), missed against found gold spans (-span-*), what the reranker
+  lifts from ranks 6-50 (-lift-*, -liftdoc-*), the generality of the top 5
+  (-top5gen-*) and the same per CUAD category or LegalBench-RAG source
+  (-cat-<name>-*); tables results_error_mechanisms, results_error_demoted,
+  results_error_missed, appendix_error_selection and appendix_error_generality.
+  Exploratory: 95% bootstrap intervals over documents, no tests. A share is
+  printed in percent and a difference of shares in percentage points.
+- O11.3, the same indicators by legal span type on the annotated A1 sample
+  (--o11-types runs/o11-types, src.eval.error_types): keys
+  o11t[-eq]-<lbr|cuad>-<type|grp<group>|<type>diff|qdiff>-<indicator> and
+  o11t[-eq]-<ds>-<splitter>-<row>-demoted (share of the spans' relevant top-5
+  passages that the reranker drops); results_error_types (qualifications
+  against general rules) and appendix_error_types (per type).
+- A3.5, the expansion by span type (--a3-types runs/a3-expansion-types,
+  src.eval.expansion_types): keys a3t[-eq]-<lbr|cuad>-<row>-<defs|refs|both>
+  (coverage of the annotated span, mode minus no expansion, pooled over the
+  settings; -ci, -p, -pholm, per-setting counts -nup, -ndown, -nsigup,
+  -nsigdown) and a3tp-* (unique precision of the span's query);
+  appendix_expansion_types. The keys are written only if the reproduction
+  check of expansion_types passed.
 - text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
   A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
   and pairs (splits/o9_test.json, runs/o9-pairs.log), and the O9 encoders'
@@ -2710,6 +2735,610 @@ def o10o7_numbers(rows: pd.DataFrame, seeds: list[int], metric: str = "R_unique"
     return n
 
 
+# --- O11: error analysis (src.eval.error_causes, src.eval.error_types) ----------------------------
+
+O11_FILES = ("mechanisms", "indicators", "selection", "generality", "by_category")
+O11_CHUNKINGS = ("naive", "struct_a")  # the splitters of the demoted passages (error_sample.DEMOTED_CHUNKINGS)
+# mechanism -> (key slug, column of results_error_mechanisms), in the order of the table
+O11_MECHANISMS = {"same_span": ("samespan", "same span"), "other_span": ("otherspan", "other span"),
+                  "same_doc": ("samedoc", "same doc."), "other_doc": ("otherdoc", "other doc."),
+                  "no_loss": ("noloss", "nothing lost")}
+# Indicator -> (key slug, kind, table row). Kinds: rate (a share: percent in the text and the tables,
+# its difference in percentage points), mean (three decimals), chars (characters), count (one decimal).
+O11_PASSAGE = {
+    "fragment": ("cut", "rate", "boundary cuts the evidence (%)"),
+    "ext_definition": ("def", "rate", "uses a term defined outside the passage (%)"),
+    "ext_reference": ("ref", "rate", "refers to a provision outside the passage (%)"),
+    "lexical_zero": ("noword", "rate", "no content word of the question (%)"),
+    "query_coverage": ("qcov", "mean", "question words covered (share)"),
+    "gold_share": ("goldshare", "mean", "gold text in the passage (share)"),
+    "length": ("len", "chars", "length (characters)"),
+}
+O11_SPAN = {
+    "fragment_naive": ("cutfixed", "rate", "cut by fixed windows (%)"),
+    "fragment_struct_a": ("cuta", "rate", "cut by A (%)"),
+    "ext_definition": ("def", "rate", "uses a term defined outside the span (%)"),
+    "ext_reference": ("ref", "rate", "refers to a provision outside the span (%)"),
+    "lexical_zero": ("noword", "rate", "no content word of the question (%)"),
+    "query_coverage": ("qcov", "mean", "question words covered (share)"),
+    "sibling_found": ("sibling", "rate", "another span of the query is found (%)"),
+    "duplicate_found": ("dup", "rate", "wording repeated in a found span (%)"),
+    "doc_never": ("docnever", "rate", "document in no top 10 (%)"),
+    "doc_hit_share": ("dochit", "mean", "rankings with the document in the top 10 (share)"),
+    "generality_top5": ("gen", "mean", "generality of the query's top 5"),
+    "query_spans": ("nspans", "count", "gold spans of the query"),
+    "span_len": ("len", "chars", "length (characters)"),
+}
+O11_POOL = {
+    "generality": ("gen", "mean", "generality"),
+    "lawyer": ("lawyer", "rate", "mentions lawyers, arbitration or injunctions (%)"),
+    "other_doc": ("otherdoc", "rate", "from another document (%)"),
+    "query_coverage": ("qcov", "mean", "question words covered (share)"),
+    "template_coverage": ("tcov", "mean", "template words covered (share)"),
+    "position": ("pos", "mean", "relative position in the document"),
+    "length": ("len", "chars", "length (characters)"),
+}
+O11_ENTRANT = {
+    "entrant_generality": ("gen", "mean", "mean generality"),
+    "entrant_lawyer": ("lawyer", "rate", "at least one mentions lawyers, arbitration or injunctions"),
+    "entrant_query_coverage": ("qcov", "mean", "question words covered"),
+    "entrant_template_coverage": ("tcov", "mean", "template words covered"),
+    "entrant_position": ("pos", "mean", "relative position in the document"),
+}
+O11_INTERVAL = "95% bootstrap interval over documents"
+# Row labels of the tables where the label above is too long for the page; the captions explain them.
+O11_ROW = {
+    "uses a term defined outside the passage (%)": "term defined outside (%)",
+    "refers to a provision outside the passage (%)": "reference outside (%)",
+    "uses a term defined outside the span (%)": "term defined outside (%)",
+    "refers to a provision outside the span (%)": "reference outside (%)",
+    "no content word of the question (%)": "no question word (%)",
+    "another span of the query is found (%)": "another span found (%)",
+    "wording repeated in a found span (%)": "repeats a found span (%)",
+    "rankings with the document in the top 10 (share)": "rankings with the document (share)",
+    "generality of the query's top 5": "generality of the top 5",
+    "mentions lawyers, arbitration or injunctions (%)": "lawyers, arbitration, injunctions (%)",
+    "relative position in the document": "relative position",
+    "missed by every configuration (%)": "missed (%)",
+}
+
+
+def pct1(v: float) -> str:
+    return f"{100 * v:.1f}\\%"
+
+
+def _o11_abs(kind: str, v: float) -> str:
+    v = abs(v)
+    return {"rate": f"{100 * v:.1f}", "mean": f"{v:.3f}", "chars": f"{v:,.0f}", "count": f"{v:.1f}"}[kind]
+
+
+def o11_value(kind: str, v: float, unit: bool = True) -> str:
+    """A level of an indicator. A rate is printed in percent, with the sign only if ``unit``
+    (table cells carry none: the row label names the unit, and paper_tables.latex escapes %)."""
+    text = _o11_abs(kind, v) if v >= 0 else f"$-${_o11_abs(kind, v)}"
+    return f"{text}\\%" if kind == "rate" and unit else text
+
+
+def o11_diff(kind: str, v: float) -> str:
+    """A difference of two levels; of two rates in percentage points."""
+    return f"+{_o11_abs(kind, v)}" if v >= 0 else f"$-${_o11_abs(kind, v)}"
+
+
+def o11_interval(kind: str, lo: float, hi: float) -> str:
+    """Interval in the unit of o11_value and o11_diff (a rate in percent or percentage points)."""
+    return "[" + ", ".join(o11_value(kind, v, unit=False) for v in (lo, hi)) + "]"
+
+
+def o11_infix(chunking: str = "all", retriever: str = "all") -> str:
+    """Key part for a splitter and a first stage; empty for the pool over all of them."""
+    return ("" if chunking == "all" else f"-{CHUNK_SLUG[chunking]}") + ("" if retriever == "all" else f"-{RETR_SLUG[retriever]}")
+
+
+def o11_setting(chunking: str = "all", retriever: str = "all") -> str:
+    return (f"{'fixed windows and A' if chunking == 'all' else CHUNKING_NAMES[chunking]}, "
+            f"{'all first stages' if retriever == 'all' else RETRIEVER_NAMES[retriever]}")
+
+
+def read_o11(folder: Path) -> dict[str, dict[str, pd.DataFrame]] | None:
+    """Outputs of src.eval.error_causes for both collections; None if a file is missing."""
+    out: dict[str, dict[str, pd.DataFrame]] = {}
+    for dataset in pt.DATASETS:
+        d = Path(folder) / dataset
+        if not all((d / f"{name}.csv").exists() for name in (*O11_FILES, "demoted_cases")):
+            return None
+        out[dataset] = {name: pd.read_csv(d / f"{name}.csv") for name in O11_FILES}
+        out[dataset]["cases"] = pd.read_csv(d / "demoted_cases.csv", usecols=["chunking", "retriever", "demoted"])
+    return out
+
+
+def _o11_compare(n: Numbers, key: str, kind: str, r: dict, names: tuple[str, str], what: str) -> None:
+    """Keys of one case-control row: both levels with intervals, their difference and its interval."""
+    for suffix, field in zip(names, ("case", "control")):
+        if pd.notna(r[field]):
+            n.add(f"{key}-{suffix}", o11_value(kind, r[field]), f"{what}, {suffix}")
+            if pd.notna(r.get(f"{field}_lo")):
+                n.add(f"{key}-{suffix}-ci", o11_interval(kind, r[f"{field}_lo"], r[f"{field}_hi"]), O11_INTERVAL)
+    if pd.notna(r["diff"]):
+        n.add(f"{key}-diff", o11_diff(kind, r["diff"]),
+              f"{what}, {names[0]} minus {names[1]}" + (" (percentage points)" if kind == "rate" else ""))
+        n.add(f"{key}-ci", o11_interval(kind, r["diff_lo"], r["diff_hi"]), f"{O11_INTERVAL}, of the difference")
+
+
+def o11_numbers(o11: dict[str, dict[str, pd.DataFrame]]) -> Numbers:
+    """Keys o11-*: rule-based cause indicators over the full error populations (plan O11.2,
+    src.eval.error_causes). Exploratory: levels and differences with 95% bootstrap intervals over
+    documents, without tests. Counts of passages per splitter and first stage come from demoted_cases.csv."""
+    n = Numbers()
+    for dataset, t in o11.items():
+        ds, who = DS_SLUG[dataset], f"O11 {DATASET_NAMES[dataset]}"
+        cases = t["cases"]
+        for chunking in ("all", *O11_CHUNKINGS):
+            for retriever in ("all", *RETRIEVERS):
+                sel = cases[((cases["chunking"] == chunking) | (chunking == "all"))
+                            & ((cases["retriever"] == retriever) | (retriever == "all"))]
+                dem, total = int(sel["demoted"].sum()), len(sel)
+                key, what = f"o11-{ds}{o11_infix(chunking, retriever)}", f"{who}, {o11_setting(chunking, retriever)}"
+                n.add(f"{key}-n-relevant", f"{total:,}", f"{what}: relevant passages in the first-stage top 5")
+                n.add(f"{key}-n-demoted", f"{dem:,}", f"{what}: relevant top-5 passages the reranker drops from the top 5")
+                n.add(f"{key}-n-kept", f"{total - dem:,}", f"{what}: relevant top-5 passages the reranker keeps in the top 5")
+                if total:
+                    n.add(f"{key}-demoted-share", pct1(dem / total), f"{what}: share of relevant top-5 passages the reranker drops")
+        total_dem = int(cases["demoted"].sum())
+        for retriever in RETRIEVERS:
+            dem = int(cases.loc[cases["retriever"] == retriever, "demoted"].sum())
+            n.add(f"o11-{ds}-{RETR_SLUG[retriever]}-of-demoted", pct1(dem / total_dem if total_dem else 0.0),
+                  f"{who}: share of all demoted passages that come from {RETRIEVER_NAMES[retriever]} (both splitters)")
+        shares = cases.groupby(["chunking", "retriever"])["demoted"].mean()
+        n.add(f"o11-{ds}-demoted-share-min", pct1(shares.min()), f"{who}: smallest share dropped over splitter x first stage")
+        n.add(f"o11-{ds}-demoted-share-max", pct1(shares.max()), f"{who}: largest share dropped over splitter x first stage")
+
+        for (chunking, retriever), g in t["mechanisms"].groupby(["chunking", "retriever"]):
+            key, what = f"o11-{ds}{o11_infix(chunking, retriever)}", f"{who}, {o11_setting(chunking, retriever)}"
+            dm = g[g["base"] == "demoted"].set_index("measure")
+            if f"{int(dm['n'].iloc[0]):,}" != n.values[f"{key}-n-demoted"]:
+                raise ValueError(f"{who}: mechanisms.csv and demoted_cases.csv count different demoted passages for "
+                                 f"{chunking}/{retriever}")
+            for m, (sl, _) in O11_MECHANISMS.items():
+                n.add(f"{key}-mech-{sl}", pct1(dm.loc[m, "share"]), f"{what}: demoted passages with mechanism {m}")
+                n.add(f"{key}-mech-{sl}-ci", o11_interval("rate", dm.loc[m, "lo"], dm.loc[m, "hi"]), f"{O11_INTERVAL} (percent)")
+            n.add(f"{key}-mech-nonrelevant", pct1(dm.loc["same_doc", "share"] + dm.loc["other_doc", "share"]),
+                  f"{what}: demoted passages replaced by non-relevant passages only (same_doc + other_doc)")
+            ng = g[g["base"] == "nongold"].set_index("measure")
+            for m, (sl, kind, label) in O11_ENTRANT.items():
+                if m in ng.index and pd.notna(ng.loc[m, "share"]):
+                    n.add(f"{key}-entrant-{sl}", o11_value(kind, ng.loc[m, "share"]),
+                          f"{what}: non-relevant entrants of a demotion, {label}")
+                    n.add(f"{key}-entrant-{sl}-ci", o11_interval(kind, ng.loc[m, "lo"], ng.loc[m, "hi"]), O11_INTERVAL)
+
+        for r in t["indicators"].to_dict("records"):
+            demoted = r["analysis"] == "demoted"
+            sl, kind, label = (O11_PASSAGE if demoted else O11_SPAN)[r["indicator"]]
+            key = f"o11-{ds}{o11_infix(r['chunking'])}-{'pas' if demoted else 'span'}-{sl}"
+            names = ("demoted", "kept") if demoted else ("missed", "found")
+            unit = "relevant top-5 passages" if demoted else "gold spans"
+            _o11_compare(n, key, kind, r, names, f"{who}, {o11_setting(r['chunking']) if demoted else 'all configurations'}, {unit}: {label}")
+            if not demoted and r["indicator"] == "span_len":
+                missed, found = int(r["n_cases"]), int(r["n_controls"])
+                n.add(f"o11-{ds}-n-missed", f"{missed:,}", f"{who}: gold spans (merged per query) with no character in any top 10")
+                n.add(f"o11-{ds}-n-found", f"{found:,}", f"{who}: gold spans with a character in the top 10 of some configuration")
+                n.add(f"o11-{ds}-n-spans", f"{missed + found:,}", f"{who}: gold spans, merged per query")
+                n.add(f"o11-{ds}-missed-share", pct1(missed / (missed + found)), f"{who}: share of gold spans missed by every configuration")
+
+        for r in t["selection"].to_dict("records"):
+            sl, kind, label = O11_POOL[r["attribute"]]
+            base = f"o11-{ds}{o11_infix(r['chunking'])}-{'lift' if r['pool'] == 'all' else 'liftdoc'}"
+            what = (f"{who}, {o11_setting(r['chunking'])}, non-relevant passages at first-stage ranks 6-50 of queries with a "
+                    f"demotion{'' if r['pool'] == 'all' else ' (gold document only)'}: {label}")
+            _o11_compare(n, f"{base}-{sl}", kind, r, ("in", "out"), what)
+            if r["attribute"] == "length":
+                n.add(f"{base}-n-in", f"{int(r['n_cases']):,}", f"{what.rsplit(':', 1)[0]}: passages the reranker lifts into the top 5")
+                n.add(f"{base}-n-out", f"{int(r['n_controls']):,}", f"{what.rsplit(':', 1)[0]}: passages it leaves below the top 5")
+
+        gen = t["generality"]
+        for r in gen.to_dict("records"):
+            key = f"o11-{ds}-top5gen-{CHUNK_SLUG[r['chunking']]}-{RETR_SLUG[r['retriever']]}"
+            what = f"{who}, {o11_setting(r['chunking'], r['retriever'])}: mean generality of the top 5"
+            n.add(f"{key}-first", plain(r["first_stage"]), f"{what}, first stage")
+            n.add(f"{key}-rr", plain(r["reranked"]), f"{what}, reranked")
+            n.add(f"{key}-diff", signed(r["diff"]), f"{what}, reranked minus first stage (paired by query)")
+            n.add(f"{key}-ci", ci(r["diff_lo"], r["diff_hi"]), f"{O11_INTERVAL}, of the difference")
+        n.add(f"o11-{ds}-top5gen-n", str(len(gen)), f"{who}: splitter x first stage settings with a generality comparison")
+        n.add(f"o11-{ds}-top5gen-nup", str(int((gen["diff_lo"] > 0).sum())), f"{who}: settings where reranking raises the generality of the top 5 (interval above zero)")
+        n.add(f"o11-{ds}-top5gen-ndown", str(int((gen["diff_hi"] < 0).sum())), f"{who}: settings where reranking lowers it (interval below zero)")
+        for retriever, g in gen.groupby("retriever"):
+            for stat in ("min", "max"):
+                n.add(f"o11-{ds}-top5gen-{RETR_SLUG[retriever]}-diff-{stat}", signed(getattr(g["diff"], stat)()),
+                      f"{who}, {RETRIEVER_NAMES[retriever]}: {stat} over the splitters of the change in top-5 generality")
+
+        cat = t["by_category"]
+        rate = cat[cat["measure"] == "miss_rate"].set_index("category")
+        n_missed = int(n.values[f"o11-{ds}-n-missed"].replace(",", ""))
+        missed_of = {}
+        for r in cat.to_dict("records"):
+            cs = SUBSET_SLUG.get(r["category"], slug(r["category"]))
+            key, what = f"o11-{ds}-cat-{cs}", f"{who}, {r['category']}"
+            if r["analysis"] == "mechanism":
+                if r["measure"] in O11_MECHANISMS and pd.notna(r["case"]):
+                    sl = O11_MECHANISMS[r["measure"]][0]
+                    n.add(f"{key}-n-demoted", f"{int(r['n_cases']):,}", f"{what}: demoted passages")
+                    n.add(f"{key}-mech-{sl}", pct1(r["case"]), f"{what}: demoted passages with mechanism {r['measure']}")
+                    n.add(f"{key}-mech-{sl}-ci", o11_interval("rate", r["case_lo"], r["case_hi"]), f"{O11_INTERVAL} (percent)")
+                elif r["measure"] in O11_ENTRANT and pd.notna(r["case"]):
+                    sl, kind, label = O11_ENTRANT[r["measure"]]
+                    n.add(f"{key}-entrant-{sl}", o11_value(kind, r["case"]), f"{what}: non-relevant entrants of a demotion, {label}")
+                    n.add(f"{key}-entrant-{sl}-ci", o11_interval(kind, r["case_lo"], r["case_hi"]), O11_INTERVAL)
+            elif r["analysis"] == "demoted":
+                sl, kind, label = O11_PASSAGE[r["measure"]]
+                _o11_compare(n, f"{key}-pas-{sl}", kind, r, ("demoted", "kept"), f"{what}, relevant top-5 passages: {label}")
+            elif r["measure"] != "miss_rate":
+                sl, kind, label = O11_SPAN[r["measure"]]
+                _o11_compare(n, f"{key}-span-{sl}", kind, r, ("missed", "found"), f"{what}, gold spans: {label}")
+                if r["measure"] == "span_len":
+                    missed_of[r["category"]] = int(r["n_cases"])
+        if sum(missed_of.get(c, 0) for c in rate.index) != n_missed:
+            raise ValueError(f"{who}: by_category.csv and indicators.csv count different missed spans")
+        for c, r in rate.iterrows():
+            key, what = f"o11-{ds}-cat-{SUBSET_SLUG.get(c, slug(c))}", f"{who}, {c}"
+            n.add(f"{key}-n-spans", f"{int(r['n_cases']):,}", f"{what}: gold spans, merged per query")
+            n.add(f"{key}-n-missed", f"{missed_of.get(c, 0):,}", f"{what}: gold spans missed by every configuration")
+            n.add(f"{key}-miss-rate", pct1(r["case"]), f"{what}: share of gold spans missed by every configuration")
+            n.add(f"{key}-miss-rate-ci", o11_interval("rate", r["case_lo"], r["case_hi"]), f"{O11_INTERVAL} (percent)")
+            n.add(f"{key}-of-missed", pct1(missed_of.get(c, 0) / n_missed if n_missed else 0.0),
+                  f"{what}: its share of all missed spans of the collection")
+        ranked = sorted(rate.index, key=lambda c: (-missed_of.get(c, 0), c))
+        for i, c in enumerate(ranked[:3], 1):
+            key, r = f"o11-{ds}-missed-cat-{i}", rate.loc[c]
+            name = SOURCE_NAMES[SUBSET_SLUG[c]] if c in SUBSET_SLUG else c
+            n.add(key, name, f"{who}: category or source with the {('most', 'second most', 'third most')[i - 1]} missed spans")
+            n.add(f"{key}-n", f"{missed_of.get(c, 0):,}", f"{who}, {c}: gold spans missed by every configuration")
+            n.add(f"{key}-n-spans", f"{int(r['n_cases']):,}", f"{who}, {c}: gold spans, merged per query")
+            n.add(f"{key}-rate", pct1(r["case"]), f"{who}, {c}: share of its gold spans missed by every configuration")
+            n.add(f"{key}-of-missed", pct1(missed_of.get(c, 0) / n_missed if n_missed else 0.0),
+                  f"{who}, {c}: its share of all missed spans of the collection")
+        n.add(f"o11-{ds}-ncats", str(len(rate)), f"{who}: categories (CUAD) or sources (LegalBench-RAG) of by_category.csv")
+        n.add(f"o11-{ds}-ncats-nomiss", str(sum(missed_of.get(c, 0) == 0 for c in rate.index)), f"{who}: of them, without a missed span")
+    return n
+
+
+def o11_mechanism_table(o11: dict[str, dict[str, pd.DataFrame]]) -> pd.DataFrame:
+    """results_error_mechanisms: what replaces a relevant passage that the reranker drops from the top 5,
+    per collection and splitter, all first stages pooled (percent of the demoted passages)."""
+    rows = []
+    for dataset in pt.DATASETS:
+        m = o11[dataset]["mechanisms"]
+        m = m[(m["retriever"] == "all") & (m["base"] == "demoted")]
+        for chunking in (*O11_CHUNKINGS, "all"):
+            part = m[m["chunking"] == chunking].set_index("measure")
+            row = {"collection": DATASET_NAMES[dataset], "splitter": CHUNKING_NAMES.get(chunking, "both"),
+                   "demoted": f"{int(part['n'].iloc[0]):,}"}
+            for mech, (_, column) in O11_MECHANISMS.items():
+                possible = mech != "other_doc" or MAIN_SCOPE[dataset] == "corpus"
+                row[column] = o11_value("rate", part.loc[mech, "share"], unit=False) if possible else "--"
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def o11_indicator_table(o11: dict[str, dict[str, pd.DataFrame]], analysis: str) -> pd.DataFrame:
+    """results_error_demoted (analysis "demoted": relevant top-5 passages the reranker drops against those it
+    keeps) and results_error_missed ("missed": gold spans no configuration finds against found ones):
+    the level in both groups, the difference and its interval, splitters pooled."""
+    labels, names = (O11_PASSAGE, ("demoted", "kept")) if analysis == "demoted" else (O11_SPAN, ("missed", "found"))
+    rows = []
+    for dataset in pt.DATASETS:
+        ind = o11[dataset]["indicators"]
+        ind = ind[(ind["analysis"] == analysis) & (ind["chunking"] == "all")].set_index("indicator")
+        for indicator, (_, kind, label) in labels.items():
+            if indicator not in ind.index:
+                continue
+            r = ind.loc[indicator]
+            rows.append({"collection": DATASET_NAMES[dataset], "indicator": O11_ROW.get(label, label),
+                         names[0]: o11_value(kind, r["case"], unit=False), names[1]: o11_value(kind, r["control"], unit=False),
+                         "difference": o11_diff(kind, r["diff"]), "95% interval": o11_interval(kind, r["diff_lo"], r["diff_hi"])})
+    return pd.DataFrame(rows)
+
+
+def o11_selection_table(o11: dict[str, dict[str, pd.DataFrame]]) -> pd.DataFrame:
+    """appendix_error_selection: non-relevant passages at first-stage ranks 6-50 that the reranker lifts into
+    the top 5 against those it leaves, in queries with a demotion, splitters pooled."""
+    pools = {"all": "all candidates", "same_doc": "gold document"}
+    rows = []
+    for dataset in pt.DATASETS:
+        s = o11[dataset]["selection"]
+        s = s[s["chunking"] == "all"]
+        for pool, pool_name in pools.items():
+            part = s[s["pool"] == pool].set_index("attribute")
+            if MAIN_SCOPE[dataset] == "document":
+                pool_name = pools["same_doc"]  # in document scope every candidate is from the gold document
+            for attribute, (_, kind, label) in O11_POOL.items():
+                if attribute not in part.index:
+                    continue
+                r = part.loc[attribute]
+                rows.append({"collection": DATASET_NAMES[dataset], "pool": pool_name, "attribute": O11_ROW.get(label, label),
+                             "lifted": o11_value(kind, r["case"], unit=False), "left": o11_value(kind, r["control"], unit=False),
+                             "difference": o11_diff(kind, r["diff"]), "95% interval": o11_interval(kind, r["diff_lo"], r["diff_hi"])})
+    return pd.DataFrame(rows)
+
+
+def o11_generality_table(o11: dict[str, dict[str, pd.DataFrame]]) -> pd.DataFrame:
+    """appendix_error_generality: mean generality of the top 5 before and after reranking, paired by query."""
+    rows = []
+    for dataset in pt.DATASETS:
+        g = pt.order(o11[dataset]["generality"], chunking=list(O11_CHUNKINGS), retriever=RETRIEVERS)
+        for r in g.to_dict("records"):
+            rows.append({"collection": DATASET_NAMES[dataset], "splitter": CHUNKING_NAMES[r["chunking"]],
+                         "first stage": RETRIEVER_NAMES[r["retriever"]], "before": plain(r["first_stage"]),
+                         "reranked": plain(r["reranked"]), "difference": signed(r["diff"]),
+                         "95% interval": ci(r["diff_lo"], r["diff_hi"])})
+    return pd.DataFrame(rows)
+
+
+# O11.3: the same indicators by legal span type on the annotated A1 sample (src.eval.error_types).
+O11T_FILES = ("by_type", "passages_by_type", "span_links", "sample_overlap")
+O11T_SPAN = {"missed": ("missed", "rate", "missed by every configuration (%)"),
+             **{k: O11_SPAN[k] for k in ("fragment_naive", "fragment_struct_a", "ext_definition", "ext_reference",
+                                         "lexical_zero", "query_coverage", "span_len")}}
+O11T_QUALIFICATION, O11T_GENERAL = "group:qualification", "group:general_rule"
+O11T_DIFF = "diff:qualification-general_rule"
+O11T_MECHANISM_ROWS = ("all", O11T_QUALIFICATION, O11T_GENERAL, O11T_DIFF)
+O11T_LINKED = ("same_span", "overlaps_span")  # error_types.LINK_SPAN, LINK_PASSAGE
+
+
+def read_o11_types(folder: Path) -> dict[str, pd.DataFrame] | None:
+    """Outputs of src.eval.error_types; None if a file is missing."""
+    folder = Path(folder)
+    if not all((folder / f"{name}.csv").exists() for name in O11T_FILES):
+        return None
+    return {name: pd.read_csv(folder / f"{name}.csv") for name in O11T_FILES}
+
+
+def o11t_row(row: str) -> str | None:
+    """Key part of a row of by_type.csv; None for the rows without keys (the spans that lack a type)."""
+    if row.startswith("rest:"):
+        return None
+    if row == O11T_DIFF:
+        return "qdiff"
+    if row.startswith("diff:"):
+        return f"{slug(row.removeprefix('diff:').removesuffix('-rest'))}diff"
+    return a1_type_slug(row)
+
+
+def o11t_numbers(t: dict[str, pd.DataFrame]) -> Numbers:
+    """Keys o11t-*: the O11 cause indicators by span type and A1.7 group on the annotated sample (plan
+    O11.3, src.eval.error_types). Exploratory: weighted estimates (o11t-eq-*: equal weights) with 95%
+    bootstrap intervals over documents, without tests. A row <type>diff is the type minus the spans
+    without it, qdiff is qualifications minus general rules."""
+    n = Numbers()
+    who = "O11.3"
+    links = t["span_links"]
+    n.add("o11t-n-spans", str(len(links)), f"{who}: annotated spans")
+    n.add("o11t-n-joined", str(int((links["join"] == "exact").sum())), f"{who}: annotated spans joined exactly to their indicator row")
+    rule, typed = links["ext_reference"] == 1, links["cross_reference"] == 1
+    for ds, sel in [("", links.index == links.index)] + [(f"-{DS_SLUG[d]}", links["dataset"] == d) for d in pt.DATASETS]:
+        where = "both collections" if not ds else ds[1:]
+        n.add(f"o11t{ds}-refrule-n", str(int((rule & sel).sum())), f"{who}, {where}: spans where the rule finds a reference to a provision outside the span")
+        n.add(f"o11t{ds}-refrule-typed", str(int((rule & typed & sel).sum())), f"{who}, {where}: of them, labelled cross-reference by the annotators")
+        n.add(f"o11t{ds}-xref-n", str(int((typed & sel).sum())), f"{who}, {where}: spans labelled cross-reference")
+        n.add(f"o11t{ds}-xref-refrule", str(int((rule & typed & sel).sum())), f"{who}, {where}: of them, with an outside reference by the rule")
+    for dataset, g in links.groupby("dataset"):
+        ds = DS_SLUG[dataset]
+        n.add(f"o11t-{ds}-n-spans", str(len(g)), f"{who} {dataset}: annotated spans")
+        n.add(f"o11t-{ds}-n-docs", str(g["doc_id"].nunique()), f"{who} {dataset}: documents of the annotated spans")
+        n.add(f"o11t-{ds}-n-missed", str(int(g["missed"].sum())), f"{who} {dataset}: annotated spans missed by every configuration")
+        with_passage = (g[[c for c in g.columns if c.startswith("passages_")]].sum(axis=1) > 0).sum()
+        n.add(f"o11t-{ds}-n-with-passage", str(int(with_passage)), f"{who} {dataset}: annotated spans with a relevant first-stage top-5 passage under fixed windows or A")
+
+    for r in t["by_type"].to_dict("records"):
+        row = o11t_row(r["type"])
+        if row is None or pd.isna(r["value"]):
+            continue
+        sl, kind, label = O11T_SPAN[r["measure"]]
+        ds, suf, diff = DS_SLUG[r["dataset"]], A1_WEIGHTING[r["weighting"]], r["type"].startswith("diff:")
+        key, what = f"o11t{suf}-{ds}-{row}-{sl}", f"{who} {r['dataset']} ({r['weighting']}), {r['type']}: {label}"
+        n.add(key, (o11_diff if diff else o11_value)(kind, r["value"]), what + (" (percentage points)" if diff and kind == "rate" else ""))
+        n.add(f"{key}-ci", o11_interval(kind, r["ci_low"], r["ci_high"]), O11_INTERVAL)
+        if r["weighting"] == "weighted":
+            if r["measure"] == "span_len":
+                n.add(f"o11t-{ds}-{row}-n", str(int(r["n_spans"])), f"{who} {r['dataset']}, {r['type']}: annotated spans")
+                if diff:
+                    n.add(f"o11t-{ds}-{row}-nref", str(int(r["n_spans_ref"])), f"{who} {r['dataset']}, {r['type']}: spans of the reference row")
+            if not diff and pd.notna(r["n_positive"]):
+                n.add(f"{key}-npos", str(int(r["n_positive"])), f"{who} {r['dataset']}, {r['type']}: spans with the indicator")
+
+    for r in t["passages_by_type"].to_dict("records"):
+        row = o11t_row(r["type"])
+        mechanism = r["measure"] != "demoted"
+        if row is None or (mechanism and r["type"] not in O11T_MECHANISM_ROWS):
+            continue
+        ds, suf, diff = DS_SLUG[r["dataset"]], A1_WEIGHTING[r["weighting"]], r["type"].startswith("diff:")
+        chunk = CHUNK_SLUG[r["chunking"]]
+        what = f"{who} {r['dataset']} ({r['weighting']}), {CHUNKING_NAMES[r['chunking']]}, {r['type']}"
+        if mechanism:
+            key = f"o11t{suf}-{ds}-{chunk}-{row}-mech-{O11_MECHANISMS[r['measure']][0]}"
+            what += f": demoted passages with mechanism {r['measure']}"
+        else:
+            key = f"o11t{suf}-{ds}-{chunk}-{row}-demoted"
+            what += ": share of the relevant top-5 passages of these spans that the reranker drops"
+            if r["weighting"] == "weighted":
+                counts = f"o11t-{ds}-{chunk}-{row}"
+                n.add(f"{counts}-n-passages", str(int(r["n_passages"])), f"{what.split(':')[0]}: relevant first-stage top-5 passages that overlap the span (five first stages pooled)")
+                n.add(f"{counts}-n-pspans", str(int(r["n_spans"])), f"{what.split(':')[0]}: annotated spans with such a passage")
+                if not diff and pd.notna(r["n_positive"]):
+                    n.add(f"{counts}-n-demoted", str(int(r["n_positive"])), f"{what.split(':')[0]}: of the passages, dropped by the reranker")
+        if pd.isna(r["value"]):
+            continue
+        n.add(key, (o11_diff if diff else o11_value)("rate", r["value"]), what + (" (percentage points)" if diff else ""))
+        n.add(f"{key}-ci", o11_interval("rate", r["ci_low"], r["ci_high"]), O11_INTERVAL)
+
+    sample = t["sample_overlap"]
+    linked = sample["link"].isin(O11T_LINKED)
+    n.add("o11t-sample-n", str(len(sample)), f"{who}: hand-labelled O11 cases")
+    n.add("o11t-sample-n-linked", str(int(linked.sum())), f"{who}: hand-labelled cases that are, or overlap, an annotated span")
+    for kind, g in sample.groupby("kind"):
+        n.add(f"o11t-sample-{kind}-n", str(len(g)), f"{who}: hand-labelled {kind} cases")
+        n.add(f"o11t-sample-{kind}-n-linked", str(int(g["link"].isin(O11T_LINKED).sum())), f"{who}: hand-labelled {kind} cases linked to an annotated span")
+    return n
+
+
+def _o11t_compare_row(collection: str, label: str, kind: str, a, b, d) -> dict:
+    return {"collection": collection, "measure": label, "qualifications": o11_value(kind, a["value"], unit=False),
+            "general rules": o11_value(kind, b["value"], unit=False), "difference": o11_diff(kind, d["value"]),
+            "95% interval": o11_interval(kind, d["ci_low"], d["ci_high"])}
+
+
+def o11t_group_table(t: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """results_error_types: qualifications against general rules (weighted) on the span indicators and on the
+    share of their relevant first-stage top-5 passages that the reranker drops."""
+    spans = t["by_type"][t["by_type"]["weighting"] == "weighted"]
+    passages = t["passages_by_type"]
+    passages = passages[(passages["weighting"] == "weighted") & (passages["measure"] == "demoted")]
+    rows = []
+    for dataset in pt.DATASETS:
+        part = spans[spans["dataset"] == dataset].set_index(["measure", "type"])
+        for measure, (_, kind, label) in O11T_SPAN.items():
+            rows.append(_o11t_compare_row(DATASET_NAMES[dataset], O11_ROW.get(label, label), kind, part.loc[(measure, O11T_QUALIFICATION)],
+                                          part.loc[(measure, O11T_GENERAL)], part.loc[(measure, O11T_DIFF)]))
+        part = passages[passages["dataset"] == dataset].set_index(["chunking", "type"])
+        for chunking in O11_CHUNKINGS:
+            rows.append(_o11t_compare_row(DATASET_NAMES[dataset], f"passages dropped, {CHUNKING_NAMES[chunking]} (%)",
+                                          "rate", part.loc[(chunking, O11T_QUALIFICATION)], part.loc[(chunking, O11T_GENERAL)],
+                                          part.loc[(chunking, O11T_DIFF)]))
+    return pd.DataFrame(rows)
+
+
+def o11t_type_table(t: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """appendix_error_types: the span indicators per span type (weighted), with the number of annotated spans."""
+    columns = {"missed": "missed", "fragment_naive": "cut, Fixed", "fragment_struct_a": "cut, A", "ext_definition": "def. outside",
+               "ext_reference": "ref. outside", "lexical_zero": "no q. word", "query_coverage": "q. words", "span_len": "length"}
+    spans = t["by_type"][t["by_type"]["weighting"] == "weighted"]
+    rows = []
+    for dataset in pt.DATASETS:
+        part = spans[spans["dataset"] == dataset].set_index(["type", "measure"])
+        for ty, name in A1_TYPES.items():
+            if (ty, "span_len") not in part.index:
+                continue
+            row = {"collection": DATASET_NAMES[dataset], "type": name, "n": str(int(part.loc[(ty, "span_len"), "n_spans"]))}
+            for measure, column in columns.items():
+                row[column] = o11_value(O11T_SPAN[measure][1], part.loc[(ty, measure), "value"], unit=False)
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+# --- A3.5: the expansion by span type (src.eval.expansion_types) --------------------------------
+
+A3T_FILES = ("effects", "precision_effects", "added", "reproduction")
+A3T_PREFIX = {"span_r_unique": "a3t", "query_p_unique": "a3tp"}
+A3T_MODES = {"defs": "definitions", "refs": "references", "both": "both"}
+A3T_GROUP_NAMES = {"group:qualification": "Qualifications (group)", "group:general_rule": "General rules (group)",
+                   "group:definition_reference": "Def. or ref. only (group)"}
+# rows of appendix_expansion_types: all spans, the two planned types, the other types, the A1.7 groups
+A3T_TABLE_ROWS = ["all", "definition", "cross_reference", "obligation", "prohibition_rule", "exception", "condition",
+                  "deadline_duration", "other", *A3T_GROUP_NAMES]
+
+
+def pvalue(p: float) -> str:
+    """A p-value with its relation, for use inside a sentence."""
+    return "$p < 0.001$" if p < 0.001 else f"$p = {p:.3f}$"
+
+
+def read_a3t(folder: Path) -> dict[str, pd.DataFrame] | None:
+    """Outputs of src.eval.expansion_types; None if a file is missing."""
+    folder = Path(folder)
+    if not all((folder / f"{name}.csv").exists() for name in A3T_FILES):
+        return None
+    return {name: pd.read_csv(folder / f"{name}.csv") for name in A3T_FILES}
+
+
+def a3t_numbers(t: dict[str, pd.DataFrame]) -> Numbers:
+    """Keys a3t-* (coverage of the annotated span) and a3tp-* (unique precision of its query): the A3
+    expansion by span type (plan A3.5, src.eval.expansion_types). Mode minus no expansion, per span pooled
+    over the splitter x first stage x rerank settings; weighted (a3t-eq-*: equal weights); B = 2500 unless
+    the key ends in -b<budget>. -pholm: Holm over the eight span types (not for all spans and the groups)."""
+    n = Numbers()
+    who = "A3.5"
+    rep = t["reproduction"]
+    if (rep["status"] != "OK").any():
+        raise ValueError("A3.5: the reproduction check of expansion_types failed; its effects are not used")
+    required = rep[as_bool(rep["required"])]
+    n.add("a3t-repro-n", f"{int(rep.loc[rep['field'] == 'recall_unique', 'n_compared'].sum()):,}",
+          f"{who}: query x setting values of R_unique rebuilt and compared with the stored expansion runs")
+    n.add("a3t-repro-ndiff", str(int(required["n_different"].sum() + required["n_missing_in_stored"].sum())),
+          f"{who}: of them (and of P_unique), different from or missing in the stored runs")
+    for name in ("effects", "precision_effects"):
+        e = t[name]
+        measure = "coverage of the annotated span" if name == "effects" else "unique precision of the span's query"
+        for r in e[e["scope"] == "pooled"].to_dict("records"):
+            prefix, ds, suf = A3T_PREFIX[r["metric"]], DS_SLUG[r["dataset"]], A1_WEIGHTING[r["weighting"]]
+            row, budget = a1_type_slug(r["type"]), int(r["budget"])
+            b = "" if budget == BUDGET else f"-b{budget}"
+            key = f"{prefix}{suf}-{ds}-{row}-{r['mode']}{b}"
+            what = f"{who} {r['dataset']} ({r['weighting']}), {r['type']}, B = {budget}: {measure}"
+            n.add(key, signed(r["mean_diff"]), f"{what}, {r['mode']} minus no expansion, pooled over the settings")
+            n.add(f"{key}-ci", ci(r["ci_low"], r["ci_high"]), O11_INTERVAL)
+            n.add(f"{key}-p", pvalue(r["p_value"]), "sign-flip test over documents, uncorrected")
+            if pd.notna(r["p_holm"]):
+                n.add(f"{key}-pholm", pvalue(r["p_holm"]), "sign-flip test over documents, Holm over the eight span types")
+            n.add(f"{prefix}{suf}-{ds}-{row}-none{b}", plain(r["level_none"]), f"{what}, without expansion")
+            if name == "effects" and r["weighting"] == "weighted" and budget == BUDGET:
+                n.add(f"a3t-{ds}-{row}-n", str(int(r["n_spans"])), f"{who} {r['dataset']}, {r['type']}: annotated spans")
+                n.add(f"a3t-{ds}-{row}-n-docs", str(int(r["n_docs"])), f"{who} {r['dataset']}, {r['type']}: their documents")
+        typed = e[(e["scope"] == "pooled") & e["p_holm"].notna()]
+        for (dataset, weighting, mode, budget), g in typed.groupby(["dataset", "weighting", "mode", "budget"]):
+            b = "" if int(budget) == BUDGET else f"-b{int(budget)}"
+            key = f"{A3T_PREFIX[g['metric'].iloc[0]]}{A1_WEIGHTING[weighting]}-{DS_SLUG[dataset]}-types-{mode}{b}"
+            what = f"{who} {dataset} ({weighting}), {mode}, B = {int(budget)}: {measure}, span types"
+            sig = as_bool(g["significant"])
+            n.add(f"{key}-n", str(len(g)), f"{what} with a pooled test")
+            n.add(f"{key}-nsigdown", str(int((sig & (g["mean_diff"] < 0)).sum())), f"{what} significantly lower after Holm (pooled over the settings)")
+            n.add(f"{key}-nsigup", str(int((sig & (g["mean_diff"] > 0)).sum())), f"{what} significantly higher after Holm (pooled over the settings)")
+        s = e[e["scope"] == "setting"]
+        for (dataset, weighting, ty, mode, budget), g in s.groupby(["dataset", "weighting", "type", "mode", "budget"]):
+            prefix = A3T_PREFIX[g["metric"].iloc[0]]
+            b = "" if int(budget) == BUDGET else f"-b{int(budget)}"
+            key = f"{prefix}{A1_WEIGHTING[weighting]}-{DS_SLUG[dataset]}-{a1_type_slug(ty)}-{mode}{b}"
+            what = f"{who} {dataset} ({weighting}), {ty}, {mode}, B = {int(budget)}: {measure}, settings"
+            n.add(f"{key}-nset", str(len(g)), f"{what} (splitter x first stage x rerank)")
+            n.add(f"{key}-nup", str(int((g["mean_diff"] > 0).sum())), f"{what} with a positive mean change")
+            n.add(f"{key}-ndown", str(int((g["mean_diff"] < 0).sum())), f"{what} with a negative mean change")
+            n.add(f"{key}-min", signed(g["mean_diff"].min()), f"{what}: smallest mean change")
+            n.add(f"{key}-max", signed(g["mean_diff"].max()), f"{what}: largest mean change")
+            if g["p_holm"].notna().any():
+                sig = as_bool(g["significant"])
+                n.add(f"{key}-nsig", str(int(sig.sum())), f"{what} significant after Holm (8 types x 5 first stages), either direction")
+                n.add(f"{key}-nsigup", str(int((sig & (g["mean_diff"] > 0)).sum())), f"{what} significantly positive after Holm (8 types x 5 first stages)")
+                n.add(f"{key}-nsigdown", str(int((sig & (g["mean_diff"] < 0)).sum())), f"{what} significantly negative after Holm (8 types x 5 first stages)")
+    for r in t["added"].to_dict("records"):
+        if r["weighting"] != "weighted":
+            continue
+        key = f"a3t-{DS_SLUG[r['dataset']]}-{a1_type_slug(r['type'])}-{r['mode']}-added"
+        what = f"{who} {r['dataset']} (weighted), {r['type']}, {r['mode']}, B = {int(r['budget'])}"
+        n.add(f"{key}-chars", f"{r['mean_added_chars']:,.0f}", f"{what}: mean characters of added text kept after the cut")
+        n.add(f"{key}-share", pct1(r["share_added"]), f"{what}: share of query x settings with at least one addition")
+    return n
+
+
+def a3t_table(t: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """appendix_expansion_types: change in the coverage of the annotated span (mode minus no expansion,
+    weighted, pooled over the settings, B = 2500) per span type and A1.7 group, with the 95% interval;
+    * = significant after Holm over the eight span types (types only)."""
+    e = t["effects"]
+    e = e[(e["scope"] == "pooled") & (e["weighting"] == "weighted") & (e["budget"] == BUDGET)]
+    rows = []
+    for dataset in pt.DATASETS:
+        part = e[e["dataset"] == dataset].set_index(["type", "mode"])
+        for ty in A3T_TABLE_ROWS:
+            if (ty, "defs") not in part.index:
+                continue
+            first = part.loc[(ty, "defs")]
+            row = {"collection": DATASET_NAMES[dataset], "spans": A3T_GROUP_NAMES.get(ty) or A1_TYPES[ty],
+                   "n": str(int(first["n_spans"])), "no expansion": plain(first["level_none"])}
+            for mode, column in A3T_MODES.items():
+                r = part.loc[(ty, mode)]
+                star = "*" if str(r["significant"]) == "True" else ""
+                row[column] = f"{signed(r['mean_diff'])}{star} {ci(r['ci_low'], r['ci_high'])}"
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def write_numbers(path: Path, numbers: Numbers) -> None:
     """Same \\res macro as icist_2/tables/numbers.tex: an unknown key prints ??key?? in red."""
     lines = [
@@ -2803,6 +3432,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--o10-o7-runs", type=Path, nargs="*", default=None,
                         help="O10.3 on the O7 first stages, one run per reranker seed: keys o10o7-*, o10o7pu-* and "
                              "appendix_o10_o7 (default: every runs/o10-o7-minilm-seed*; pass no value to skip)")
+    parser.add_argument("--o11-causes", type=Path, default=Path("runs/o11-causes"),
+                        help="src.eval.error_causes output (O11.2): keys o11-*, results_error_* and appendix_error_* tables")
+    parser.add_argument("--o11-types", type=Path, default=Path("runs/o11-types"),
+                        help="src.eval.error_types output (O11.3): keys o11t-*, results_error_types, appendix_error_types")
+    parser.add_argument("--a3-types", type=Path, default=Path("runs/a3-expansion-types"),
+                        help="src.eval.expansion_types output (A3.5): keys a3t-*, a3tp-* and appendix_expansion_types")
     args = parser.parse_args(argv)
     log = lambda msg: print(msg, flush=True)  # noqa: E731
 
@@ -3001,6 +3636,36 @@ def main(argv: list[str] | None = None) -> int:
         log(f"journal_tables: O10.3 on the O7 first stages from {[str(r) for r in o10o7_dirs]}: {len(o10o7)} rows")
     else:
         log("journal_tables: no runs/o10-o7-minilm-seed*, o10o7-* keys skipped")
+
+    o11 = read_o11(args.o11_causes)
+    if o11 is not None:
+        numbers.update(o11_numbers(o11))
+        tables["results_error_mechanisms"] = o11_mechanism_table(o11)
+        tables["results_error_demoted"] = o11_indicator_table(o11, "demoted")
+        tables["results_error_missed"] = o11_indicator_table(o11, "missed")
+        tables["appendix_error_selection"] = o11_selection_table(o11)
+        tables["appendix_error_generality"] = o11_generality_table(o11)
+        aligned.update({"results_error_mechanisms": "ll" + "r" * (1 + len(O11_MECHANISMS)), "results_error_demoted": "llrrrr",
+                        "results_error_missed": "llrrrr", "appendix_error_selection": "lllrrrr",
+                        "appendix_error_generality": "lllrrrr"})
+    else:
+        log(f"journal_tables: no error_causes output in {args.o11_causes}, o11-* keys skipped")
+    o11t = read_o11_types(args.o11_types)
+    if o11t is not None:
+        numbers.update(o11t_numbers(o11t))
+        tables["results_error_types"] = o11t_group_table(o11t)
+        tables["appendix_error_types"] = o11t_type_table(o11t)
+        aligned.update({"results_error_types": "llrrrr",
+                        "appendix_error_types": "ll" + "r" * (tables["appendix_error_types"].shape[1] - 2)})
+    else:
+        log(f"journal_tables: no error_types output in {args.o11_types}, o11t-* keys skipped")
+    a3t = read_a3t(args.a3_types)
+    if a3t is not None:
+        numbers.update(a3t_numbers(a3t))
+        tables["appendix_expansion_types"] = a3t_table(a3t)
+        aligned["appendix_expansion_types"] = "llrr" + "r" * len(A3T_MODES)
+    else:
+        log(f"journal_tables: no expansion_types output in {args.a3_types}, a3t-* keys skipped")
 
     compact = {
         "appendix_cuad_categories": ("appendix_cuad_categories_compact",

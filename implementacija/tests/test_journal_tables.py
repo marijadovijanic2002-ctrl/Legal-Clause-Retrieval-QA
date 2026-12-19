@@ -972,3 +972,300 @@ def test_a1qx_repeats_the_test_with_the_experts_labels(tmp_path):
     wrong_seed = a1q_folder(tmp_path / "seed1", relabel=moved, override=override, seed=1, status="SENSITIVITY (x)")
     with pytest.raises(ValueError, match="settings differ"):
         jt.a1qx_numbers(q_main, jt.read_a1q(wrong_seed, sensitivity=True), main_dir, wrong_seed, expert_file)
+
+
+# --- O11 error analysis, O11.3 by span type, A3.5 expansion by span type ------------------------
+
+def compare_row(case, control, half=0.02, n_cases=10, n_controls=90):
+    return {"n_cases": n_cases, "n_controls": n_controls, "case": case, "case_lo": case - half, "case_hi": case + half,
+            "control": control, "control_lo": control - half, "control_hi": control + half,
+            "diff": case - control, "diff_lo": case - control - half, "diff_hi": case - control + half}
+
+
+O11_TEST_SHARES = {"no_loss": 0.02, "same_span": 0.08, "other_span": 0.1, "other_doc": 0.3, "same_doc": 0.5}
+O11_TEST_CATEGORIES = {"cuad": ("Parties", "Audit Rights"), "legalbenchrag": ("legalbenchrag_maud", "legalbenchrag_cuad")}
+
+
+def o11_folder(root, demoted_fixed=3):
+    """error_causes outputs: per splitter and first stage 4 relevant top-5 passages, of which the reranker
+    drops ``demoted_fixed`` with fixed windows and 1 with A; 10 of 100 gold spans are missed."""
+    for dataset in jt.pt.DATASETS:
+        d = root / dataset
+        d.mkdir(parents=True)
+        corpus = jt.MAIN_SCOPE[dataset] == "corpus"
+        cases = [{"chunking": c, "retriever": r, "demoted": int(i < k)}
+                 for c, k in (("naive", demoted_fixed), ("struct_a", 1)) for r in jt.RETRIEVERS for i in range(4)]
+        pd.DataFrame(cases).to_csv(d / "demoted_cases.csv", index=False)
+        counts = {("all", "all"): 5 * (3 + 1), ("naive", "all"): 15, ("struct_a", "all"): 5,
+                  **{(c, r): k for c, k in (("naive", 3), ("struct_a", 1)) for r in jt.RETRIEVERS}}
+        mech = []
+        for (c, r), k in counts.items():
+            for m, share in O11_TEST_SHARES.items():
+                share = 0.0 if m == "other_doc" and not corpus else share
+                mech.append({"dataset": dataset, "chunking": c, "retriever": r, "measure": m, "base": "demoted", "n": k,
+                             "share": share, "lo": max(share - 0.1, 0), "hi": share + 0.1})
+            for m in jt.O11_ENTRANT:
+                mech.append({"dataset": dataset, "chunking": c, "retriever": r, "measure": m, "base": "nongold", "n": k - 1,
+                             "share": 0.4, "lo": 0.3, "hi": 0.5})
+        pd.DataFrame(mech).to_csv(d / "mechanisms.csv", index=False)
+        span_indicators = [i for i in jt.O11_SPAN if corpus or i not in ("doc_never", "doc_hit_share")]
+        levels = {"query_coverage": (0.2, 0.3), "length": (450, 440), "span_len": (150, 200), "query_spans": (4.25, 2.0)}
+        ind = [{"dataset": dataset, "analysis": "demoted", "chunking": c, "indicator": i,
+                **compare_row(*levels.get(i, (0.5, 0.4)), n_cases=20, n_controls=20)}
+               for c in ("all", "naive", "struct_a") for i in jt.O11_PASSAGE]
+        ind += [{"dataset": dataset, "analysis": "missed", "chunking": "all", "indicator": i, **compare_row(*levels.get(i, (0.8, 0.3)))}
+                for i in span_indicators]
+        pd.DataFrame(ind).to_csv(d / "indicators.csv", index=False)
+        sel = [{"dataset": dataset, "chunking": c, "pool": pool, "attribute": a,
+                **compare_row(*levels.get(a, (0.33, 0.04)), n_cases=30, n_controls=300)}
+               for pool in (("all", "same_doc") if corpus else ("all",)) for c in ("all", "naive", "struct_a")
+               for a in jt.O11_POOL if a != "other_doc" or (corpus and pool == "all")]
+        pd.DataFrame(sel).to_csv(d / "selection.csv", index=False)
+        gen = [{"dataset": dataset, "chunking": c, "retriever": r, "n_queries": 50, "first_stage": 0.3, "reranked": 0.3 + delta,
+                "diff": delta, "diff_lo": delta - 0.01, "diff_hi": delta + 0.01}
+               for c in ("naive", "struct_a") for r, delta in zip(jt.RETRIEVERS, (-0.02, 0.17, 0.005, 0.18, 0.19))]
+        pd.DataFrame(gen).to_csv(d / "generality.csv", index=False)
+        cat = []
+        for category, (n_spans, n_missed) in zip(O11_TEST_CATEGORIES[dataset], ((40, 6), (60, 4))):
+            base = {"dataset": dataset, "category": category}
+            for m, share in O11_TEST_SHARES.items():
+                cat.append({**base, "analysis": "mechanism", "measure": m, "n_cases": 8, "n_controls": 0, "case": share,
+                            "case_lo": max(share - 0.1, 0), "case_hi": share + 0.1})
+            cat += [{**base, "analysis": "mechanism", "measure": m, "n_cases": 6, "n_controls": 0, "case": 0.4, "case_lo": 0.3,
+                     "case_hi": 0.5} for m in jt.O11_ENTRANT]
+            cat += [{**base, "analysis": "demoted", "measure": i, **compare_row(0.5, 0.4, n_cases=8, n_controls=12)}
+                    for i in list(jt.O11_PASSAGE)[:5]]
+            cat.append({**base, "analysis": "missed", "measure": "miss_rate", "n_cases": n_spans, "n_controls": 0,
+                        "case": n_missed / n_spans, "case_lo": 0.05, "case_hi": 0.25})
+            cat += [{**base, "analysis": "missed", "measure": i,
+                     **compare_row(*levels.get(i, (0.8, 0.3)), n_cases=n_missed, n_controls=n_spans - n_missed)}
+                    for i in span_indicators]
+        pd.DataFrame(cat).to_csv(d / "by_category.csv", index=False)
+    return root
+
+
+def test_o11_formats_shares_in_percent_and_their_differences_in_points():
+    assert jt.o11_value("rate", 0.5188) == "51.9\\%" and jt.o11_value("rate", 0.5188, unit=False) == "51.9"
+    assert jt.o11_diff("rate", 0.1118) == "+11.2" and jt.o11_diff("rate", -0.0318) == "$-$3.2"
+    assert jt.o11_interval("rate", -0.0074, 0.0286) == "[$-$0.7, 2.9]"
+    assert jt.o11_value("mean", 0.221) == "0.221" and jt.o11_diff("mean", -0.1718) == "$-$0.172" == jt.signed(-0.1718)
+    assert jt.o11_interval("mean", -0.1814, -0.1626) == jt.ci(-0.1814, -0.1626)
+    assert jt.o11_value("chars", 1446.76) == "1,447" and jt.o11_diff("chars", -146.3) == "$-$146"
+    assert jt.o11_value("count", 7.9169) == "7.9" and jt.o11_interval("count", 0.4341, 9.1368) == "[0.4, 9.1]"
+    assert jt.pvalue(0.0004) == "$p < 0.001$" and jt.pvalue(0.1657) == "$p = 0.166$"
+
+
+def test_o11_numbers_and_tables(tmp_path):
+    assert jt.read_o11(tmp_path / "missing") is None
+    o11 = jt.read_o11(o11_folder(tmp_path / "causes"))
+    v = jt.o11_numbers(o11).values
+    # counts come from demoted_cases.csv: 4 relevant passages per splitter x first stage
+    assert (v["o11-lbr-n-relevant"], v["o11-lbr-n-demoted"], v["o11-lbr-n-kept"], v["o11-lbr-demoted-share"]) == ("40", "20", "20", "50.0\\%")
+    assert (v["o11-cuad-fixed-n-demoted"], v["o11-cuad-a-n-demoted"], v["o11-cuad-fixed-mpnet-demoted-share"]) == ("15", "5", "75.0\\%")
+    assert v["o11-cuad-mpnet-n-demoted"] == "4" and v["o11-cuad-mpnet-of-demoted"] == "20.0\\%"
+    assert (v["o11-lbr-demoted-share-min"], v["o11-lbr-demoted-share-max"]) == ("25.0\\%", "75.0\\%")
+    # mechanisms: shares of the demoted passages; another document is possible only in corpus scope
+    assert v["o11-lbr-mech-samedoc"] == "50.0\\%" and v["o11-lbr-mech-samedoc-ci"] == "[40.0, 60.0]"
+    assert v["o11-lbr-mech-nonrelevant"] == "80.0\\%" and v["o11-cuad-mech-nonrelevant"] == "50.0\\%"
+    assert v["o11-lbr-a-bm25-mech-samespan"] == "8.0\\%" and v["o11-cuad-entrant-lawyer"] == "40.0\\%"
+    assert v["o11-cuad-entrant-gen"] == "0.400" and v["o11-cuad-entrant-gen-ci"] == "[0.300, 0.500]"
+    # dropped against kept passages, missed against found spans
+    assert (v["o11-cuad-pas-cut-demoted"], v["o11-cuad-pas-cut-kept"], v["o11-cuad-pas-cut-diff"]) == ("50.0\\%", "40.0\\%", "+10.0")
+    assert v["o11-cuad-pas-cut-ci"] == "[8.0, 12.0]" and v["o11-cuad-a-pas-qcov-diff"] == "$-$0.100"
+    assert (v["o11-lbr-n-missed"], v["o11-lbr-n-found"], v["o11-lbr-n-spans"], v["o11-lbr-missed-share"]) == ("10", "90", "100", "10.0\\%")
+    assert v["o11-lbr-span-len-missed"] == "150" and v["o11-lbr-span-len-diff"] == "$-$50"
+    assert v["o11-lbr-span-nspans-missed"] == "4.2" and "o11-cuad-span-docnever-missed" not in v
+    assert v["o11-lbr-span-docnever-missed"] == "80.0\\%" and v["o11-lbr-span-noword-diff"] == "+50.0"
+    # what the reranker lifts; the gold-document pool exists in corpus scope only
+    assert (v["o11-lbr-lift-gen-in"], v["o11-lbr-lift-gen-out"], v["o11-lbr-lift-gen-diff"]) == ("0.330", "0.040", "+0.290")
+    assert v["o11-lbr-liftdoc-tcov-in"] == "0.330" and "o11-cuad-liftdoc-tcov-in" not in v
+    assert (v["o11-cuad-lift-n-in"], v["o11-cuad-lift-n-out"]) == ("30", "300") and "o11-lbr-liftdoc-otherdoc-in" not in v
+    # generality of the top 5: BM25 down, LEGAL-BERT unclear, the other three up, for both splitters
+    assert (v["o11-cuad-top5gen-n"], v["o11-cuad-top5gen-nup"], v["o11-cuad-top5gen-ndown"]) == ("10", "6", "2")
+    assert v["o11-cuad-top5gen-a-mpnet-diff"] == "+0.170" and v["o11-cuad-top5gen-bm25-diff-min"] == "$-$0.020"
+    # per category: counts of missed spans and their share of all missed spans
+    assert (v["o11-cuad-cat-parties-n-spans"], v["o11-cuad-cat-parties-n-missed"], v["o11-cuad-cat-parties-miss-rate"]) == ("40", "6", "15.0\\%")
+    assert v["o11-cuad-cat-parties-of-missed"] == "60.0\\%" and v["o11-lbr-cat-maud-of-missed"] == "60.0\\%"
+    assert (v["o11-cuad-ncats"], v["o11-cuad-ncats-nomiss"]) == ("2", "0") and v["o11-cuad-cat-auditrights-mech-samedoc"] == "50.0\\%"
+    assert v["o11-lbr-cat-lbrcuad-span-noword-missed"] == "80.0\\%" and v["o11-lbr-cat-lbrcuad-pas-cut-diff"] == "+10.0"
+    # the categories with the most missed spans are named by the script, not typed into the text
+    assert (v["o11-cuad-missed-cat-1"], v["o11-cuad-missed-cat-1-n"], v["o11-cuad-missed-cat-1-rate"]) == ("Parties", "6", "15.0\\%")
+    assert (v["o11-cuad-missed-cat-2"], v["o11-cuad-missed-cat-2-n-spans"], v["o11-cuad-missed-cat-2-of-missed"]) == ("Audit Rights", "60", "40.0\\%")
+    assert v["o11-lbr-missed-cat-1"] == "MAUD" and v["o11-lbr-missed-cat-2"] == "CUAD (LBR part)" and "o11-lbr-missed-cat-3" not in v
+
+    mech = jt.o11_mechanism_table(o11)
+    assert list(mech["splitter"]) == ["Fixed", "A", "both"] * 2 and list(mech["demoted"]) == ["15", "5", "20"] * 2
+    assert set(mech.loc[mech["collection"] == "CUAD", "other doc."]) == {"--"} and mech["same doc."].iloc[0] == "50.0"
+    dem, missed = jt.o11_indicator_table(o11, "demoted"), jt.o11_indicator_table(o11, "missed")
+    assert len(dem) == 2 * len(jt.O11_PASSAGE) and list(dem.columns[2:4]) == ["demoted", "kept"]
+    assert dem.iloc[0].to_dict() == {"collection": "LegalBench-RAG", "indicator": "boundary cuts the evidence (%)", "demoted": "50.0",
+                                     "kept": "40.0", "difference": "+10.0", "95% interval": "[8.0, 12.0]"}
+    assert len(missed) == 2 * len(jt.O11_SPAN) - 2 and "document in no top 10 (%)" not in set(missed.loc[missed["collection"] == "CUAD", "indicator"])
+    # long indicator labels stay in the key meanings; the table rows use the short forms of O11_ROW
+    assert {"term defined outside (%)", "reference outside (%)", "no question word (%)"} <= set(dem["indicator"])
+    assert "another span found (%)" in set(missed["indicator"]) and not set(jt.O11_ROW) & (set(dem["indicator"]) | set(missed["indicator"]))
+    sel = jt.o11_selection_table(o11)
+    assert "relative position" in set(sel["attribute"]) and not set(jt.O11_ROW) & set(sel["attribute"])
+    assert set(sel.loc[sel["collection"] == "CUAD", "pool"]) == {"gold document"}
+    assert set(sel.loc[sel["collection"] == "LegalBench-RAG", "pool"]) == {"all candidates", "gold document"}
+    gen = jt.o11_generality_table(o11)
+    assert len(gen) == 20 and list(gen["first stage"][:2]) == ["BM25", "MPNet"] and gen["difference"].iloc[0] == "$-$0.020"
+
+    # mechanisms.csv and demoted_cases.csv must describe the same demoted passages
+    other = jt.read_o11(o11_folder(tmp_path / "other", demoted_fixed=2))
+    with pytest.raises(ValueError, match="count different demoted passages"):
+        jt.o11_numbers(other)
+
+
+def o11t_folder(root):
+    root.mkdir(parents=True)
+    spans, by_type, passages = [], [], []
+    groups = ["qualification"] * 6 + ["general_rule"] * 4
+    for dataset in jt.pt.DATASETS:
+        for i, group in enumerate(groups):
+            spans.append({"span_id": f"{dataset}-{i}", "dataset": dataset, "doc_id": f"{dataset}-doc{i // 2}", "join": "exact",
+                          "group": group, "cross_reference": int(i < 4), "ext_reference": int(i < 2), "missed": int(i == 0),
+                          "passages_naive": int(i < 7), "demoted_naive": 0, "passages_struct_a": 0, "demoted_struct_a": 0})
+        rows = {"all": (10, 0.4), "condition": (5, 0.6), "group:qualification": (6, 0.5), "group:general_rule": (4, 0.25),
+                "rest:condition": (5, 0.2)}
+        for weighting, shift in (("weighted", 0.0), ("equal", 0.05)):
+            for measure, (_, kind, _) in jt.O11T_SPAN.items():
+                scale = {"rate": 1, "mean": 1, "chars": 1000}[kind]
+                for ty, (k, value) in rows.items():
+                    by_type.append({"dataset": dataset, "weighting": weighting, "type": ty, "measure": measure, "n_spans": k,
+                                    "n_positive": round(k * value) if kind == "rate" else np.nan, "n_spans_ref": np.nan,
+                                    "value": scale * (value + shift), "ci_low": scale * (value + shift - 0.1),
+                                    "ci_high": scale * (value + shift + 0.1)})
+                for ty, (a, b) in (("diff:qualification-general_rule", ("group:qualification", "group:general_rule")),
+                                   ("diff:condition-rest", ("condition", "rest:condition"))):
+                    d = rows[a][1] - rows[b][1]
+                    by_type.append({"dataset": dataset, "weighting": weighting, "type": ty, "measure": measure,
+                                    "n_spans": rows[a][0], "n_positive": np.nan, "n_spans_ref": rows[b][0], "value": scale * d,
+                                    "ci_low": scale * (d - 0.3), "ci_high": scale * (d + 0.3)})
+            for chunking in jt.O11_CHUNKINGS:
+                for measure in ("demoted", *jt.O11_MECHANISMS):
+                    for ty, (k, value) in rows.items():
+                        passages.append({"dataset": dataset, "weighting": weighting, "chunking": chunking, "type": ty,
+                                         "measure": measure, "n_passages": 3 * k, "n_positive": round(3 * k * value),
+                                         "n_spans": k, "value": value + shift, "ci_low": value + shift - 0.1,
+                                         "ci_high": value + shift + 0.1})
+                    passages.append({"dataset": dataset, "weighting": weighting, "chunking": chunking,
+                                     "type": "diff:qualification-general_rule", "measure": measure, "n_passages": 18,
+                                     "n_positive": np.nan, "n_spans": 6, "value": 0.25, "ci_low": -0.05, "ci_high": 0.55})
+                    passages.append({"dataset": dataset, "weighting": weighting, "chunking": chunking, "type": "other",
+                                     "measure": measure, "n_passages": 0, "n_positive": 0, "n_spans": 0, "value": np.nan,
+                                     "ci_low": np.nan, "ci_high": np.nan})
+    pd.DataFrame(spans).to_csv(root / "span_links.csv", index=False)
+    pd.DataFrame(by_type).to_csv(root / "by_type.csv", index=False)
+    pd.DataFrame(passages).to_csv(root / "passages_by_type.csv", index=False)
+    sample = [{"sample_id": f"{kind}-{i}", "kind": kind, "link": link}
+              for kind, links in (("demoted", ["overlaps_span", "same_query", "none", "none"]), ("missed", ["same_span", "none", "none"]))
+              for i, link in enumerate(links)]
+    pd.DataFrame(sample).to_csv(root / "sample_overlap.csv", index=False)
+    return root
+
+
+def test_o11t_numbers_and_tables(tmp_path):
+    assert jt.read_o11_types(tmp_path / "missing") is None
+    t = jt.read_o11_types(o11t_folder(tmp_path / "types"))
+    v = jt.o11t_numbers(t).values
+    assert (v["o11t-n-spans"], v["o11t-n-joined"], v["o11t-cuad-n-spans"], v["o11t-cuad-n-docs"], v["o11t-cuad-n-missed"]) == ("20", "20", "10", "5", "1")
+    assert v["o11t-lbr-n-with-passage"] == "7"
+    # the rule for outside references against the annotators' cross-reference label
+    assert (v["o11t-refrule-n"], v["o11t-refrule-typed"], v["o11t-xref-n"], v["o11t-xref-refrule"]) == ("4", "4", "8", "4")
+    assert (v["o11t-lbr-refrule-n"], v["o11t-lbr-xref-n"]) == ("2", "4")
+    # levels in percent, differences in percentage points; equal weights under o11t-eq-
+    assert (v["o11t-cuad-grpqualification-cuta"], v["o11t-cuad-grpgeneralrule-cuta"], v["o11t-cuad-qdiff-cuta"]) == ("50.0\\%", "25.0\\%", "+25.0")
+    assert v["o11t-cuad-qdiff-cuta-ci"] == "[$-$5.0, 55.0]" and v["o11t-eq-cuad-grpqualification-cuta"] == "55.0\\%"
+    assert (v["o11t-lbr-grpqualification-n"], v["o11t-lbr-qdiff-n"], v["o11t-lbr-qdiff-nref"]) == ("6", "6", "4")
+    assert v["o11t-lbr-grpqualification-missed-npos"] == "3" and v["o11t-lbr-conditiondiff-def"] == "+40.0"
+    assert v["o11t-lbr-grpqualification-len"] == "500" and v["o11t-lbr-qdiff-len"] == "+250" and v["o11t-lbr-qdiff-qcov"] == "+0.250"
+    assert not any("rest" in k for k in v)
+    # passages: share dropped per row, mechanisms only for all spans and the two groups
+    assert (v["o11t-cuad-a-grpqualification-demoted"], v["o11t-cuad-a-qdiff-demoted"], v["o11t-cuad-a-qdiff-demoted-ci"]) == ("50.0\\%", "+25.0", "[$-$5.0, 55.0]")
+    assert (v["o11t-cuad-fixed-all-n-passages"], v["o11t-cuad-fixed-all-n-demoted"], v["o11t-cuad-fixed-all-n-pspans"]) == ("30", "12", "10")
+    assert v["o11t-lbr-fixed-all-mech-otherdoc"] == "40.0\\%" and "o11t-lbr-fixed-condition-mech-otherdoc" not in v
+    assert v["o11t-lbr-fixed-other-n-passages"] == "0" and "o11t-lbr-fixed-other-demoted" not in v
+    assert (v["o11t-sample-n"], v["o11t-sample-n-linked"], v["o11t-sample-demoted-n-linked"], v["o11t-sample-missed-n"]) == ("7", "2", "1", "3")
+
+    groups = jt.o11t_group_table(t)
+    assert len(groups) == 2 * (len(jt.O11T_SPAN) + 2)
+    assert groups.iloc[0].to_dict() == {"collection": "LegalBench-RAG", "measure": "missed (%)",
+                                        "qualifications": "50.0", "general rules": "25.0", "difference": "+25.0",
+                                        "95% interval": "[$-$5.0, 55.0]"}
+    assert groups["measure"].iloc[-1] == "passages dropped, A (%)"
+    types = jt.o11t_type_table(t)
+    assert list(types["type"]) == ["Condition", "All spans"] * 2 and list(types["n"]) == ["5", "10"] * 2
+    assert types.iloc[0]["cut, A"] == "60.0" and types.iloc[0]["length"] == "600" and types.iloc[0]["q. words"] == "0.600"
+
+
+def a3t_folder(root, status="OK"):
+    root.mkdir(parents=True)
+    rep = [{"dataset": d, "field": f, "required": f != "n_added", "n_query_settings": 1000, "n_missing_in_stored": 0,
+            "n_compared": 1000, "n_different": 0, "max_abs_diff": 0.0, "tolerance": 1e-9, "status": status}
+           for d in jt.pt.DATASETS for f in ("recall_unique", "precision_unique", "n_added")]
+    pd.DataFrame(rep).to_csv(root / "reproduction.csv", index=False)
+    types = {"all": (20, None), "definition": (4, 0.4), "cross_reference": (8, 0.0004), "group:qualification": (12, None)}
+    for name, metric in (("effects", "span_r_unique"), ("precision_effects", "query_p_unique")):
+        rows = []
+        for dataset in jt.pt.DATASETS:
+            for weighting, shift in (("weighted", 0.0), ("equal", 0.01)):
+                for ty, (k, p) in types.items():
+                    for mode, diff in (("defs", -0.03), ("refs", 0.0101), ("both", -0.02)):
+                        diff = diff + shift
+                        base = {"dataset": dataset, "metric": metric, "weighting": weighting, "type": ty, "mode": mode,
+                                "n_spans": k, "n_docs": k - 1, "level_none": 0.3}
+                        holm = np.nan if p is None else min(1.0, 8 * p)
+                        for budget in (500, 2500):
+                            rows.append({**base, "scope": "pooled", "chunking": "pooled", "retriever": "pooled",
+                                         "rerank": "pooled", "budget": budget, "mean_diff": diff, "ci_low": diff - 0.01,
+                                         "ci_high": diff + 0.01, "p_value": 0.03 if p is None else p, "p_holm": holm,
+                                         "significant": np.nan if p is None else holm < 0.05})
+                            for s in range(6):  # six settings: the mean change is negative in four of them
+                                d = diff if s < 4 else abs(diff)
+                                rows.append({**base, "scope": "setting", "chunking": "naive", "retriever": f"r{s}",
+                                             "rerank": False, "budget": budget, "mean_diff": d, "ci_low": d - 0.01,
+                                             "ci_high": d + 0.01, "p_value": 0.5, "p_holm": np.nan if p is None else 0.01 * (s + 3),
+                                             "significant": np.nan if p is None else s < 2})
+        pd.DataFrame(rows).to_csv(root / f"{name}.csv", index=False)
+    added = [{"dataset": d, "weighting": w, "type": ty, "mode": m, "budget": 2500, "n_spans": k, "n_settings": 6,
+              "mean_added_chars": 923.6, "mean_n_added": 3.9, "share_added": 0.939, "share_added_any_setting": 0.99}
+             for d in jt.pt.DATASETS for w in ("weighted", "equal") for ty, (k, _) in types.items() for m in jt.A3T_MODES]
+    pd.DataFrame(added).to_csv(root / "added.csv", index=False)
+    return root
+
+
+def test_a3t_numbers_and_table(tmp_path):
+    assert jt.read_a3t(tmp_path / "missing") is None
+    t = jt.read_a3t(a3t_folder(tmp_path / "a3t"))
+    v = jt.a3t_numbers(t).values
+    assert (v["a3t-repro-n"], v["a3t-repro-ndiff"]) == ("2,000", "0")
+    # pooled change per span type at B = 2500; other budgets carry the budget in the key
+    assert (v["a3t-lbr-definition-defs"], v["a3t-lbr-definition-defs-ci"]) == ("$-$0.030", "[$-$0.040, $-$0.020]")
+    assert v["a3t-lbr-definition-defs-b500"] == "$-$0.030" and v["a3t-eq-lbr-definition-defs"] == "$-$0.020"
+    assert (v["a3t-lbr-definition-defs-p"], v["a3t-lbr-definition-defs-pholm"]) == ("$p = 0.400$", "$p = 1.000$")
+    assert (v["a3t-cuad-crossreference-refs-p"], v["a3t-cuad-crossreference-refs-pholm"]) == ("$p < 0.001$", "$p = 0.003$")
+    assert v["a3t-cuad-all-defs-p"] == "$p = 0.030$" and "a3t-cuad-all-defs-pholm" not in v
+    assert (v["a3t-cuad-all-none"], v["a3t-cuad-definition-n"], v["a3t-cuad-definition-n-docs"]) == ("0.300", "4", "3")
+    assert v["a3tp-cuad-grpqualification-both"] == "$-$0.020" and "a3tp-cuad-definition-n" not in v
+    # per setting: signs for every row, counts of significant settings only where Holm applies
+    assert (v["a3t-lbr-definition-defs-nset"], v["a3t-lbr-definition-defs-nup"], v["a3t-lbr-definition-defs-ndown"]) == ("6", "2", "4")
+    assert (v["a3t-lbr-definition-defs-nsigup"], v["a3t-lbr-definition-defs-nsigdown"], v["a3t-lbr-definition-defs-nsig"]) == ("0", "2", "2")
+    assert (v["a3t-lbr-definition-refs-nup"], v["a3t-lbr-definition-refs-nsigup"]) == ("6", "2")
+    assert (v["a3t-lbr-definition-defs-min"], v["a3t-lbr-definition-defs-max"]) == ("$-$0.030", "+0.030")
+    assert v["a3t-lbr-all-defs-ndown"] == "4" and "a3t-lbr-all-defs-nsigdown" not in v
+    # pooled over the settings: types with a Holm-adjusted test (definition 0.4 x 8 > 1, cross-reference 0.0032)
+    assert (v["a3t-lbr-types-defs-n"], v["a3t-lbr-types-defs-nsigdown"], v["a3t-lbr-types-defs-nsigup"]) == ("2", "1", "0")
+    assert (v["a3t-eq-cuad-types-refs-nsigup"], v["a3tp-cuad-types-both-b500-nsigdown"]) == ("1", "1")
+    assert (v["a3t-lbr-all-defs-added-chars"], v["a3t-lbr-all-defs-added-share"]) == ("924", "93.9\\%")
+
+    table = jt.a3t_table(t)
+    assert list(table["spans"]) == ["All spans", "Definition", "Cross-reference", "Qualifications (group)"] * 2
+    assert table.iloc[2].to_dict() == {"collection": "LegalBench-RAG", "spans": "Cross-reference", "n": "8", "no expansion": "0.300",
+                                       "definitions": "$-$0.030* [$-$0.040, $-$0.020]", "references": "+0.010* [0.000, 0.020]",
+                                       "both": "$-$0.020* [$-$0.030, $-$0.010]"}
+    assert table.iloc[0]["definitions"] == "$-$0.030 [$-$0.040, $-$0.020]"  # all spans: no Holm, so no star
+
+    failed = jt.read_a3t(a3t_folder(tmp_path / "failed", status="FAILED"))
+    with pytest.raises(ValueError, match="reproduction check"):
+        jt.a3t_numbers(failed)
