@@ -817,3 +817,158 @@ def test_o9_run_and_question_cluster_numbers(tmp_path):
     assert m.values["o9qc-cuad-share-seen"] == "75\\%" and m.values["o9qc-cuad-nclusters-seen"] == "1"
     assert m.values["o9qc-cuad-unseen-dense-norr-tr-lb"] == "+0.200"
     assert m.values["o9qc-lbr-dense-norr-inter-question-ci"] == "[$-$0.010, 0.100]"
+
+
+# --- A4.2: the legal expert's labels (a1-kappa-expert*, a1-expert-*, a1qx-*) -------------------
+
+
+def a1_expert_files(tmp_path):
+    """Six spans labelled by the expert and by the team, with the sample and the agreement files
+    written as ``span_types kappa`` and ``qualification_test reliability`` write them."""
+    from src.annotation import qualification_test as qt
+    from src.annotation import span_types as st
+
+    sources = {"s1": ("cuad", "cuad"), "s2": ("cuad", "cuad"), "s3": ("legalbenchrag", "legalbenchrag_maud"),
+               "s4": ("legalbenchrag", "legalbenchrag_maud"), "s5": ("legalbenchrag", "legalbenchrag_privacy_qa"),
+               "s6": ("legalbenchrag", "legalbenchrag_privacy_qa")}
+    st.write_sample(tmp_path / "sample.csv", [
+        st.SampledSpan(span_id=sid, dataset=d, query_id=f"q-{sid}", span_index=0, source=src, category="", doc_id=f"d-{sid}",
+                       start=0, end=10, length=10, stratum=src, stratum_queries=4, stratum_sample=2, weight=2.0,
+                       pilot=0, lawyer=1) for sid, (d, src) in sources.items()])
+    expert = {"s1": ["prohibition_rule"], "s2": ["obligation", "exception"], "s3": ["definition"],
+              "s4": ["definition", "deadline_duration"], "s5": ["prohibition_rule"], "s6": ["prohibition_rule"]}
+    team = {"s1": ["prohibition_rule", "condition"], "s2": ["obligation", "exception"], "s3": ["definition"],
+            "s4": ["condition", "deadline_duration"], "s5": ["prohibition_rule"], "s6": ["prohibition_rule", "condition"]}
+    files = []
+    for name, labelled in (("expert", expert), ("team", team)):
+        rows = [{"span_id": sid, "dataset": sources[sid][0], "source": sources[sid][1], "category": "", "question": "Q?",
+                 "context_before": "", "span_text": "text", "context_after": "",
+                 **{col: int(key in on) or "" for key, col in st.TYPES}, st.COMMENT_COLUMN: ""}
+                for sid, on in labelled.items()]
+        st.write_annotator_file(tmp_path / f"{name}.csv", rows)
+        files.append(tmp_path / f"{name}.csv")
+    a, b = (st.read_annotations(f) for f in files)
+    rows, _ = st.agreement(a, b)
+    st.write_csv(tmp_path / "kappa.csv", rows, list(rows[0]))
+    info, confusion, per_span = qt.group_agreement(a, b)
+    rel = tmp_path / "rel"
+    st.write_csv(rel / "reliability.csv", [info], list(info))
+    st.write_csv(rel / "reliability_confusion.csv", confusion, ["annotator_a", *[f"b_{h}" for h in qt.GROUPS]])
+    st.write_csv(rel / "reliability_spans.csv", per_span, list(per_span[0]))
+    return files, tmp_path / "kappa.csv", rel, tmp_path / "sample.csv"
+
+
+def test_expert_agreement_numbers_say_who_marked_what(tmp_path):
+    files, kappa_csv, rel, sample = a1_expert_files(tmp_path)
+    v = jt.a1_expert_numbers(kappa_csv, rel, files, sample).values
+    assert v["a1-expert-n"] == "6"
+    # condition: the expert never, the team three times -> kappa 0, the lowest; definition 8/14
+    assert (v["a1-kappa-expert-min"], v["a1-kappa-expert-min-type"]) == ("0.00", "condition")
+    assert v["a1-kappa-expert-definition"] == "0.57" and v["a1-kappa-expert-n-types"] == "6"
+    assert v["a1-kappa-expert"] == f"{(1 + 1 + 1 + 0 + 8 / 14 + 1) / 6:.2f}"
+    assert (v["a1-kappa-expert-rest-min"], v["a1-kappa-expert-rest-max"]) == ("0.57", "1.00")
+    assert (v["a1-expert-pos-condition-expert"], v["a1-expert-pos-condition-team"]) == ("0", "3")
+    assert (v["a1-expert-only-condition-expert"], v["a1-expert-only-condition-team"]) == ("0", "3")
+    assert (v["a1-expert-only-definition-expert"], v["a1-expert-both-definition"]) == ("1", "1")
+    assert "a1-kappa-expert-other" not in v and v["a1-expert-pos-other-team"] == "0"  # no kappa without positives
+    assert (v["a1-expert-exact"], v["a1-expert-n-disagree"]) == ("50\\%", "3")
+    # groups: three spans move, all into the team's qualifications
+    assert (v["a1-agree-expert-groups"], v["a1-expert-groups-ndis"]) == ("50\\%", "3")
+    assert v["a1-expert-groups-expert-gr-team-q"] == "2" and v["a1-expert-groups-expert-defref-team-q"] == "1"
+    assert v["a1-expert-groups-expert-q-team-gr"] == "0"
+    assert (v["a1-expert-n-q-expert"], v["a1-expert-n-q-team"], v["a1-expert-n-q-both"]) == ("1", "4", "1")
+    assert (v["a1-expert-n-gr-expert"], v["a1-expert-n-gr-team"]) == ("3", "1")
+    # per collection and source of the sample
+    assert (v["a1-expert-cuad-n"], v["a1-expert-cuad-groups-ndis"]) == ("2", "1")
+    assert (v["a1-expert-lbr-n"], v["a1-expert-lbr-groups-ndis"]) == ("4", "2")
+    assert (v["a1-expert-privacyqa-n"], v["a1-expert-privacyqa-groups-ndis"]) == ("2", "1")
+
+    table = jt.a1_kappa_table(kappa_csv, kappa_csv, kappa_csv)
+    row = table[table["type"] == "Condition"].iloc[0]
+    assert row["expert: positive (E/T)"] == "0/3" and row["expert $\\kappa$"] == "0.00"
+    assert "expert $\\kappa$" not in jt.a1_kappa_table(kappa_csv, kappa_csv).columns  # unchanged without the expert
+
+    assert not jt.a1_expert_numbers(tmp_path / "missing.csv", rel, files, sample).values  # nothing returned yet
+    with pytest.raises(ValueError, match="was not computed from"):  # agreement files of other annotator files
+        jt.a1_expert_numbers(kappa_csv, rel, [files[1], files[1]], sample)
+
+
+def a1q_folder(folder, relabel=(), status="MAIN", override=None, seed=0):
+    """A small A1.7 analysis written like ``qualification_test analyze``: two collections, twelve documents
+    each with a qualification and a general rule; ``relabel``: spans that lose their condition."""
+    import json
+
+    from src.annotation import qualification_test as qt
+    from src.annotation import span_types as st
+
+    rng = np.random.default_rng(7)
+    rows, recall = [], {}
+    for dataset in ("cuad", "legalbenchrag"):
+        for d in range(12):
+            for kind in ("q", "g"):
+                sid = f"{dataset}-{kind}{d}"
+                on = {"prohibition_rule"} | ({"condition"} if kind == "q" and sid not in relabel else set())
+                rows.append({"span_id": sid, "dataset": dataset, "source": dataset, "category": "", "doc_id": f"{dataset}-doc{d}",
+                             "query_id": sid, "start": 0, "end": 100 + 31 * d + (7 if kind == "q" else 0), "weight": 1.0 + d % 3,
+                             **{k: int(k in on) for k in st.TYPE_KEYS}})
+                for r in qt.RETRIEVERS:
+                    for c, rr in qt.CONFIGS:
+                        recall[(sid, c, r, rr)] = float(rng.uniform(0.2, 0.9))
+    spans, cuts = qt.grouped_spans(rows)
+    results = {"levels": [], "deltas": [], "contrasts": []}
+    for dataset in ("cuad", "legalbenchrag"):
+        for name, part in qt.analyze_dataset(spans, recall, dataset, n_boot=200, seed=seed).items():
+            results[name] += part
+    folder.mkdir()
+    qt._write(folder / "group_counts.csv", qt.group_counts(spans), qt.COUNT_FIELDS, status)
+    qt._write(folder / "length_cuts.csv", qt.cut_rows(spans, cuts), qt.CUT_FIELDS, status)
+    qt._write(folder / "levels.csv", results["levels"], qt.LEVEL_FIELDS, status)
+    qt._write(folder / "deltas.csv", results["deltas"], qt.DELTA_FIELDS, status)
+    qt._write(folder / "contrasts.csv", results["contrasts"], qt.CONTRAST_FIELDS, status)
+    settings = {"status": status, "label_sha256": {"main.xlsx": "aa"}, "runs": {"cuad": "r1"}, "budget": 2500,
+                "chunkings": qt.CHUNKINGS, "retrievers": qt.RETRIEVERS, "reference": "struct_a, rerank=False",
+                "n_boot": 200, "seed": seed, "alpha": 0.05}
+    if override:
+        settings["override"] = override
+    (folder / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
+    return folder
+
+
+def test_a1qx_repeats_the_test_with_the_experts_labels(tmp_path):
+    from src.annotation import span_types as st
+
+    expert_file = tmp_path / "expert.xlsx"
+    expert_file.write_bytes(b"the expert's returned file")
+    moved = ("legalbenchrag-q0", "legalbenchrag-q5")
+    override = {"files": [str(expert_file)], "spans": 10, "type_sets_changed": 3, "groups_changed": 2,
+                "group_moves": {"qualification->general_rule": 2}, "sha256": {str(expert_file): st.sha256(expert_file)}}
+    main_dir = a1q_folder(tmp_path / "main")
+    sens_dir = a1q_folder(tmp_path / "sens", relabel=moved, override=override,
+                          status="SENSITIVITY (labels of 10 spans replaced from expert.xlsx; not the pre-registered analysis)")
+    with pytest.raises(ValueError, match="not the main A1.7 analysis"):
+        jt.read_a1q(sens_dir)
+    with pytest.raises(ValueError, match="not a sensitivity run"):
+        jt.read_a1q(main_dir, sensitivity=True)
+    q_main, q_sens = jt.read_a1q(main_dir), jt.read_a1q(sens_dir, sensitivity=True)
+    v = jt.a1qx_numbers(q_main, q_sens, main_dir, sens_dir, expert_file).values
+    main = jt.a1q_numbers(q_main).values
+    assert all(k.startswith("a1qx-") for k in v) and {"a1qx-" + k[4:] for k in main} <= set(v)
+    assert (v["a1qx-n-replaced"], v["a1qx-n-types-changed"], v["a1qx-n-groups-changed"]) == ("10", "3", "2")
+    assert v["a1qx-n-q-to-gr"] == "2" and v["a1qx-n-gr-to-q"] == "0"
+    assert (main["a1q-n-q-lbr"], v["a1qx-n-q-lbr"], v["a1qx-n-gr-lbr"]) == ("12", "10", "14")
+    assert v["a1qx-n-q-cuad"] == main["a1q-n-q-cuad"] and v["a1qx-con-n"] == main["a1q-con-n"] == "30"
+    # nothing was relabelled on CUAD, so its contrasts are those of the main analysis
+    assert (v["a1qx-con-cuad-nflip"], v["a1qx-con-cuad-maxmove"]) == ("0", "0.000")
+    pick = lambda q: q["contrasts"][(q["contrasts"]["comparison"] == "main") & (q["contrasts"]["length_group"] == "all")  # noqa: E731
+                                    & (q["contrasts"]["weighting"] == "weighted") & (q["contrasts"]["dataset"] == "legalbenchrag")]
+    a, b = pick(q_main)["contrast"].to_numpy(), pick(q_sens)["contrast"].to_numpy()
+    assert v["a1qx-con-lbr-maxmove"] == f"{np.abs(b - a).max():.3f}" == v["a1qx-con-maxmove"] != "0.000"
+    assert v["a1qx-con-nflip"] == v["a1qx-con-lbr-nflip"] == str(int(((a < 0) != (b < 0)).sum()))
+
+    other = tmp_path / "other.xlsx"
+    other.write_bytes(b"another file")
+    with pytest.raises(ValueError, match="were not replaced from"):
+        jt.a1qx_numbers(q_main, q_sens, main_dir, sens_dir, other)
+    wrong_seed = a1q_folder(tmp_path / "seed1", relabel=moved, override=override, seed=1, status="SENSITIVITY (x)")
+    with pytest.raises(ValueError, match="settings differ"):
+        jt.a1qx_numbers(q_main, jt.read_a1q(wrong_seed, sensitivity=True), main_dir, wrong_seed, expert_file)

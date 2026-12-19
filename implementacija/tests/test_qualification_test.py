@@ -198,3 +198,86 @@ def test_holm_skips_na_rows():
     qt.apply_holm(rows)
     assert rows[0]["p_holm"] == pytest.approx(0.02) and rows[1]["p_holm"] == pytest.approx(0.04)
     assert rows[0]["holm_m"] == 2 and math.isnan(rows[2]["p_holm"])
+
+
+def annotator_file(path, labelled):
+    """Annotator CSV with the export columns; labelled: span_id -> (type keys, comment)."""
+    rows = [{"span_id": sid, "dataset": "cuad", "source": "cuad", "category": "C", "question": f"Q {sid}?",
+             "context_before": "before", "span_text": f"text of {sid}", "context_after": "after",
+             **{col: int(key in on) or "" for key, col in st.TYPES}, st.COMMENT_COLUMN: comment}
+            for sid, (on, comment) in labelled.items()]
+    st.write_annotator_file(path, rows)
+    return path
+
+
+def test_disagreements_list_differing_sets_groups_and_comments(tmp_path):
+    expert = annotator_file(tmp_path / "expert.csv", {
+        "s3": (("prohibition_rule",), "no condition here"),          # team adds a condition: group changes
+        "s1": (("obligation", "exception"), ""),                       # same set: not listed
+        "s2": (("prohibition_rule", "cross_reference"), "Section 5"),  # types differ, group does not
+        "s4": ((), ""),                                                # unfinished: not listed
+        "s9": (("other",), "")})                                       # only in one file: not listed
+    team = annotator_file(tmp_path / "team.csv", {
+        "s1": (("obligation", "exception"), ""), "s2": (("prohibition_rule", "deadline_duration"), "cut span"),
+        "s3": (("prohibition_rule", "condition"), ""), "s4": (("definition",), "")})
+    rows = qt.disagreement_rows(expert, team, "pravnik", "tim")
+    assert [r["span_id"] for r in rows] == ["s3", "s2"]  # order of the first file
+    s3, s2 = rows
+    assert s3["pravnik"] == "zabrana_pravilo" and s3["tim"] == "zabrana_pravilo, uslov"
+    assert s3["razlika"] == "samo tim: uslov"
+    assert (s3["grupa_pravnik"], s3["grupa_tim"]) == ("opšte pravilo", "kvalifikacija")
+    assert s2["razlika"] == "samo pravnik: upucivanje; samo tim: rok_trajanje"
+    assert s2["grupa_pravnik"] == s2["grupa_tim"] == "opšte pravilo"
+    assert (s2["komentar_pravnik"], s2["komentar_tim"]) == ("Section 5", "cut span")
+    assert s2["span_text"] == "text of s2" and s2["question"] == "Q s2?"
+    assert (s2["only_a"], s2["only_b"]) == (["upucivanje"], ["rok_trajanje"])
+
+    out = tmp_path / "neslaganja.xlsx"
+    assert qt.write_disagreements(out, rows, "pravnik", "tim") == 2
+    header, table = st.read_table(out)
+    assert header == qt.disagreement_fields("pravnik", "tim") and "only_a" not in header
+    assert [r["span_id"] for r in table] == ["s3", "s2"] and all(r["odluka"] == "" for r in table)
+    with pytest.raises(FileExistsError):  # may hold decisions
+        qt.write_disagreements(out, rows, "pravnik", "tim")
+
+
+def test_override_replaces_labels_and_counts_group_changes(tmp_path):
+    merged = [{**span_row(sid, "cuad", f"d{sid}", labels(*on), 100), "n_types": len(on), "files": "main.xlsx"}
+              for sid, on in {"s1": ("prohibition_rule", "condition"), "s2": ("obligation",),
+                              "s3": ("definition",), "s4": ("other",)}.items()]
+    expert = annotator_file(tmp_path / "expert.csv", {
+        "s1": (("prohibition_rule",), ""),                    # qualification -> general rule
+        "s2": (("obligation", "deadline_duration"), ""),      # set changes, group does not
+        "s3": (("definition",), "")})                         # unchanged
+    info = qt.override_labels(merged, [expert])
+    assert (info["spans"], info["type_sets_changed"], info["groups_changed"]) == (3, 2, 1)
+    assert info["group_moves"] == {"qualification->general_rule": 1}
+    by_id = {r["span_id"]: r for r in merged}
+    assert by_id["s1"]["condition"] == 0 and by_id["s1"]["n_types"] == 1
+    assert by_id["s1"]["files"] == "main.xlsx|override:expert.csv"
+    assert by_id["s2"]["deadline_duration"] == 1 and by_id["s2"]["n_types"] == 2
+    assert by_id["s4"]["files"] == "main.xlsx" and by_id["s4"]["other"] == 1  # not in the override file
+    spans, _ = qt.grouped_spans(merged)
+    assert {s["span_id"]: s["group"] for s in spans}["s1"] == qt.GENERAL_RULE
+
+    bad = annotator_file(tmp_path / "bad.csv", {"s1": ((), ""), "s8": (("other",), ""),
+                                                "s4": (("other", "condition"), "")})
+    with pytest.raises(ValueError) as err:
+        qt.override_labels(merged, [bad])
+    message = str(err.value)
+    assert "s1 has no type marked" in message and "s8 is not among the labelled spans" in message
+    assert "'ostalo' together with another type" in message
+    assert by_id["s4"]["condition"] == 0 and by_id["s4"]["files"] == "main.xlsx"  # nothing replaced on error
+    with pytest.raises(ValueError, match="s2 is also in expert.csv"):
+        qt.override_labels(merged, [expert, expert])
+
+
+def test_override_never_writes_to_the_main_analysis(tmp_path):
+    with pytest.raises(SystemExit):  # no folder given
+        qt.main(["analyze", "--override", "expert.xlsx", "--log", str(tmp_path / "log")])
+    with pytest.raises(SystemExit):
+        qt.main(["analyze", "--dry-run", "--override", "expert.xlsx", "--out-dir", str(tmp_path / "out")])
+    # the folder of the pre-registered analysis is refused before any file is read
+    assert qt.main(["analyze", "--override", "expert.xlsx", "--out-dir", str(qt.DEFAULT_OUT),
+                    "--log", str(tmp_path / "log")]) == 1
+    assert "pre-registered analysis" in (tmp_path / "log").read_text(encoding="utf-8")

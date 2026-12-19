@@ -9,6 +9,16 @@ Subcommands (run from ``implementacija/``)::
     python -m src.annotation.qualification_test analyze --dry-run              # pilot labels only, PILOT
     python -m src.annotation.qualification_test second-sample                  # 50 spans for the 2nd annotator
     python -m src.annotation.qualification_test reliability A.xlsx B.xlsx      # kappa on the A1.7 groups
+    python -m src.annotation.qualification_test disagreements A.xlsx B.xlsx --names pravnik tim --out X.xlsx
+    python -m src.annotation.qualification_test analyze --labels F1 F2 --override A.xlsx --out-dir runs/<name>
+
+``disagreements`` lists the spans to which two annotators gave different
+sets of types, with the text, both sets, the A1.7 groups and the comments,
+for the people who settle them (plan step A4.2). ``analyze --override``
+is a sensitivity analysis: the labels of the spans in the override files
+replace the final ones (for example the legal expert's labels on the
+expert's subset) and the same test is run again; its outputs carry the
+status ``SENSITIVITY`` and never go to the folder of the main analysis.
 
 **Groups** (decisions 1-4; every span is counted once):
 
@@ -121,6 +131,11 @@ ALPHA = 0.05
 
 PILOT_STATUS = "PILOT (pilot labels only; not for the paper)"
 MAIN_STATUS = "MAIN"
+SENSITIVITY_STATUS = "SENSITIVITY"  # followed by what was replaced (override_labels)
+
+# A1.7 groups as the team names them (disagreement tables are read by the annotators)
+GROUP_NAMES_SR = {QUALIFICATION: "kvalifikacija", GENERAL_RULE: "opšte pravilo",
+                  DEFINITION_REFERENCE: "definicija ili upućivanje", EXCLUDED: "izostavljen"}
 
 
 # --- grouping ----------------------------------------------------------------------
@@ -356,6 +371,103 @@ def group_agreement(a: dict[str, dict], b: dict[str, dict]) -> tuple[dict, list[
     return info, confusion, per_span
 
 
+# --- disagreements between two annotators (A4.2) ---------------------------------------
+
+DISAGREEMENT_TEXT = ["source", "question", "context_before", "span_text", "context_after"]
+
+
+def disagreement_fields(name_a: str, name_b: str) -> list[str]:
+    return ["span_id", *DISAGREEMENT_TEXT, name_a, name_b, "razlika", f"grupa_{name_a}", f"grupa_{name_b}",
+            f"komentar_{name_a}", f"komentar_{name_b}", "odluka", "napomena"]
+
+
+def disagreement_rows(path_a: Path, path_b: Path, name_a: str = "a", name_b: str = "b") -> list[dict]:
+    """Spans finished in both files whose sets of types differ, in the order of
+    file A and with its text columns: both sets (spreadsheet column names),
+    the types only one of them marked, the A1.7 group of each and the
+    comments. ``odluka`` and ``napomena`` stay empty for the people who
+    settle the disagreements. ``only_a`` and ``only_b`` (lists of type
+    columns) are for counting and are not written to the spreadsheet."""
+    a, b = st.read_annotations(path_a), st.read_annotations(path_b)
+    text = {(r.get("span_id") or "").strip(): r for r in st.read_table(path_a)[1]}
+    rows = []
+    for sid, la in a.items():
+        lb = b.get(sid)
+        if lb is None or not (la["done"] and lb["done"]):
+            continue
+        only_a = [c for k, c in st.TYPES if la[k] and not lb[k]]
+        only_b = [c for k, c in st.TYPES if lb[k] and not la[k]]
+        if not (only_a or only_b):
+            continue
+        rows.append({
+            "span_id": sid, **{c: text[sid].get(c, "") for c in DISAGREEMENT_TEXT},
+            name_a: ", ".join(c for k, c in st.TYPES if la[k]), name_b: ", ".join(c for k, c in st.TYPES if lb[k]),
+            "razlika": "; ".join(f"samo {n}: {', '.join(v)}" for n, v in ((name_a, only_a), (name_b, only_b)) if v),
+            f"grupa_{name_a}": GROUP_NAMES_SR[a17_group(la)], f"grupa_{name_b}": GROUP_NAMES_SR[a17_group(lb)],
+            f"komentar_{name_a}": la["comment"], f"komentar_{name_b}": lb["comment"], "odluka": "", "napomena": "",
+            "only_a": only_a, "only_b": only_b,
+        })
+    return rows
+
+
+def write_disagreements(path: Path, rows: Sequence[dict], name_a: str, name_b: str) -> int:
+    """Spreadsheet of disagreement_rows for the annotators. Refuses to overwrite
+    (to_xlsx.convert): a file that is there may already hold decisions."""
+    from src.annotation.to_xlsx import convert
+
+    path = Path(path)
+    if path.exists():
+        raise FileExistsError(f"{path} exists; not overwriting (it may hold decisions)")
+    fields = disagreement_fields(name_a, name_b)
+    with tempfile.TemporaryDirectory() as tmp:
+        csv_path = Path(tmp) / (path.stem + ".csv")
+        with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+            w.writeheader()
+            w.writerows(rows)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return convert(csv_path, path, wide=[name_a, name_b, "razlika", f"komentar_{name_a}", f"komentar_{name_b}",
+                                             "odluka", "napomena"])
+
+
+# --- sensitivity: another annotator's labels on a subset --------------------------------
+
+
+def override_labels(merged: list[dict], files: Sequence[Path]) -> dict:
+    """Replace the types of ``merged`` rows (span_types.merge) with those of the
+    override files, in place. Every span of an override file must be among the
+    merged ones, finished and free of label problems, and no span may be
+    overridden twice; otherwise nothing is replaced. Returns the counts that
+    describe the replacement."""
+    by_id = {r["span_id"]: r for r in merged}
+    chosen: dict[str, tuple[str, dict]] = {}
+    errors = []
+    for path in files:
+        name = Path(path).name
+        for sid, lab in st.read_annotations(Path(path)).items():
+            problems = (["is not among the labelled spans"] if sid not in by_id else []) \
+                + (["has no type marked"] if not lab["done"] else st.label_problems(lab)) \
+                + ([f"is also in {chosen[sid][0]}"] if sid in chosen else [])
+            errors += [f"{name}: {sid} {p}" for p in problems]
+            if not problems:
+                chosen[sid] = (name, lab)
+    if errors:
+        raise ValueError("cannot override:\n  " + "\n  ".join(errors))
+    moves: Counter = Counter()
+    changed = 0
+    for sid, (name, lab) in chosen.items():
+        row = by_id[sid]
+        before, after = a17_group(row), a17_group(lab)
+        changed += int(any(int(row[k]) != lab[k] for k in st.TYPE_KEYS))
+        if before != after:
+            moves[f"{before}->{after}"] += 1
+        row.update({k: lab[k] for k in st.TYPE_KEYS})
+        row["n_types"] = sum(lab[k] for k in st.TYPE_KEYS)
+        row["files"] = "|".join(x for x in (str(row.get("files", "")), f"override:{name}") if x)
+    return {"files": [str(f) for f in files], "spans": len(chosen), "type_sets_changed": changed,
+            "groups_changed": sum(moves.values()), "group_moves": dict(sorted(moves.items()))}
+
+
 # --- second annotation sample ---------------------------------------------------------
 
 
@@ -432,16 +544,31 @@ def cut_rows(spans: Sequence[dict], cuts: dict) -> list[dict]:
 def cmd_analyze(args) -> int:
     status = PILOT_STATUS if args.dry_run else MAIN_STATUS
     labels = [Path(p) for p in (args.labels or (PILOT_LABELS if args.dry_run else DEFAULT_LABELS))]
+    overrides = [Path(p) for p in (args.override or [])]
+    if overrides and (args.dry_run or not args.out_dir):
+        raise SystemExit("--override is a sensitivity analysis: give --out-dir (not the folder of the main analysis) "
+                         "and do not combine it with --dry-run")
     out_dir = Path(args.out_dir or (PILOT_OUT if args.dry_run else DEFAULT_OUT))
     log = st.Log(Path(args.log or f"runs/{out_dir.name}.log"))
-    log(f"A1.7 qualification test [{status}]: labels {[str(p) for p in labels]}, out {out_dir}, "
-        f"n_boot {args.n_boot}, seed {args.seed}, budget {BUDGET}")
+    log(f"A1.7 qualification test [{SENSITIVITY_STATUS if overrides else status}]: labels {[str(p) for p in labels]}, "
+        f"out {out_dir}, n_boot {args.n_boot}, seed {args.seed}, budget {BUDGET}")
+    if overrides and out_dir.resolve() == DEFAULT_OUT.resolve():
+        log(f"{out_dir} holds the pre-registered analysis; a sensitivity analysis needs another --out-dir")
+        log.close()
+        return 1
     if out_dir.exists() and any(out_dir.iterdir()) and not args.force:
         log(f"{out_dir} is not empty; refusing to overwrite (use --force or another --out-dir)")
         log.close()
         return 1
     sample = st.read_sample(Path(args.sample))
     merged = st.merge(labels, sample, partial=args.dry_run or args.partial)
+    override = None
+    if overrides:
+        override = override_labels(merged, overrides)
+        status = (f"{SENSITIVITY_STATUS} (labels of {override['spans']} spans replaced from "
+                  f"{', '.join(p.name for p in overrides)}; not the pre-registered analysis)")
+        log(f"override: {override['spans']} spans from {[str(p) for p in overrides]}; type sets changed "
+            f"{override['type_sets_changed']}, A1.7 groups changed {override['groups_changed']} {override['group_moves']}")
     spans, cuts = grouped_spans(merged)
     log(f"{len(spans)} labelled spans of {len(sample)}")
     for c in group_counts(spans):
@@ -474,6 +601,8 @@ def cmd_analyze(args) -> int:
         "p_value": "two-sided bootstrap p from the centred bootstrap distribution, (1 + #|T*-T|>=|T|)/(1 + B)",
         "length_cuts": {d: list(c) for d, c in cuts.items()},
     }
+    if override:
+        settings["override"] = {**override, "sha256": {str(p): st.sha256(p) for p in overrides}}
     (out_dir / "settings.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
     log(f"wrote {out_dir}: {len(results['levels'])} level, {len(results['deltas'])} delta, "
         f"{len(results['contrasts'])} contrast rows")
@@ -524,6 +653,27 @@ def cmd_reliability(args) -> int:
     return 0
 
 
+def cmd_disagreements(args) -> int:
+    log = st.Log(Path(args.log))
+    name_a, name_b = args.names
+    rows = disagreement_rows(Path(args.a), Path(args.b), name_a, name_b)
+    moved = [r for r in rows if r[f"grupa_{name_a}"] != r[f"grupa_{name_b}"]]
+    log(f"disagreements {args.a} ({name_a}) vs {args.b} ({name_b}): {len(rows)} spans with different sets of types, "
+        f"{len(moved)} of them in different A1.7 groups")
+    for _, col in st.TYPES:
+        log(f"  {col:16s} only {name_a} {sum(col in r['only_a'] for r in rows):3d}, "
+            f"only {name_b} {sum(col in r['only_b'] for r in rows):3d}")
+    for pair, n in sorted(Counter((r[f"grupa_{name_a}"], r[f"grupa_{name_b}"]) for r in moved).items()):
+        log(f"  group {name_a} '{pair[0]}' / {name_b} '{pair[1]}': {n}")
+    if not rows:
+        log("  nothing to write")
+    else:
+        n = write_disagreements(Path(args.out), rows, name_a, name_b)
+        log(f"wrote {n} rows to {args.out}")
+    log.close()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -533,6 +683,8 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--sample", default=str(st.SAMPLE_FILE))
     a.add_argument("--dry-run", action="store_true", help="pilot labels only; outputs marked PILOT")
     a.add_argument("--partial", action="store_true", help="allow sampled spans without labels")
+    a.add_argument("--override", nargs="*",
+                   help="sensitivity analysis: files whose labels replace the final ones for their spans (needs --out-dir)")
     a.add_argument("--out-dir")
     a.add_argument("--n-boot", type=int, default=DEFAULT_N_BOOT)
     a.add_argument("--seed", type=int, default=0)
@@ -556,6 +708,14 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out-dir", default=str(DEFAULT_OUT))
     r.add_argument("--log", default="runs/a1-reliability.log")
     r.set_defaults(func=cmd_reliability)
+
+    d = sub.add_parser("disagreements", help="spreadsheet of the spans two annotators labelled differently")
+    d.add_argument("a")
+    d.add_argument("b")
+    d.add_argument("--names", nargs=2, default=["a", "b"], help="column names for the two annotators")
+    d.add_argument("--out", required=True, help=".xlsx to write (never overwritten)")
+    d.add_argument("--log", default="runs/a1-reliability.log")
+    d.set_defaults(func=cmd_disagreements)
 
     args = p.parse_args(argv)
     return args.func(args)

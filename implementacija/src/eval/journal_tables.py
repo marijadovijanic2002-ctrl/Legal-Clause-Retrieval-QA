@@ -55,6 +55,14 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   a1t-* of the coverage per span type (appendix_a1_types, figure_span_types),
   a1-kappa-main-* / a1-main-* of the second annotation of 50 main-sample spans
   (appendix_a1_kappa, with the pilot).
+- A4.2, the legal expert's labels on the expert's subset of 100 spans
+  (--a1-expert-kappa, --a1-expert, --a1-expert-files, --a1-qualification-expert):
+  keys a1-kappa-expert* / a1-expert-* (span_types kappa and qualification_test
+  reliability, expert against the main annotation; counts per type and per
+  A1.7 group say who marked what) and a1qx-* (the A1.7 test repeated with the
+  expert's labels on those spans, qualification_test analyze --override; a
+  sensitivity analysis, not the pre-registered one); appendix_a1_kappa gets
+  the expert's columns.
 - O9, the 2x2 encoders (--o9-tables runs/o9-tables, from src.eval.o9_tables over
   runs/o9-eval-corpus and runs/o9-eval-doc, held-out documents only; collections
   never pooled): keys o9-<lbr|cuad>-<dense|hyb>-<norr|rr>-<cell|contrast>[-k10 ...]
@@ -1755,12 +1763,17 @@ def a1_config(chunking: str, rerank) -> str:
     return A1_CONFIGS[(chunking, str(rerank) == "True")]
 
 
-def read_a1q(folder: Path) -> dict[str, pd.DataFrame] | None:
+def read_a1q(folder: Path, sensitivity: bool = False) -> dict[str, pd.DataFrame] | None:
+    """Outputs of qualification_test analyze: the main analysis (status MAIN), or with
+    ``sensitivity`` a run with replaced labels (status SENSITIVITY ..., analyze --override)."""
     names = ("group_counts", "levels", "deltas", "contrasts", "length_cuts")
     if not all((folder / f"{n}.csv").exists() for n in names):
         return None
     out = {n: pd.read_csv(folder / f"{n}.csv") for n in names}
-    if (out["contrasts"]["status"] != "MAIN").any():
+    status = out["contrasts"]["status"].astype(str)
+    if sensitivity and not status.str.startswith("SENSITIVITY").all():
+        raise ValueError(f"{folder}: not a sensitivity run of the A1.7 analysis (status {status.iloc[0]})")
+    if not sensitivity and (status != "MAIN").any():
         raise ValueError(f"{folder}: not the main A1.7 analysis (status {out['contrasts']['status'].iloc[0]})")
     for n in ("levels", "deltas", "contrasts"):
         out[n]["cfg"] = [a1_config(c, r) for c, r in zip(out[n]["chunking"], out[n]["rerank"])]
@@ -2044,18 +2057,142 @@ def a1_main_kappa_numbers(kappa_csv: Path, reliability_csv: Path, files: list[Pa
     return n
 
 
-def a1_kappa_table(pilot_csv: Path, main_csv: Path) -> pd.DataFrame | None:
-    """appendix_a1_kappa: per-type kappa in the pilot and in the second annotation of the main sample."""
+def a1_kappa_table(pilot_csv: Path, main_csv: Path, expert_csv: Path | None = None) -> pd.DataFrame | None:
+    """appendix_a1_kappa: per-type kappa in the pilot and in the second annotation of the main sample,
+    and, when the expert's file is there, between the legal expert and the main annotation (E/T)."""
     if not (pilot_csv.exists() and main_csv.exists()):
         return None
     p, m = pd.read_csv(pilot_csv).set_index("type"), pd.read_csv(main_csv).set_index("type")
+    e = pd.read_csv(expert_csv).set_index("type") if expert_csv is not None and expert_csv.exists() else None
     rows = []
     for ty in list(A1_TYPES)[:-1]:
         rows.append({"type": A1_TYPES[ty], "pilot: positive (A/B)": f"{int(p.loc[ty, 'positive_a'])}/{int(p.loc[ty, 'positive_b'])}",
                      "pilot $\\kappa$": f"{p.loc[ty, 'kappa']:.2f}",
                      "main: positive (A/B)": f"{int(m.loc[ty, 'positive_a'])}/{int(m.loc[ty, 'positive_b'])}",
                      "main $\\kappa$": f"{m.loc[ty, 'kappa']:.2f}"})
+        if e is not None:
+            rows[-1]["expert: positive (E/T)"] = f"{int(e.loc[ty, 'positive_a'])}/{int(e.loc[ty, 'positive_b'])}"
+            rows[-1]["expert $\\kappa$"] = f"{e.loc[ty, 'kappa']:.2f}"
     return pd.DataFrame(rows)
+
+
+def a1_expert_numbers(kappa_csv: Path, reliability_dir: Path, files: list[Path], sample_csv: Path) -> Numbers:
+    """Agreement between the legal expert and the main annotation on the expert's subset (A4.2).
+    kappa_csv: span_types kappa <expert> <main>; reliability_dir: qualification_test reliability
+    <expert> <main>; files: the two annotator files, expert first (annotator A = expert, B = team)."""
+    from src.annotation import span_types as st
+
+    n = Numbers()
+    needed = [kappa_csv, reliability_dir / "reliability.csv", reliability_dir / "reliability_confusion.csv",
+              reliability_dir / "reliability_spans.csv", *files]
+    if not all(Path(f).exists() for f in needed):
+        return n
+    who = "A1 expert subset"
+    k = pd.read_csv(kappa_csv)
+    rows, info = st.agreement(*(st.read_annotations(f) for f in files))
+    rel = pd.read_csv(reliability_dir / "reliability.csv").iloc[0]
+    fresh = {r["type"]: (r["positive_a"], r["positive_b"], r["both"]) for r in rows}
+    stored = {r["type"]: (int(r["positive_a"]), int(r["positive_b"]), int(r["both"])) for r in k.to_dict("records")}
+    if fresh != stored or int(rel["n"]) != info["compared"] or set(k["n"]) != {info["compared"]}:
+        raise ValueError(f"{who}: {kappa_csv} or {reliability_dir} was not computed from {[str(f) for f in files]}")
+    kk = k[k["kappa"].notna()]
+    lo, hi = kk.loc[kk["kappa"].idxmin()], kk.loc[kk["kappa"].idxmax()]
+    rest = kk[kk["type"] != lo["type"]]
+    n.add("a1-expert-n", str(info["compared"]), f"{who}: spans labelled by the legal expert and in the main annotation")
+    n.add("a1-kappa-expert", f"{kk['kappa'].mean():.2f}", f"{who}: mean per-type Cohen's kappa, expert against the main annotation")
+    n.add("a1-kappa-expert-min", f"{lo['kappa']:.2f}", f"{who}: lowest per-type kappa")
+    n.add("a1-kappa-expert-min-type", lo["type"].replace("_", " "), f"{who}: type with the lowest kappa")
+    n.add("a1-kappa-expert-max", f"{hi['kappa']:.2f}", f"{who}: highest per-type kappa")
+    n.add("a1-kappa-expert-max-type", hi["type"].replace("_", " "), f"{who}: type with the highest kappa")
+    n.add("a1-kappa-expert-rest-min", f"{rest['kappa'].min():.2f}", f"{who}: lowest kappa among the other types")
+    n.add("a1-kappa-expert-rest-max", f"{rest['kappa'].max():.2f}", f"{who}: highest kappa among the other types")
+    n.add("a1-kappa-expert-n-types", str(len(kk)), f"{who}: span types with a kappa")
+    for r in k.to_dict("records"):
+        t = slug(r["type"])
+        if not np.isnan(r["kappa"]):
+            n.add(f"a1-kappa-expert-{t}", f"{r['kappa']:.2f}", f"{who}: kappa for {r['type']}")
+        a, b, both = int(r["positive_a"]), int(r["positive_b"]), int(r["both"])
+        n.add(f"a1-expert-pos-{t}-expert", str(a), f"{who}: spans the expert labelled {r['type']}")
+        n.add(f"a1-expert-pos-{t}-team", str(b), f"{who}: spans the main annotation labelled {r['type']}")
+        n.add(f"a1-expert-both-{t}", str(both), f"{who}: spans both labelled {r['type']}")
+        n.add(f"a1-expert-only-{t}-expert", str(a - both), f"{who}: {r['type']} for the expert only")
+        n.add(f"a1-expert-only-{t}-team", str(b - both), f"{who}: {r['type']} in the main annotation only")
+    n.add("a1-expert-exact", f"{100 * info['exact_match']:.0f}\\%", f"{who}: spans with the same set of types")
+    n.add("a1-expert-n-disagree", str(len(info["disagreements"])), f"{who}: spans whose type sets differ")
+    n.add("a1-expert-jaccard", f"{info['mean_jaccard']:.2f}", f"{who}: mean Jaccard similarity of the type sets")
+    n.add("a1-kappa-expert-groups", f"{rel['kappa']:.2f}", f"{who}: Cohen's kappa on the four A1.7 groups")
+    n.add("a1-agree-expert-groups", f"{rel['percent_agreement']:.0f}\\%", f"{who}: percentage agreement on the A1.7 groups")
+    conf = pd.read_csv(reliability_dir / "reliability_confusion.csv").set_index("annotator_a")
+    groups = list(conf.index)
+    n.add("a1-expert-groups-ndis", str(int(sum(conf.loc[a, f"b_{b}"] for a in groups for b in groups if a != b))),
+          f"{who}: spans in different A1.7 groups")
+    for a in groups:
+        n.add(f"a1-expert-n-{A1_GROUPS[a]}-expert", str(int(conf.loc[a].sum())), f"{who}: spans in group {a} by the expert's labels")
+        n.add(f"a1-expert-n-{A1_GROUPS[a]}-team", str(int(conf[f"b_{a}"].sum())), f"{who}: spans in group {a} by the main annotation")
+        n.add(f"a1-expert-n-{A1_GROUPS[a]}-both", str(int(conf.loc[a, f"b_{a}"])), f"{who}: spans in group {a} for both")
+        for b in groups:
+            if a != b:
+                n.add(f"a1-expert-groups-expert-{A1_GROUPS[a]}-team-{A1_GROUPS[b]}", str(int(conf.loc[a, f"b_{b}"])),
+                      f"{who}: spans in {a} for the expert and in {b} in the main annotation")
+    spans = pd.read_csv(reliability_dir / "reliability_spans.csv")
+    source = {s.span_id: (s.dataset, s.source) for s in st.read_sample(sample_csv)}
+    spans["dataset"] = [source[s][0] for s in spans["span_id"]]
+    spans["slug"] = [SOURCE_SLUG.get(source[s], DS_SLUG[source[s][0]]) for s in spans["span_id"]]
+    parts = [(DS_SLUG[d], g) for d, g in spans.groupby("dataset")] + [(sl, g) for sl, g in spans.groupby("slug") if sl not in DS_SLUG.values()]
+    for sl, g in parts:
+        n.add(f"a1-expert-{sl}-n", str(len(g)), f"{who}: spans from {SOURCE_NAMES[sl]}")
+        n.add(f"a1-expert-{sl}-groups-ndis", str(int((g["agree"] == 0).sum())), f"{who}: spans from {SOURCE_NAMES[sl]} in different A1.7 groups")
+    return n
+
+
+def a1qx_numbers(q_main: dict[str, pd.DataFrame], q_sens: dict[str, pd.DataFrame], main_dir: Path, sens_dir: Path,
+                 expert_file: Path) -> Numbers:
+    """Keys a1qx-*: the A1.7 test repeated with the expert's labels on the expert's subset
+    (qualification_test analyze --override). Every a1q-* key of the main analysis has its a1qx-* twin;
+    further keys say what was replaced and how far the contrasts moved. The run must replace labels
+    from ``expert_file`` only and start from the label files of the main analysis."""
+    from src.annotation import span_types as st
+
+    main_set = json.loads((main_dir / "settings.json").read_text(encoding="utf-8"))
+    sens_set = json.loads((sens_dir / "settings.json").read_text(encoding="utf-8"))
+    over = sens_set.get("override") or {}
+    if list(over.get("sha256", {}).values()) != [st.sha256(expert_file)]:
+        raise ValueError(f"{sens_dir}: the labels were not replaced from {expert_file} (or the file changed since)")
+    if sens_set["label_sha256"] != main_set["label_sha256"]:
+        raise ValueError(f"{sens_dir}: starts from other label files than the main analysis in {main_dir}")
+    same = ("runs", "budget", "chunkings", "retrievers", "reference", "n_boot", "seed", "alpha")
+    if any(sens_set[k] != main_set[k] for k in same):
+        raise ValueError(f"{sens_dir}: settings differ from the main analysis in {main_dir}")
+    n = Numbers()
+    base = a1q_numbers(q_sens)
+    for key, value in base.values.items():
+        n.add("a1qx-" + key.removeprefix("a1q-"), value, "expert's labels on the expert's subset; " + base.meanings[key])
+    what = "A1.7 with the expert's labels"
+    n.add("a1qx-n-replaced", str(over["spans"]), f"{what}: spans whose labels were replaced")
+    n.add("a1qx-n-types-changed", str(over["type_sets_changed"]), f"{what}: of these, spans whose set of types changed")
+    n.add("a1qx-n-groups-changed", str(over["groups_changed"]), f"{what}: of these, spans whose A1.7 group changed")
+    for a, sa in A1_GROUPS.items():
+        for b, sb in A1_GROUPS.items():
+            if a != b:
+                n.add(f"a1qx-n-{sa}-to-{sb}", str(over["group_moves"].get(f"{a}->{b}", 0)),
+                      f"{what}: spans moved from {a} (main annotation) to {b} (expert)")
+    keys = ["dataset", "weighting", "retriever", "cfg"]
+    pick = lambda q: q["contrasts"][(q["contrasts"]["comparison"] == "main") & (q["contrasts"]["length_group"] == "all")]  # noqa: E731
+    both = pick(q_main)[[*keys, "contrast"]].merge(pick(q_sens)[[*keys, "contrast"]], on=keys, suffixes=("", "_x"))
+    if len(both) != len(pick(q_main)) or len(both) != len(pick(q_sens)):
+        raise ValueError(f"{sens_dir}: contrasts do not match those of {main_dir}")
+    for w, suf in A1_WEIGHTING.items():
+        g = both[both["weighting"] == w]
+        n.add(f"a1qx-con{suf}-nflip", str(int(((g["contrast"] < 0) != (g["contrast_x"] < 0)).sum())),
+              f"{what} ({w}): contrasts whose sign differs from the main analysis")
+        n.add(f"a1qx-con{suf}-maxmove", f"{(g['contrast_x'] - g['contrast']).abs().max():.3f}",
+              f"{what} ({w}): largest absolute change of a contrast against the main analysis")
+        for d, gd in g.groupby("dataset"):
+            n.add(f"a1qx-con{suf}-{DS_SLUG[d]}-nflip", str(int(((gd["contrast"] < 0) != (gd["contrast_x"] < 0)).sum())),
+                  f"{what}, {d} ({w}): contrasts whose sign differs from the main analysis")
+            n.add(f"a1qx-con{suf}-{DS_SLUG[d]}-maxmove", f"{(gd['contrast_x'] - gd['contrast']).abs().max():.3f}",
+                  f"{what}, {d} ({w}): largest absolute change of a contrast against the main analysis")
+    return n
 
 
 # --- output ------------------------------------------------------------------
@@ -2637,6 +2774,16 @@ def main(argv: list[str] | None = None) -> int:
                         default=[Path("annotations/a1/odgovori/drugo_oznacavanje_50.xlsx"),
                                  Path("annotations/a1/odgovori/glavna_anotacija.xlsx")],
                         help="second annotator's and main annotator's files (exact match of type sets)")
+    parser.add_argument("--a1-expert-kappa", type=Path, default=Path("annotations/a1/kappa_pravnik.csv"),
+                        help="per-type kappa, legal expert against the main annotation (span_types kappa)")
+    parser.add_argument("--a1-expert", type=Path, default=Path("runs/a1-expert"),
+                        help="A1.7 groups, legal expert against the main annotation (qualification_test reliability)")
+    parser.add_argument("--a1-expert-files", type=Path, nargs=2,
+                        default=[Path("annotations/a1/odgovori/pravnik.xlsx"),
+                                 Path("annotations/a1/odgovori/glavna_anotacija.xlsx")],
+                        help="the expert's and the main annotator's files, expert first")
+    parser.add_argument("--a1-qualification-expert", type=Path, default=Path("runs/a1-qualification-expert"),
+                        help="A1.7 test with the expert's labels on the expert's subset (analyze --override)")
     parser.add_argument("--a3-stats", type=Path, default=Path("runs/a3-extraction/cuad_stats_v2.csv"))
     parser.add_argument("--o9-split", type=Path, default=Path("splits/o9_test.json"))
     parser.add_argument("--o9-pairs-log", type=Path, default=Path("runs/o9-pairs.log"))
@@ -2777,10 +2924,14 @@ def main(argv: list[str] | None = None) -> int:
     numbers.update(a1_numbers(args.a1_dir))
     numbers.update(a3_numbers(args.a3_stats))
     numbers.update(a1_main_kappa_numbers(args.a1_main_kappa, args.a1_qualification / "reliability.csv", args.a1_main_files))
-    kt = a1_kappa_table(args.a1_dir / "kappa_pilot.csv", args.a1_main_kappa)
+    expert = a1_expert_numbers(args.a1_expert_kappa, args.a1_expert, args.a1_expert_files, args.a1_dir / "sample.csv")
+    numbers.update(expert)
+    log(f"journal_tables: expert agreement from {args.a1_expert_kappa} and {args.a1_expert}: {len(expert.values)} keys"
+        if expert.values else f"journal_tables: {args.a1_expert_kappa} or {args.a1_expert} missing, expert keys skipped")
+    kt = a1_kappa_table(args.a1_dir / "kappa_pilot.csv", args.a1_main_kappa, args.a1_expert_kappa if expert.values else None)
     if kt is not None:
         tables["appendix_a1_kappa"] = kt
-        aligned["appendix_a1_kappa"] = "lrrrr"
+        aligned["appendix_a1_kappa"] = "l" + "r" * (kt.shape[1] - 1)
     a1q = read_a1q(args.a1_qualification)
     if a1q is not None:
         numbers.update(a1q_numbers(a1q))
@@ -2788,6 +2939,13 @@ def main(argv: list[str] | None = None) -> int:
         aligned["results_a1_qualification"] = "llrrrr"
         aligned["appendix_a1_contrasts"] = "lllrrrlrrr"
         log(f"journal_tables: A1.7 test from {args.a1_qualification}")
+        a1qx = read_a1q(args.a1_qualification_expert, sensitivity=True)
+        if a1qx is not None:
+            numbers.update(a1qx_numbers(a1q, a1qx, args.a1_qualification, args.a1_qualification_expert,
+                                        args.a1_expert_files[0]))
+            log(f"journal_tables: A1.7 with the expert's labels from {args.a1_qualification_expert}")
+        else:
+            log(f"journal_tables: {args.a1_qualification_expert} missing, a1qx keys skipped")
     else:
         log(f"journal_tables: {args.a1_qualification} missing, A1.7 keys skipped")
     a1t = read_a1t(args.a1_span_types)

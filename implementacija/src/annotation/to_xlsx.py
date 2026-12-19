@@ -19,7 +19,9 @@ WIDE = 60
 NARROW = 14
 
 
-def convert(src: Path, dst: Path, choices: dict[str, list[str]] | None = None, binary: list[str] | None = None) -> int:
+def convert(src: Path, dst: Path, choices: dict[str, list[str]] | None = None, binary: list[str] | None = None,
+            wide: list[str] | None = None) -> int:
+    """``wide``: further columns laid out like the long text columns (wide, wrapped)."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font
     from openpyxl.utils import get_column_letter
@@ -47,7 +49,7 @@ def convert(src: Path, dst: Path, choices: dict[str, list[str]] | None = None, b
     n = len(rows) + 1
     for i, name in enumerate(header, start=1):
         letter = get_column_letter(i)
-        long_text = name in LONG_TEXT
+        long_text = name in LONG_TEXT or name in (wide or [])
         ws.column_dimensions[letter].width = WIDE if long_text else NARROW
         if long_text:
             for (cell,) in ws.iter_rows(min_row=2, max_row=n, min_col=i, max_col=i):

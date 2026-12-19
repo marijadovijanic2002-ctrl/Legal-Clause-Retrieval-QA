@@ -122,9 +122,9 @@ No number in the papers or in this README is typed by hand: the scripts write th
 <p align="center"><img src="docs/graf_stanje.png" width="720" alt="Dependency graph of the research plan: finished steps in grey with a check mark, steps in progress in blue"></p>
 <p align="center"><em>Dependency graph of the plan (labels in Serbian), state on 19 December 2026. Grey steps with a check mark are done, blue steps are in progress, the others have not started.</em></p>
 
-Done: per-query logging and reproduction of the first paper (O1), distinct recall and character budgets (O2), statistics (O3), candidate recall (O4), structure-aware splitting (O8), the move from a 75-query sample to the full collections (O5), standard IR metrics (O6), a Legal SBERT in a 2×2 design that separates legal pretraining from training for similarity (O9) and a legally adapted reranker (O10). Both papers are written.
+Done: per-query logging and reproduction of the first paper (O1), distinct recall and character budgets (O2), statistics (O3), candidate recall (O4), structure-aware splitting (O8), the move from a 75-query sample to the full collections (O5), standard IR metrics (O6), a Legal SBERT in a 2×2 design that separates legal pretraining from training for similarity (O9), a legally adapted reranker (O10) and the legal typology of the gold spans (A1). Both papers are written.
 
-In progress for the journal paper: newer encoders and a newer reranker (O7), expansion with defined terms and cross-references (A3), the legal typology of the gold spans (A1), the analysis by clause category and of errors (A2, O11), and the text of the paper. The assessment by a legal expert (A4) has not started.
+In progress for the journal paper: newer encoders and a newer reranker (O7), expansion with defined terms and cross-references (A3), the analysis by clause category and of errors (A2, O11), the assessment by a legal expert (A4: agreement on the span typology is measured, the usability rating has not started), and the text of the paper.
 
 ## Team
 
