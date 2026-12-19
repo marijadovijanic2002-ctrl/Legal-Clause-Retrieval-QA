@@ -31,7 +31,7 @@ Poslednja provera: 19. 12. 2026. Isto stanje je na grafu na strani 3 plana i u [
 | A6 | Vodič za praksu | Matija i Dražen | Gotovo (19. 12. 2026): vodič iz gotovih rezultata (tabele `tab:disc-guide`, `-b`, `-c`), red za O7 popunjen 19. 12. 2026; ablacija šablona na LBR-u (O11) uneta 19. 12. 2026 u redove za reranker posle jakog prvog stepena i za ulaz rerankera i u pravila kada ne uključivati reranker; `\todo` u odeljku više nema |
 | A7 | Šta propust znači pravno | Janko i Dražen | Gotovo: tabela (7 primera) sa ocenom pravnika u časopisu (`tab:disc-misses`, 19. 12. 2026) |
 | A8 | Ograničenja i etika | Matija i Dražen | Gotovo (19. 12. 2026): odeljak 9 (`journal/sections/limitations.tex`); svako ograničenje iz ranijih radova je otklonjeno ili navedeno (mapa u `journal/submission_checklist.md`, odeljak 11); ponavljanje ablacija sa bge-reranker-v2-m3 i pravnim rerankerom se ne radi, tekst to navodi |
-| O13 | Reproduktivnost | Janko i Matija | U toku: jedna komanda pravi tabele radova 1 i 2, a za časopis još ne pravi `journal_tables`; objava (koraci 1–4) na kraju |
+| O13 | Reproduktivnost | Janko i Matija | U toku: jedna komanda (`scripts/reproduce.sh tables`) pravi tabele radova 1 i 2 i, od 19. 12. 2026, časopisa; pun run za časopis (CPU, oko 65 min) čeka potvrdu; objava (koraci 1–4) na kraju |
 | A9 | Format i izjave | Matija i Dražen | U toku: šablon i provera uputstava gotovi; sažetak (247 reči) i 6 ključnih reči konačni, isti u rukopisu i na naslovnoj strani; rad se ne skraćuje (odluka 19. 12. 2026); jedan `.tex` fajl pravi `scripts/flatten_journal.py` (19. 12. 2026); ostaju izjave i anonimizacija |
 | A10 | Propratno pismo i slanje | Janko, Matija i Dražen | Čeka A5–A9, O13 |
 
@@ -202,7 +202,11 @@ Napomena: tri mesta `\todo` koja su pominjala O10 su zatvorena. `bge-reranker-v2
 - [ ] 2. Objava anotacija iz A1 ako licence dozvoljavaju.
 - [ ] 3. Modeli iz O9 i O10 na Hugging Face-u.
 - [ ] 4. Anonimna kopija ako treba.
-- [~] 5. Jedna komanda za glavne tabele: `bash scripts/reproduce.sh tables` (oko 35 min, CPU) pravi tabele radova 1 i 2; proba `runs/repro-20261218/` daje identične tabele i `numbers.tex`, slike se razlikuju samo po datumu. Za časopis skripta još ne pravi `journal_tables` ni analize od kojih on zavisi (A1, A3, A4, O7, O8.3, O9, O10, O11), pa uslov „Gotovo kada“ za časopis još nije ispunjen.
+- [~] 5. Jedna komanda za glavne tabele: `bash scripts/reproduce.sh tables` (oko 35 min, CPU) pravi tabele radova 1 i 2; proba `runs/repro-20261218/` daje identične tabele i `numbers.tex`, slike se razlikuju samo po datumu. Od 19. 12. 2026 (`b667ecd`) ista komanda pravi i časopis. Prvo proverava ulaze, pa analize od kojih `journal_tables` zavisi (A1, A2, A3, A4, O7, O8.3, O9, O10, O11) radi u 8 traka, po `JOBS` istovremeno. Zatim pokreće `journal_tables` komandom iz v29 i ostale generatore tabela i sve poredi sa `runs/` i `journal/tables`.
+  - GPU runovi se samo čitaju: logovi kandidata i skorova O7, O9 i O10 i ablacija šablona. Tabele runova sa ponovnim ocenjivanjem računaju se iz logovanih skorova (`rerank_compare --rescored-from`).
+  - Vraćene ljudske oznake su ulaz. Kappe, spojene i rešene oznake, stop-lista A3 i O9 parovi računaju se ponovo.
+  - Provera pojedinih koraka (scratchpad): svaki pokrenut korak daje iste izlaze kao `runs/` i `journal/tables`, uključujući izlaz `journal_tables` komandom iz v29. Testovi: 734.
+  - Pun run (CPU, oko 65 min sa `JOBS=4`) još nije pokrenut, čeka potvrdu; najduži koraci (statistika O7 i O9, `error_causes`, proširenje A3) proveriće se tek u njemu. Uslov „Gotovo kada“ za časopis biće ispunjen kad pun run prođe poređenje.
 
 ### A9 · Format i izjave
 - [x] 1. Springer Nature šablon, provera Submission guidelines (`journal/`, `journal/submission_checklist.md`).
