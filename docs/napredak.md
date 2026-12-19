@@ -210,7 +210,7 @@ Napomena: tri mesta `\todo` koja su pominjala O10 su zatvorena. `bge-reranker-v2
 - [ ] 3. Izjave (finansiranje, sukob interesa, podaci i kod, doprinos autora).
 - [ ] 4. Izjava o upotrebi LLM-ova.
 - [ ] 5. Anonimizacija ako je recenzija slepa.
-- [~] 6. Vektorske slike, tabele kao tekst (provera 19. 12. 2026, uputstva ponovo pročitana): svih 8 slika u `journal/tables/figure_*.pdf` je vektorsko (0 rasterskih slika, fontovi ugrađeni), tabele su LaTeX; otvoreno: fontovi na slikama su Liberation Serif (časopis preporučuje Helvetica/Arial), širina 122–130 mm (veličina strane časopisa nije navedena: 119 ili 174 mm), časopis navodi EPS kao poželjan vektorski format. Sažetak i ključne reči: vidi korak 2. Naslov izjava promenjen u „Statements and Declarations“ (doslovno iz uputstava); reference autor–godina (`sn-basic`), DOI kod 61 od 95 unosa.
+- [~] 6. Vektorske slike, tabele kao tekst (provera 19. 12. 2026, uputstva ponovo pročitana): svih 8 slika u `journal/tables/figure_*.pdf` je vektorsko (0 rasterskih slika, fontovi ugrađeni), tabele su LaTeX; fontovi na slikama su od 19. 12. 2026 Liberation Sans (metrika Arial-a, kako uputstva preporučuju Helvetica/Arial; `journal_style` u `journal_tables`, `runs/journal-tables-v28` i `-v29`, svi brojevi i tabele isti kao v27; slike ICIST radova se ne menjaju); otvoreno: širina 122–130 mm (veličina strane časopisa nije navedena: 119 ili 174 mm), časopis navodi EPS kao poželjan vektorski format. Sažetak i ključne reči: vidi korak 2. Naslov izjava promenjen u „Statements and Declarations“ (doslovno iz uputstava); reference autor–godina (`sn-basic`), DOI kod 61 od 95 unosa.
 
 ### A10 · Propratno pismo i slanje
 - [ ] 1. Propratno pismo.

@@ -85,6 +85,7 @@ Prema [U]: „Declarations include Funding, Competing interests, Ethics approval
 ## 8. Slike i tabele
 
 - [ ] **Vektorske slike**: „For vector graphics, the preferred format is EPS“. Fontovi moraju biti ugrađeni; za slova se koristi Helvetica ili Arial. Rasterske slike imaju bar 300 dpi (halftone), 600 (kombinovane) ili 1200 (linijske). [U] Proveriti da li se prima i PDF iz matplotliba, ili ga pretvoriti u EPS.
+  - 19. 12. 2026: svih 8 slika je vektorski PDF sa ugrađenim fontom Liberation Sans (iste širine slova kao Arial); `journal_tables` ih crta tako od v28. EPS je „preferred“, ne obavezan, a šablon se prevodi sa pdflatex-om, koji EPS ne čita; ostaje PDF dok urednik ne traži drugo.
 - [ ] **Naslov i opis slike** nisu u samoj slici. Opis počinje sa **Fig.** i brojem, bez tačke posle broja i na kraju opisa. Delovi slike se označavaju malim slovima. [U]
 - [ ] **Veličina slika**: „size figures to fit in the column width“. Za velike časopise 84 ili 174 mm, za male 119 mm širine i najviše 195 mm visine. [U] Format ovog časopisa nije naveden: **NIJE POTVRĐENO**.
 - [ ] **Pristupačnost**: opisni naslovi slika, boja uz šare, kontrast slova bar 4,5:1. Tekst ne sme da se oslanja na boju ako se slika štampa crno-belo. [U]
