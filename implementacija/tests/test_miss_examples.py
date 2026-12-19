@@ -114,8 +114,8 @@ def test_expert_verdicts_attach_and_replace_partly_correct_consequence(tmp_path)
              "ispravka": "i", "correction_en": "Fee & costs 10% missed.", "komentar": "k", "comment_en": "c"}]
     out = me.attach_expert(chosen, me.read_expert(_expert_csv(tmp_path, rows)))
     table = me.latex_table_expert(out, 2500)
-    assert "& yes & Authors' reading." in table
-    assert r"& partly & Fee \& costs 10\% missed." in table and "Second reading." not in table
+    assert r"& \emph{yes:} Authors' reading." in table
+    assert r"& \emph{partly:} Fee \& costs 10\% missed." in table and "Second reading." not in table
     with pytest.raises(ValueError, match="not selected example"):
         me.attach_expert(chosen[::-1], me.read_expert(_expert_csv(tmp_path, rows)))
     rows[0]["correction_en"] = "x"  # a correction without the verdict 'partly correct'

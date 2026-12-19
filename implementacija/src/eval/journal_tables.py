@@ -1999,7 +1999,7 @@ def a1_config(chunking: str, rerank) -> str:
     return A1_CONFIGS[(chunking, str(rerank) == "True")]
 
 
-def read_a1q(folder: Path, sensitivity: bool = False) -> dict[str, pd.DataFrame] | None:
+def read_a1q(folder: Path, sensitivity: bool = False, resolved: bool = False) -> dict[str, pd.DataFrame] | None:
     """Outputs of qualification_test analyze: the main analysis (status MAIN), or with
     ``sensitivity`` a run with replaced labels (status SENSITIVITY ..., analyze --override)."""
     names = ("group_counts", "levels", "deltas", "contrasts", "length_cuts")
@@ -2007,9 +2007,11 @@ def read_a1q(folder: Path, sensitivity: bool = False) -> dict[str, pd.DataFrame]
         return None
     out = {n: pd.read_csv(folder / f"{n}.csv") for n in names}
     status = out["contrasts"]["status"].astype(str)
+    if resolved and not status.str.startswith("RESOLVED").all():
+        raise ValueError(f"{folder}: not a run with the settled labels (status {status.iloc[0]})")
     if sensitivity and not status.str.startswith("SENSITIVITY").all():
         raise ValueError(f"{folder}: not a sensitivity run of the A1.7 analysis (status {status.iloc[0]})")
-    if not sensitivity and (status != "MAIN").any():
+    if not sensitivity and not resolved and (status != "MAIN").any():
         raise ValueError(f"{folder}: not the main A1.7 analysis (status {out['contrasts']['status'].iloc[0]})")
     for n in ("levels", "deltas", "contrasts"):
         out[n]["cfg"] = [a1_config(c, r) for c, r in zip(out[n]["chunking"], out[n]["rerank"])]
@@ -2428,6 +2430,102 @@ def a1qx_numbers(q_main: dict[str, pd.DataFrame], q_sens: dict[str, pd.DataFrame
                   f"{what}, {d} ({w}): contrasts whose sign differs from the main analysis")
             n.add(f"a1qx-con{suf}-{DS_SLUG[d]}-maxmove", f"{(gd['contrast_x'] - gd['contrast']).abs().max():.3f}",
                   f"{what}, {d} ({w}): largest absolute change of a contrast against the main analysis")
+    return n
+
+
+def reprefix(n: Numbers, old: str, new: str, note: str) -> Numbers:
+    """The keys of ``n`` with prefix ``old`` renamed to ``new`` (twins of the keys of a check run)."""
+    out = Numbers()
+    for key, value in n.values.items():
+        if not key.startswith(old + "-"):
+            raise ValueError(f"key {key} does not start with {old}-")
+        out.add(new + key[len(old):], value, f"{note}; {n.meanings[key]}")
+    return out
+
+
+def a1qr_numbers(q_main: dict[str, pd.DataFrame], q_res: dict[str, pd.DataFrame], main_dir: Path, res_dir: Path,
+                 decisions_file: Path) -> Numbers:
+    """Keys a1qr-*: the A1.7 test repeated with the settled labels (A4.2: the team's final labels with the
+    decisions on the spans where team and expert disagreed; qualification_test analyze --decisions). A check,
+    not the pre-registered analysis. Every a1q-* key has its a1qr-* twin; further keys count the decisions."""
+    from src.annotation import span_types as st
+
+    main_set = json.loads((main_dir / "settings.json").read_text(encoding="utf-8"))
+    res_set = json.loads((res_dir / "settings.json").read_text(encoding="utf-8"))
+    dec = res_set.get("decisions") or {}
+    if dec.get("sha256") != st.sha256(decisions_file):
+        raise ValueError(f"{res_dir}: the decisions were not read from {decisions_file} (or the file changed since)")
+    if res_set["label_sha256"] != main_set["label_sha256"]:
+        raise ValueError(f"{res_dir}: starts from other label files than the main analysis in {main_dir}")
+    same = ("runs", "budget", "chunkings", "retrievers", "reference", "n_boot", "seed", "alpha")
+    if any(res_set[k] != main_set[k] for k in same):
+        raise ValueError(f"{res_dir}: settings differ from the main analysis in {main_dir}")
+    n = reprefix(a1q_numbers(q_res), "a1q", "a1qr", "settled labels")
+    what = "A1.7 with the settled labels"
+    n.add("a1qr-n-decided", str(dec["spans"]), f"{what}: disagreements settled")
+    for who, slug_ in (("pravnik", "expert"), ("tim", "team"), ("other", "other"), ("both", "both")):
+        n.add(f"a1qr-n-as-{slug_}", str(dec["decision_equal_to"].get(who, 0)),
+              f"{what}: decisions equal to the {slug_}'s set of types")
+    n.add("a1qr-n-types-changed", str(dec["type_sets_changed"]), f"{what}: spans whose set of types changed")
+    n.add("a1qr-n-groups-changed", str(dec["groups_changed"]), f"{what}: spans whose A1.7 group changed")
+    for a, sa in A1_GROUPS.items():
+        for b, sb in A1_GROUPS.items():
+            if a != b:
+                n.add(f"a1qr-n-{sa}-to-{sb}", str(dec["group_moves"].get(f"{a}->{b}", 0)),
+                      f"{what}: spans moved from {a} (main annotation) to {b} (settled)")
+    keys = ["dataset", "weighting", "retriever", "cfg"]
+    pick = lambda q: q["contrasts"][(q["contrasts"]["comparison"] == "main") & (q["contrasts"]["length_group"] == "all")]  # noqa: E731
+    both = pick(q_main)[[*keys, "contrast"]].merge(pick(q_res)[[*keys, "contrast"]], on=keys, suffixes=("", "_x"))
+    if len(both) != len(pick(q_main)) or len(both) != len(pick(q_res)):
+        raise ValueError(f"{res_dir}: contrasts do not match those of {main_dir}")
+    for w, suf in A1_WEIGHTING.items():
+        g = both[both["weighting"] == w]
+        n.add(f"a1qr-con{suf}-nflip", str(int(((g["contrast"] < 0) != (g["contrast_x"] < 0)).sum())),
+              f"{what} ({w}): contrasts whose sign differs from the main analysis")
+        n.add(f"a1qr-con{suf}-maxmove", f"{(g['contrast_x'] - g['contrast']).abs().max():.3f}",
+              f"{what} ({w}): largest absolute change of a contrast against the main analysis")
+        for d, gd in g.groupby("dataset"):
+            n.add(f"a1qr-con{suf}-{DS_SLUG[d]}-nflip", str(int(((gd["contrast"] < 0) != (gd["contrast_x"] < 0)).sum())),
+                  f"{what}, {d} ({w}): contrasts whose sign differs from the main analysis")
+            n.add(f"a1qr-con{suf}-{DS_SLUG[d]}-maxmove", f"{(gd['contrast_x'] - gd['contrast']).abs().max():.3f}",
+                  f"{what}, {d} ({w}): largest absolute change of a contrast against the main analysis")
+    return n
+
+
+def a3_resolved_change_numbers(main: dict[str, pd.DataFrame], res: dict[str, pd.DataFrame], prefix: str,
+                               who: str) -> Numbers:
+    """{prefix}-nchange*: pooled effects of the A3.5 run with the settled labels whose Holm outcome differs from
+    the run with the pre-registered labels (B = 2500, weighted, the eight types)."""
+    keys = ["dataset", "metric", "weighting", "type", "scope", "chunking", "retriever", "rerank", "budget", "mode"]
+    pick = lambda t: t["effects"][(t["effects"]["scope"] == "pooled") & (t["effects"]["budget"] == BUDGET)  # noqa: E731
+                                  & (t["effects"]["weighting"] == "weighted")
+                                  & (t["effects"]["metric"] == "span_r_unique")
+                                  & t["effects"]["type"].isin(list(A1_TYPES))]
+    m = pick(main)[[*keys, "significant", "mean_diff"]].merge(pick(res)[[*keys, "significant", "mean_diff"]], on=keys)
+    n = Numbers()
+    sig = lambda x: x.astype(str).str.lower().eq("true")  # noqa: E731
+    n.add(f"{prefix}-nchange-n", str(len(m)), f"{who}: pooled effects compared (types x modes x collections)")
+    n.add(f"{prefix}-nchange", str(int((sig(m["significant_x"]) != sig(m["significant_y"])).sum())),
+          f"{who}: of them, effects whose Holm outcome differs with the settled labels")
+    n.add(f"{prefix}-nchange-sign", str(int(((m["mean_diff_x"] < 0) != (m["mean_diff_y"] < 0)).sum())),
+          f"{who}: of them, effects whose sign differs with the settled labels")
+    return n
+
+
+def a2d_numbers(folder: Path) -> Numbers:
+    """Keys a2d-*: descriptive checks asked for by the legal expert (scripts/a2_expert_checks.py)."""
+    s = json.loads((Path(folder) / "summary.json").read_text(encoding="utf-8"))
+    d = s["dates"]
+    n = Numbers()
+    who = "A2.3, Agreement Date and Effective Date"
+    n.add("a2d-n-agreement", str(d["agreement_date"]), f"{who}: CUAD contracts with Agreement Date gold")
+    n.add("a2d-n-effective", str(d["effective_date"]), f"{who}: CUAD contracts with Effective Date gold")
+    n.add("a2d-n-both", str(d["both"]), f"{who}: contracts with gold in both")
+    for k in ("identical", "overlap", "disjoint"):
+        n.add(f"a2d-n-{k}", str(d[k]), f"{who}: of them, merged gold {k}")
+    n.add("a2d-share-identical", pct(d["identical"] / d["both"]), f"{who}: share of contracts with identical gold")
+    n.add("a2d-share-shared", pct((d["identical"] + d["overlap"]) / d["both"]),
+          f"{who}: share of contracts whose gold shares at least one character")
     return n
 
 
@@ -4216,6 +4314,20 @@ def main(argv: list[str] | None = None) -> int:
                         help="the expert's and the main annotator's files, expert first")
     parser.add_argument("--a1-qualification-expert", type=Path, default=Path("runs/a1-qualification-expert"),
                         help="A1.7 test with the expert's labels on the expert's subset (analyze --override)")
+    parser.add_argument("--a1-qualification-resolved", type=Path, default=None,
+                        help="A1.7 test with the settled labels (analyze --decisions): keys a1qr-*")
+    parser.add_argument("--a1-decisions", type=Path, default=Path("annotations/a1/odgovori/neslaganja_odluke.xlsx"),
+                        help="the settled disagreements read by --a1-qualification-resolved")
+    parser.add_argument("--a1-span-types-resolved", type=Path, default=None,
+                        help="A1.6 with the settled labels (type_coverage --decisions): keys a1tr-*")
+    parser.add_argument("--o11-types-resolved", type=Path, default=None,
+                        help="O11.3 with the settled labels (error_types --types span_types_resolved.csv): keys o11tr-*")
+    parser.add_argument("--a3-types-resolved", type=Path, default=None,
+                        help="A3.5 (first run) with the settled labels: keys a3tr-*, a3trp-*")
+    parser.add_argument("--a3-types-v2-resolved", type=Path, default=None,
+                        help="A3.5 (second run) with the settled labels: keys a3v2tr-*, a3v2trp-*")
+    parser.add_argument("--a2-checks", type=Path, default=None,
+                        help="scripts/a2_expert_checks.py output: keys a2d-*")
     parser.add_argument("--a3-stats", type=Path, default=Path("runs/a3-extraction/cuad_stats_v2.csv"))
     parser.add_argument("--o9-split", type=Path, default=Path("splits/o9_test.json"))
     parser.add_argument("--o9-pairs-log", type=Path, default=Path("runs/o9-pairs.log"))
@@ -4457,6 +4569,11 @@ def main(argv: list[str] | None = None) -> int:
             log(f"journal_tables: A1.7 with the expert's labels from {args.a1_qualification_expert}")
         else:
             log(f"journal_tables: {args.a1_qualification_expert} missing, a1qx keys skipped")
+        if args.a1_qualification_resolved:
+            a1qr = read_a1q(args.a1_qualification_resolved, resolved=True)
+            numbers.update(a1qr_numbers(a1q, a1qr, args.a1_qualification, args.a1_qualification_resolved,
+                                        args.a1_decisions))
+            log(f"journal_tables: A1.7 with the settled labels from {args.a1_qualification_resolved}")
     else:
         log(f"journal_tables: {args.a1_qualification} missing, A1.7 keys skipped")
     a1t = read_a1t(args.a1_span_types)
@@ -4469,6 +4586,10 @@ def main(argv: list[str] | None = None) -> int:
         log(f"journal_tables: A1.6 span types from {args.a1_span_types}")
     else:
         log(f"journal_tables: {args.a1_span_types} missing, A1.6 keys skipped")
+    if args.a1_span_types_resolved:
+        a1tr = read_a1t(args.a1_span_types_resolved)
+        numbers.update(reprefix(a1t_numbers(a1tr), "a1t", "a1tr", "settled labels"))
+        log(f"journal_tables: A1.6 with the settled labels from {args.a1_span_types_resolved}")
     numbers.update(o9_numbers(args.o9_split, args.o9_pairs_log))
     numbers.update(o9_dev_numbers(args.o9_models, log))
     o9 = read_o9(args.o9_tables) if args.o9_tables else None
@@ -4535,6 +4656,10 @@ def main(argv: list[str] | None = None) -> int:
                         "appendix_error_types": "ll" + "r" * (tables["appendix_error_types"].shape[1] - 2)})
     else:
         log(f"journal_tables: no error_types output in {args.o11_types}, o11t-* keys skipped")
+    if args.o11_types_resolved:
+        o11tr = read_o11_types(args.o11_types_resolved)
+        numbers.update(reprefix(o11t_numbers(o11tr), "o11t", "o11tr", "settled labels"))
+        log(f"journal_tables: O11.3 with the settled labels from {args.o11_types_resolved}")
     a3t2 = read_a3t(args.a3_types_v2) if args.a3_types_v2 else None
     if a3t2 is not None:
         numbers.update(a3t_numbers(a3t2, prefixes=A3V2T_PREFIX, mode_slugs=A3V2_MODES, who="A3.5 second run"))
@@ -4549,6 +4674,21 @@ def main(argv: list[str] | None = None) -> int:
         aligned["appendix_expansion_types"] = "llrr" + "r" * len(A3T_MODES)
     else:
         log(f"journal_tables: no expansion_types output in {args.a3_types}, a3t-* keys skipped")
+    if args.a3_types_resolved:
+        a3tr = read_a3t(args.a3_types_resolved)
+        numbers.update(a3t_numbers(a3tr, prefixes={"span_r_unique": "a3tr", "query_p_unique": "a3trp"},
+                                   who="A3.5 with the settled labels"))
+        numbers.update(a3_resolved_change_numbers(a3t, a3tr, "a3tr", "A3.5 with the settled labels"))
+        log(f"journal_tables: A3.5 with the settled labels from {args.a3_types_resolved}")
+    if args.a3_types_v2_resolved:
+        a3t2r = read_a3t(args.a3_types_v2_resolved)
+        numbers.update(a3t_numbers(a3t2r, prefixes={"span_r_unique": "a3v2tr", "query_p_unique": "a3v2trp"},
+                                   mode_slugs=A3V2_MODES, who="A3.5 second run with the settled labels"))
+        numbers.update(a3_resolved_change_numbers(a3t2, a3t2r, "a3v2tr", "A3.5 second run with the settled labels"))
+        log(f"journal_tables: A3.5 second run with the settled labels from {args.a3_types_v2_resolved}")
+    if args.a2_checks:
+        numbers.update(a2d_numbers(args.a2_checks))
+        log(f"journal_tables: A2.3 checks from {args.a2_checks}")
 
     a4 = read_a4(args.a4_usability) if args.a4_usability else None
     if a4 is not None:
