@@ -489,6 +489,103 @@ def test_o10o9_refuses_differing_baselines(tmp_path):
     with pytest.raises(ValueError, match="differs between reranker seeds"):
         jt.o10o9_rows(jt.o10_runs([a, b]))
 
+
+def o10o7_run(tmp_path, seed, shift):
+    """One synthetic O10.3 run over the six O7 first stages (LegalBench-RAG, fixed windows and A): the
+    MS MARCO reranker lowers every first stage, the legal one recovers the dense ones and lifts the fused ones."""
+    import json
+
+    model = tmp_path / "models" / f"o7-minilm-seed{seed}"
+    model.mkdir(parents=True)
+    (model / "training_run.json").write_text(json.dumps({"seed": seed, "dev_best": 0.5}))
+    run = tmp_path / f"o10-o7-minilm-seed{seed}"
+    (run / "tables").mkdir(parents=True)
+    (run / "run_config.json").write_text(json.dumps({"model": str(model), "training_run": {"seed": seed, "dev_best": 0.5}}))
+    summ, comp = [], []
+    for ret in jt.O7_RETRIEVER_NAMES:
+        dense = ret.startswith("dense_")
+        levels = {"none": 0.30 if dense else 0.10, "msmarco": 0.15 if dense else 0.08,
+                  "legal": (0.28 if dense else 0.30) + shift}
+        for chunking in ("naive", "struct_a"):
+            for cut, depth in (("chars", 2500), ("k", 10)):
+                for rr, v in levels.items():
+                    summ.append({"dataset": "legalbenchrag", "chunking": chunking, "retriever": ret, "rerank": rr,
+                                 "cut": cut, "depth": depth, "recall_unique": v, "precision_unique": v / 10})
+                for base, var in (("none", "msmarco"), ("none", "legal"), ("msmarco", "legal")):
+                    d = levels[var] - levels[base]
+                    for metric, scale in (("recall_unique", 1.0), ("precision_unique", 0.1)):
+                        comp.append({"family": "rerank", "dataset": "legalbenchrag", "chunking": chunking,
+                                     "retriever": ret, "cut": cut, "depth": depth, "baseline": base, "variant": var,
+                                     "metric": metric, "n_queries": 30, "n_docs": 6, "mean_diff": d * scale,
+                                     "ci_low": d * scale - 0.01, "ci_high": d * scale + 0.01, "p_holm": 0.01,
+                                     "significant": abs(d) > 0.05})
+    pd.DataFrame(summ).to_csv(run / "tables" / "summary.csv", index=False)
+    pd.DataFrame(comp).to_csv(run / "tables" / "stats_comparisons.csv", index=False)
+    return run
+
+
+def test_o10o7_keys_table_and_family_counts(tmp_path):
+    by_seed = jt.o10_runs([o10o7_run(tmp_path, 42, 0.0), o10o7_run(tmp_path, 43, 0.02)])
+    rows = jt.o10_rows(by_seed)
+    jt.o10o7_check(rows)
+    assert len(rows) == 6 * 2 * 2  # first stages x splitters x (B = 2500, k = 10)
+
+    n = jt.o10o7_numbers(rows, list(by_seed))
+    assert n.values["o10o7-lbr-e5-a-ln-b2500-diff"] == "$-$0.010" and n.values["o10o7-lbr-e5-a-ln-b2500-nsig"] == "0"
+    assert n.values["o10o7-lbr-hybgte-fixed-lm-b2500-diff"] == "+0.230"
+    assert n.values["o10o7-lbr-bge-a-legal-b2500"] == "0.290" and n.values["o10o7-lbr-bge-a-legal-b2500-range"] == "0.280--0.300"
+    # Counts over all settings, per first stage (2 splitters) and per family (3 first stages x 2 splitters).
+    assert n.values["o10o7-lbr-lm-b2500-n"] == "12" and n.values["o10o7-lbr-lm-b2500-npos"] == "12"
+    assert n.values["o10o7-lbr-bge-lm-b2500-n"] == "2" and n.values["o10o7-lbr-a-lm-b2500-n"] == "6"
+    assert n.values["o10o7-lbr-dense-mn-b2500-n"] == "6" and n.values["o10o7-lbr-dense-mn-b2500-nsigneg-all"] == "6"
+    assert n.values["o10o7-lbr-hyb-mn-b2500-nsigneg-any"] == "0" and n.values["o10o7-lbr-hyb-mn-b2500-nneg"] == "6"
+    assert n.values["o10o7-lbr-hyb-ln-b2500-nsigpos-all"] == "6" and n.values["o10o7-lbr-hyb-ln-b2500-min"] == "+0.210"
+    assert n.values["o10o7-lbr-dense-ln-b2500-nsigneg-any"] == "0" and n.values["o10o7-lbr-dense-ln-b2500-max"] == "$-$0.010"
+    assert n.values["o10o7-n-stages"] == "6" and n.values["o10o7-n-seeds"] == "2" and n.values["o10o7-lbr-docs"] == "6"
+    assert not any(k.startswith("o10-") for k in n.values)
+    assert all(n.meanings[k].startswith("O10.3 on the O7 first stages") for k in n.values)
+
+    t = jt.o10o7_table(rows)
+    assert t["comparison"].drop_duplicates().tolist() == [jt.O10_COMPARISONS[c][2] for c in ("mn", "lm", "ln")]
+    lbr = t[(t["dataset"] == "LBR") & (t["comparison"] == jt.O10_COMPARISONS["ln"][2])]
+    assert lbr["retriever"].tolist() == ["BGE", "E5", "GTE", "BM25+BGE", "BM25+E5", "BM25+GTE"]
+    assert lbr["A"].tolist() == ["$-$0.010"] * 3 + ["+0.210$^{2}$"] * 3 and lbr["B"].tolist() == ["--"] * 6
+    assert set(t[t["dataset"] == "CUAD"]["Fixed"]) == {"--"}  # no CUAD rows in the synthetic runs
+
+    pu = jt.o10o7_numbers(jt.o10_rows(by_seed, "precision_unique"), list(by_seed), "P_unique", "o10o7pu", intervals=False)
+    assert pu.values["o10o7pu-lbr-hyb-ln-b2500-npos"] == "6" and pu.values["o10o7pu-lbr-hybgte-a-ln-b2500-diff"] == "+0.021"
+    assert not any("-ci-s" in k or k.startswith("o10o7-") for k in pu.values)
+
+
+def test_o10o7_check_and_unchanged_defaults(tmp_path):
+    import json
+
+    by_seed = jt.o10_runs([o10o7_run(tmp_path, 42, 0.0)])
+    rows = jt.o10_rows(by_seed)
+    with pytest.raises(ValueError, match="first stages"):
+        jt.o10o7_check(rows[rows["retriever"] != "dense_gte"])
+    other = rows.assign(lm_n_docs=7)
+    with pytest.raises(ValueError, match="held-out documents"):
+        jt.o10o7_check(rows, other)
+    jt.o10o7_check(rows, rows)
+    jt.o10o7_check(rows, rows[rows["dataset"] == "cuad"])  # a collection the O10 runs do not hold is not compared
+    # The split and gold fingerprints of the two sets of runs must agree.
+    other_runs = jt.o10_runs([o10o7_run(tmp_path, 43, 0.0)])
+    jt.o10o7_check(rows, rows, by_seed, other_runs)
+    cfg_path = other_runs[43]["run"] / "run_config.json"
+    cfg_path.write_text(json.dumps({**json.loads(cfg_path.read_text()), "test_file_sha256": "abc"}))
+    assert jt.o10_split_fingerprints(other_runs) == {("abc", None)}
+    with pytest.raises(ValueError, match="held-out split or gold file differs"):
+        jt.o10o7_check(rows, rows, by_seed, other_runs)
+    with pytest.raises(ValueError, match="without a family"):
+        jt.o10_setting_numbers(rows, [42], "x", retr_slug=jt.O7_RETR_SLUG, families={"dense_bge": "dense"})
+    with pytest.raises(KeyError):  # the default slugs are still the five established first stages
+        jt.o10_setting_numbers(rows, [42])
+    # Without families the keys of the established first stages have no family counts.
+    main = jt.o10_setting_numbers(jt.o10_rows(jt.o10_runs([o10_run(tmp_path, 44, 0.1)])), [44])
+    assert "o10-cuad-mpnet-lm-b2500-n" in main.values and not any("-dense-" in k or "-hyb-" in k for k in main.values)
+    assert all(m.startswith("O10: ") for m in main.meanings.values())
+
 def test_a3_and_o9_numbers(tmp_path):
     import json
 

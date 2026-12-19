@@ -73,6 +73,15 @@ document). Writes CSV, Markdown and LaTeX per table (paper_tables.write):
   (o10o9-<ds>-<trdense|trhyb|undense|unhyb|bm25>-*), whether a reranked first stage
   reaches the trained encoders alone (o10o9-<ds>-best-*, -n-*-reach-*), and
   appendix_o10_o9 (B = 2500).
+- O10.3 on the O7 first stages (--o10-o7-runs, default every
+  runs/o10-o7-minilm-seed*: the legal reranker of each seed rescoring the logged
+  top 50 of BGE, E5 and GTE, alone and fused with BM25, on the held-out
+  documents, all splitters): keys
+  o10o7-<lbr|cuad>-<bge|e5|gte|hybbge|hybe5|hybgte>-<splitter>-... per setting and
+  counts over settings per collection and per first stage, splitter or family
+  (o10o7-<ds>[-<stage|splitter|dense|hyb>]-<mn|ln|lm>-<b2500|k10>-*), the same for
+  P_unique (o10o7pu-*), and appendix_o10_o7 (the three pairwise differences at
+  B = 2500). The held-out documents and queries must equal those of the O10 runs.
 - text numbers of the A1 pilot (kappa from annotations/a1/odgovori), the
   A3 extraction (runs/a3-extraction/cuad_stats_v2.csv) and the O9 split
   and pairs (splits/o9_test.json, runs/o9-pairs.log), and the O9 encoders'
@@ -128,6 +137,12 @@ DS_SLUG = {"legalbenchrag": "lbr", "cuad": "cuad"}
 CHUNK_SLUG = {"naive": "fixed", "rcts": "rcts", "struct_a": "a", "struct_b": "b", "struct_c": "c"}
 RETR_SLUG = {"bm25": "bm25", "dense_generic": "mpnet", "dense_legalbert": "legalbert",
              "hybrid_generic": "hybmpnet", "hybrid_legalbert": "hyblegalbert"}
+# The six first stages of O7 (configs/o7.yaml): BGE, E5 and GTE, alone and fused with BM25.
+O7_RETRIEVER_NAMES = {"dense_bge": "BGE", "dense_e5": "E5", "dense_gte": "GTE",
+                      "hybrid_bge": "BM25+BGE", "hybrid_e5": "BM25+E5", "hybrid_gte": "BM25+GTE"}
+O7_RETR_SLUG = {"dense_bge": "bge", "dense_e5": "e5", "dense_gte": "gte",
+                "hybrid_bge": "hybbge", "hybrid_e5": "hybe5", "hybrid_gte": "hybgte"}
+O7_FAMILY = {r: "dense" if r.startswith("dense_") else "hyb" for r in O7_RETRIEVER_NAMES}
 SOURCE_SLUG = {
     ("legalbenchrag", "all"): "lbr", ("legalbenchrag", "legalbenchrag_contractnli"): "contractnli",
     ("legalbenchrag", "legalbenchrag_cuad"): "lbrcuad", ("legalbenchrag", "legalbenchrag_maud"): "maud",
@@ -1122,14 +1137,17 @@ def seed_range(mean: float, lo: float, hi: float, sign: bool = False) -> str:
     return f"{f(mean)} ({f(lo)}--{f(hi)})"
 
 
-def o10_table(rows: pd.DataFrame, depth: str = "b2500") -> pd.DataFrame:
-    """Compact: legal minus MS MARCO and legal minus none per dataset and retriever (rows) and splitter."""
+def o10_table(rows: pd.DataFrame, depth: str = "b2500", retrievers: dict[str, str] | None = None,
+              comparisons: tuple[str, ...] = ("lm", "ln")) -> pd.DataFrame:
+    """Compact: legal minus MS MARCO and legal minus none per dataset and retriever (rows) and splitter.
+    ``retrievers`` maps the first stages of the rows to their names (default: the five established ones)."""
+    names = RETRIEVER_NAMES if retrievers is None else retrievers
     r = rows[rows["depth"] == depth]
     out = []
-    for cmp_ in ("lm", "ln"):
+    for cmp_ in comparisons:
         for ds in pt.DATASETS:
-            for ret in RETRIEVERS:
-                row = {"comparison": O10_COMPARISONS[cmp_][2], "dataset": pt.SHORT_NAMES[ds], "retriever": RETRIEVER_NAMES[ret]}
+            for ret in names:
+                row = {"comparison": O10_COMPARISONS[cmp_][2], "dataset": pt.SHORT_NAMES[ds], "retriever": names[ret]}
                 for c in CHUNKINGS:
                     x = r[(r["dataset"] == ds) & (r["retriever"] == ret) & (r["chunking"] == c)]
                     row[CHUNKING_NAMES[c]] = (seed_cell(x[f"{cmp_}_diff"].iloc[0], x[f"{cmp_}_nsig_pos"].iloc[0],
@@ -1210,17 +1228,21 @@ def o10_numbers(rows: pd.DataFrame, by_seed: dict[int, dict]) -> Numbers:
 
 
 def o10_setting_numbers(rows: pd.DataFrame, seeds: list[int], prefix: str = "o10", metric: str = "R_unique",
-                        intervals: bool = True) -> Numbers:
-    """Keys per setting and counts over settings of one metric's o10_rows (prefix o10 = R_unique)."""
+                        intervals: bool = True, retr_slug: dict[str, str] | None = None, label: str = "O10",
+                        families: dict[str, str] | None = None) -> Numbers:
+    """Keys per setting and counts over settings of one metric's o10_rows (prefix o10 = R_unique).
+    ``retr_slug`` names the first stages of the rows in the keys (default: the five established ones);
+    ``families`` (retriever -> slug) adds the counts per collection and family of first stages."""
+    slugs = RETR_SLUG if retr_slug is None else retr_slug
     n = Numbers()
     for row in rows.to_dict("records"):
-        key = f"{prefix}-{DS_SLUG[row['dataset']]}-{RETR_SLUG[row['retriever']]}-{CHUNK_SLUG[row['chunking']]}"
+        key = f"{prefix}-{DS_SLUG[row['dataset']]}-{slugs[row['retriever']]}-{CHUNK_SLUG[row['chunking']]}"
         d = row["depth"]
         for lv in ("none", "msmarco", "legal"):
-            n.add(f"{key}-{lv}-{d}", plain(row[lv]), f"O10: {metric} ({d}) with reranker '{lv}'" + (", mean over seeds" if lv == "legal" else ""))
-        n.add(f"{key}-legal-{d}-range", f"{plain(row['legal_min'])}--{plain(row['legal_max'])}", "O10: legal reranker, seed range")
+            n.add(f"{key}-{lv}-{d}", plain(row[lv]), f"{label}: {metric} ({d}) with reranker '{lv}'" + (", mean over seeds" if lv == "legal" else ""))
+        n.add(f"{key}-legal-{d}-range", f"{plain(row['legal_min'])}--{plain(row['legal_max'])}", f"{label}: legal reranker, seed range")
         for c in O10_COMPARISONS:
-            what = f"O10: {O10_COMPARISONS[c][2]}, {metric} ({d})"
+            what = f"{label}: {O10_COMPARISONS[c][2]}, {metric} ({d})"
             n.add(f"{key}-{c}-{d}-diff", signed(row[f"{c}_diff"]), f"{what}, mean over seeds")
             n.add(f"{key}-{c}-{d}-range", f"{signed(row[f'{c}_min'])} to {signed(row[f'{c}_max'])}", f"{what}, seed range")
             n.add(f"{key}-{c}-{d}-nsig", str(int(row[f"{c}_nsig_pos"] if row[f"{c}_diff"] >= 0 else row[f"{c}_nsig_neg"])),
@@ -1229,17 +1251,24 @@ def o10_setting_numbers(rows: pd.DataFrame, seeds: list[int], prefix: str = "o10
                 n.add(f"{key}-{c}-{d}-ci-s{s}", ci(row[f"{c}_ci_low_s{s}"], row[f"{c}_ci_high_s{s}"]),
                       f"{what}: 95% document bootstrap interval, seed {s}")
 
-    # Counts over settings: per collection, per collection and retriever, per collection and splitter.
+    # Counts over settings: per collection, per collection and retriever, per collection and splitter
+    # (and per collection and family of first stages, when families are given).
     k_all = len(seeds)
+    groups = [["dataset"], ["dataset", "retriever"], ["dataset", "chunking"]]
+    if families:
+        rows = rows.assign(family=rows["retriever"].map(families))
+        if rows["family"].isna().any():
+            raise ValueError(f"{label}: first stages without a family: {sorted(set(rows.loc[rows['family'].isna(), 'retriever']))}")
+        groups.append(["dataset", "family"])
     for d in O10_DEPTHS:
         r = rows[rows["depth"] == d]
-        for group in (["dataset"], ["dataset", "retriever"], ["dataset", "chunking"]):
+        for group in groups:
             for keys, part in r.groupby(group):
                 keys = keys if isinstance(keys, tuple) else (keys,)
-                parts = [DS_SLUG[keys[0]]] + [RETR_SLUG.get(k, CHUNK_SLUG.get(k, k)) for k in keys[1:]]
+                parts = [DS_SLUG[keys[0]]] + [slugs.get(k, CHUNK_SLUG.get(k, k)) for k in keys[1:]]
                 base = f"{prefix}-" + "-".join(parts)
                 for c in O10_COMPARISONS:
-                    what = f"O10: {O10_COMPARISONS[c][2]}, {metric} ({d}), over {'/'.join(group)}"
+                    what = f"{label}: {O10_COMPARISONS[c][2]}, {metric} ({d}), over {'/'.join(group)}"
                     n.add(f"{base}-{c}-{d}-n", str(len(part)), f"{what}: settings")
                     n.add(f"{base}-{c}-{d}-npos", str(int((part[f"{c}_diff"] > 0).sum())), f"{what}: settings with a positive mean over seeds")
                     n.add(f"{base}-{c}-{d}-nneg", str(int((part[f"{c}_diff"] < 0).sum())), f"{what}: settings with a negative mean over seeds")
@@ -2482,6 +2511,68 @@ def o10o9_numbers(rows: pd.DataFrame) -> Numbers:
     return n
 
 
+# --- O10.3 on the O7 first stages: the same three states for BGE, E5 and GTE, alone and fused with BM25 ----
+
+O10O7_LABEL = "O10.3 on the O7 first stages"
+
+
+def o10_split_fingerprints(by_seed: dict[int, dict]) -> set[tuple]:
+    """(sha256 of the held-out split file, sha256 of the gold file) over the runs of all seeds (o10_runs)."""
+    out = set()
+    for entry in by_seed.values():
+        cfg = json.loads((entry["run"] / "run_config.json").read_text(encoding="utf-8"))
+        out.add((cfg.get("test_file_sha256"), cfg.get("gold_sha256")))
+    return out
+
+
+def o10o7_check(rows: pd.DataFrame, main_rows: pd.DataFrame | None = None, by_seed: dict[int, dict] | None = None,
+                main_by_seed: dict[int, dict] | None = None) -> None:
+    """``rows`` (o10_rows of the runs over the O7 first stages) must hold exactly the six O7 first stages
+    and, when the runs over the established first stages are given, the same held-out documents and
+    queries: the same split and gold file (``by_seed`` and ``main_by_seed``, as o10_runs returns them)
+    and the same number of documents and queries per collection (``main_rows``), so that the text can
+    call them the same documents."""
+    odd = set(rows["retriever"]) ^ set(O7_RETRIEVER_NAMES)
+    if odd:
+        raise ValueError(f"{O10O7_LABEL}: unexpected or missing first stages {sorted(odd)}")
+    if by_seed is not None and main_by_seed is not None:
+        ours, theirs = o10_split_fingerprints(by_seed), o10_split_fingerprints(main_by_seed)
+        if ours != theirs:
+            raise ValueError(f"{O10O7_LABEL}: held-out split or gold file differs from the O10 runs: "
+                             f"{sorted(map(str, ours))} against {sorted(map(str, theirs))}")
+    if main_rows is None:
+        return
+    for ds in rows["dataset"].unique():
+        ours, theirs = rows[rows["dataset"] == ds].iloc[0], main_rows[main_rows["dataset"] == ds]
+        if not len(theirs):
+            continue
+        size = lambda r: (int(r["lm_n_docs"]), int(r["lm_n_queries"]))  # noqa: E731
+        if size(ours) != size(theirs.iloc[0]):
+            raise ValueError(f"{O10O7_LABEL}: {ds} has {size(ours)} held-out documents and queries, "
+                             f"the O10 runs {size(theirs.iloc[0])}")
+
+
+def o10o7_table(rows: pd.DataFrame, depth: str = "b2500") -> pd.DataFrame:
+    """All three pairwise differences per collection and O7 first stage (rows) and splitter."""
+    return o10_table(rows, depth, O7_RETRIEVER_NAMES, comparisons=("mn", "lm", "ln"))
+
+
+def o10o7_numbers(rows: pd.DataFrame, seeds: list[int], metric: str = "R_unique", prefix: str = "o10o7",
+                  intervals: bool = True) -> Numbers:
+    """Keys <prefix>-<lbr|cuad>-<bge|e5|gte|hybbge|hybe5|hybgte>-<splitter>-... per setting, and counts over
+    settings per collection and per collection and first stage, splitter or family (dense, hyb), as
+    o10_setting_numbers gives them for the established first stages."""
+    n = o10_setting_numbers(rows, seeds, prefix, metric, intervals=intervals, retr_slug=O7_RETR_SLUG,
+                            label=O10O7_LABEL, families=O7_FAMILY)
+    for ds in rows["dataset"].unique():
+        r = rows[(rows["dataset"] == ds) & (rows["depth"] == "b2500")]
+        n.add(f"{prefix}-{DS_SLUG[ds]}-docs", f"{int(r['lm_n_docs'].iloc[0]):,}", f"{O10O7_LABEL}: held-out documents of this collection")
+        n.add(f"{prefix}-{DS_SLUG[ds]}-queries", f"{int(r['lm_n_queries'].iloc[0]):,}", f"{O10O7_LABEL}: queries on the held-out documents")
+    n.add(f"{prefix}-n-seeds", str(len(seeds)), f"{O10O7_LABEL}: reranker seeds")
+    n.add(f"{prefix}-n-stages", str(rows["retriever"].nunique()), f"{O10O7_LABEL}: first stages (BGE, E5 and GTE, alone and fused with BM25)")
+    return n
+
+
 def write_numbers(path: Path, numbers: Numbers) -> None:
     """Same \\res macro as icist_2/tables/numbers.tex: an unknown key prints ??key?? in red."""
     lines = [
@@ -2562,6 +2653,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--o10-o9-runs", type=Path, nargs="+", default=None,
                         help="O10.3 on the O9 first stages, one run per reranker seed (runs/o10-o9-minilm-seed*): "
                              "keys o10o9-* and appendix_o10_o9")
+    parser.add_argument("--o10-o7-runs", type=Path, nargs="*", default=None,
+                        help="O10.3 on the O7 first stages, one run per reranker seed: keys o10o7-*, o10o7pu-* and "
+                             "appendix_o10_o7 (default: every runs/o10-o7-minilm-seed*; pass no value to skip)")
     args = parser.parse_args(argv)
     log = lambda msg: print(msg, flush=True)  # noqa: E731
 
@@ -2628,10 +2722,12 @@ def main(argv: list[str] | None = None) -> int:
         numbers.update(expansion_numbers(rows, pre))
 
     aligned: dict[str, str] = {}
+    o10_main_rows = o10_main_by_seed = None
     o10_dirs = args.o10 if args.o10 is not None else sorted(Path("runs").glob("o10-minilm-seed*"))
     if o10_dirs:
         by_seed = o10_runs(o10_dirs)
         rows = o10_rows(by_seed)
+        o10_main_rows, o10_main_by_seed = rows, by_seed
         rows.to_csv(args.out / "o10_rows.csv", index=False)
         tables["results_legal_reranker"] = o10_table(rows)
         tables["appendix_legal_reranker"] = o10_appendix(rows)
@@ -2732,6 +2828,21 @@ def main(argv: list[str] | None = None) -> int:
         tables["appendix_o10_o9"] = o10o9_table(o10o9)
         aligned["appendix_o10_o9"] = "llrrrrr"
         log(f"journal_tables: O10.3 on the O9 first stages from {[str(r) for r in args.o10_o9_runs]}: {len(o10o9)} rows")
+    o10o7_dirs = args.o10_o7_runs if args.o10_o7_runs is not None else sorted(Path("runs").glob("o10-o7-minilm-seed*"))
+    if o10o7_dirs:
+        by_seed7 = o10_runs(o10o7_dirs)
+        o10o7 = o10_rows(by_seed7)
+        o10o7_check(o10o7, o10_main_rows, by_seed7, o10_main_by_seed)
+        o10o7.to_csv(args.out / "o10_o7_rows.csv", index=False)
+        numbers.update(o10o7_numbers(o10o7, list(by_seed7)))
+        tables["appendix_o10_o7"] = o10o7_table(o10o7)
+        aligned["appendix_o10_o7"] = "lll" + "r" * len(CHUNKINGS)
+        o10o7_pu = o10_rows(by_seed7, "precision_unique")
+        o10o7_pu.to_csv(args.out / "o10_o7_rows_precision_unique.csv", index=False)
+        numbers.update(o10o7_numbers(o10o7_pu, list(by_seed7), "P_unique", "o10o7pu", intervals=False))
+        log(f"journal_tables: O10.3 on the O7 first stages from {[str(r) for r in o10o7_dirs]}: {len(o10o7)} rows")
+    else:
+        log("journal_tables: no runs/o10-o7-minilm-seed*, o10o7-* keys skipped")
 
     compact = {
         "appendix_cuad_categories": ("appendix_cuad_categories_compact",
