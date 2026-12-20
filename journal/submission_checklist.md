@@ -49,20 +49,20 @@ Oznake: `[ ]` treba uraditi; `[x]` urađeno u `journal/`; **NIJE POTVRĐENO** zn
 - [ ] **Sopstveni radovi** se citiraju u trećem licu: „use the third person when referring to your previously published work“ [D], i tako da ne otkriju autore [U]. ICIST radovi se ne citiraju (odluka iznad).
 - [ ] **Bez zahvalnica, izjava o doprinosu i finansiranja u rukopisu** [D]. Sve to ide na posebnu naslovnu stranu: `journal/title_page.tex`.
 - [ ] **Naslovna strana** se šalje posebno: „A separate Title Page should be submitted, containing title, author names, affiliations“ i kontakt autora za korespondenciju; ORCID ako postoji. [U]
-- [ ] **Repozitorijum** za recenzente mora biti anoniman: „ensure that any datasets, code, or supplementary materials shared for peer review are fully anonymised.“ [D] (O13, korak 4)
+- [ ] **Repozitorijum** za recenzente mora biti anoniman: „ensure that any datasets, code, or supplementary materials shared for peer review are fully anonymised.“ [D] (O13, korak 4) Po izjavi od 19. 12. 2026 podaci i kod su dostupni na zahtev, pa se recenzentima ništa ne deli; stavka važi samo ako se repozitorijum ipak doda (odluka o koracima 1–4 u O13 je otvorena).
 - [ ] **Predlog recenzenata** nije obavezan; preporučuje se „a mix of reviewers from different countries and different institutions“. [U] (A10)
 
 ## 5. Izjave (Declarations)
 
 Prema [U]: „Declarations include Funding, Competing interests, Ethics approval, Consent, Data, Materials and/or Code availability and Authors' contribution statements“. Izjave idu na naslovnu stranu („Please use the title page for providing the statements“) i u formu sistema za slanje, a u objavljenom radu se koristi samo ono što je uneto u formu. Rad bez izjava se vraća: „submissions that do not include relevant declarations will be returned as incomplete“. Mesta za sve izjave su u `journal/sections/declarations.tex`.
 
-- [ ] **Finansiranje**: puni naziv finansijera i broj ugovora, i u sistemu za slanje. [U]
-- [ ] **Sukob interesa**: finansijski i nefinansijski interesi u poslednje 3 godine od početka rada. [U]
+- [x] **Finansiranje**: puni naziv finansijera i broj ugovora, i u sistemu za slanje. [U] Upisano 19. 12. 2026 (tekst dao Matija, menja ga po potrebi): Ministry of Science, Technological Development and Innovation of the Republic of Serbia, Contract 451-03-34/2026-03/200103. Isto uneti u sistem za slanje.
+- [x] **Sukob interesa**: finansijski i nefinansijski interesi u poslednje 3 godine od početka rada. [U] Nema (Matija, 19. 12. 2026); u izjavi stoji Springerova rečenica „The authors have no competing interests to declare that are relevant to the content of this article.“
 - [x] **Etičko odobrenje**: obavezno za istraživanja sa ljudima. [U] Odlučeno 19. 12. 2026 (Matija): etički odbor se ne izjašnjava; u izjavi stoji „Not applicable“.
-- [ ] **Saglasnost**: za učešće, i za objavljivanje navoda pravnika ako se navode. [U]
-- [ ] **Dostupnost podataka**: „All original research must include a data availability statement.“ [U] Izjava kaže kako se podacima pristupa i pod kojim uslovima se mogu ponovo koristiti; primeri su u [DA]. (O13)
-- [ ] **Dostupnost materijala i koda** je na listi [U], bez posebnih uputstava. (O13)
-- [ ] **Doprinos autora** je preporučen; može slobodnim tekstom ili po CRediT-u. [U] Svi autori moraju ispuniti četiri kriterijuma autorstva, a posle prihvatanja se autori ne menjaju. [U]
+- [~] **Saglasnost**: za učešće, i za objavljivanje navoda pravnika ako se navode. [U] U izjavi stoji „Not applicable“ (19. 12. 2026), jer rad ne objavljuje lične podatke i ne imenuje pravnika; Matija to nije izričito odlučio, treba da potvrdi.
+- [x] **Dostupnost podataka**: „All original research must include a data availability statement.“ [U] Izjava kaže kako se podacima pristupa i pod kojim uslovima se mogu ponovo koristiti; primeri su u [DA]. (O13) Upisano 19. 12. 2026, rečenicom koju je dao Matija: „All applications and datasets used in this research are available upon reasonable request to the corresponding author.“ Iza nje su ostali javni izvori (CUAD, LegalBench-RAG i njegova četiri skupa) sa licencama. Rad više ne upućuje na repozitorijum.
+- [x] **Dostupnost materijala i koda** je na listi [U], bez posebnih uputstava. (O13) Kod: ista Matijina rečenica (na zahtev odgovornom autoru). Materijali: „Not applicable“.
+- [~] **Doprinos autora** je preporučen; može slobodnim tekstom ili po CRediT-u. [U] Svi autori moraju ispuniti četiri kriterijuma autorstva, a posle prihvatanja se autori ne menjaju. [U] Nacrt po CRediT-u upisan 19. 12. 2026, izveden iz podele posla u planu (strane 3–4); ne navodi ko je označavao ni ocenjivao. Čeka Matijinu proveru.
 - [ ] **Zahvalnice** idu „in a separate section on the title page“. [U]
 
 ## 6. Izjava o upotrebi AI
