@@ -354,5 +354,5 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
   - Sukoba interesa nema.
   - Podaci i kod: „All applications and datasets used in this research are available upon reasonable request to the corresponding author.“ U izjavi o podacima iza te rečenice ostaju javni izvori i njihove licence. Rad zato ne najavljuje javni repozitorijum; u `limitations.tex` („Data and people“) piše „share“ umesto „publish“.
   - Saglasnost za objavljivanje i dostupnost materijala: „Not applicable“. Matija to nije izričito rekao; čeka potvrdu.
-  - Doprinos autora je nacrt po CRediT-u iz podele posla u planu (strana 4) i čeka Matijinu proveru. Ne navodi ko je označavao ni ocenjivao. „Conceptualization“ (Janko, Matija, Dražen) nije iz plana, nego pretpostavka.
+  - Doprinos autora: 14 CRediT uloga po Matijinoj raspodeli (20. 12. 2026). Ne navodi ko je označavao ni ocenjivao. Janko i Matija stoje uvek zajedno i obojeni su crveno (`\textcolor{red}`) dok se ne odluči redosled autora; tada se po potrebi zameni redosled njihova dva imena i skine boja.
   - Otvoreno: koraci 1–4 u O13 (javni repozitorijum, objava anotacija, modeli na Hugging Face-u, anonimna kopija) po ovoj izjavi nisu potrebni za slanje. Da li se zatvaraju kao „ne radi se“ odlučuje Matija; od toga zavisi i šta zamenjuje `\todo` za repozitorijum u `methods.tex` („Reproducibility“).
