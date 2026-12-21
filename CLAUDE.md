@@ -339,7 +339,7 @@ Rad 2, „Do Clause Boundaries Help? Structure-Aware Chunking and Distinct Evide
 - **Autori za sada nisu na prvoj strani rukopisa (20. 12. 2026, Matija).** U `main.tex` je `\input{sections/authors}` zakomentarisan. Autori ostaju u `sections/authors.tex` i na posebnoj naslovnoj strani (`title_page.tex`). Imena i dalje stoje u izjavi o doprinosu autora na kraju rukopisa. Otvoreno:
   - redosled autora: odlučeno 21. 12. 2026 (Matija), prvi je Tufegdžić, kao u `authors.tex`; crvena boja u izjavi o doprinosu je skinuta;
   - autor za korespondenciju: sada Janko (`\author*`);
-  - ORCID-i;
+  - ORCID-i: upisani 21. 12. 2026 (Matija) na posebnoj naslovnoj strani, `journal/sections/orcid.tex`, kao tekst (klasa traži logo `Orcidlogo.eps`, kojeg nema): Janko 0009-0001-7439-7034, Matija 0009-0005-2795-5709, Dražen 0000-0003-2564-4526; Marija nema ORCID;
   - da li je pravnik koautor.
 - **O13.5 za časopis (19. 12. 2026, `b667ecd`):** `bash scripts/reproduce.sh tables` pravi i tabele časopisa (faza 4–5 od 6; `JOURNAL=0` je isključuje, `JOBS` i `MIN_FREE_GB` biraju paralelnost).
   - Ono što je tražilo GPU uzima se kako je logovano i samo se čita: logovi O7, O9 i O10, ablacija šablona i `training_run.json` modela. Tabele runova sa ponovnim ocenjivanjem računaju se iz logovanih skorova (`rerank_compare --rescored-from`, bez modela).
