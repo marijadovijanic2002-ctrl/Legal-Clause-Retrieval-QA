@@ -47,6 +47,14 @@ contract and the reference can only steer the reranker within it::
         --chunkings naive struct_a --all-queries --query-rewrite lbr_core \
         --label msmarco_core --out runs/o11-lbr-template-ablation-doc
 
+Header test of the journal revision: ``--passage-header`` gives the rescoring
+model the document header that the dense encoders embed with a passage
+(``metadata.build_embedding_text``), with the original or a rewritten question::
+
+    python -m src.eval.rerank_compare --model cross-encoder/ms-marco-MiniLM-L-6-v2 \
+        --datasets legalbenchrag --chunkings naive struct_a --all-queries \
+        --passage-header --label msmarco_header --out runs/rev-header-orig
+
 writes to ``--out`` (must be new): ``run_config.json``, ``gold.jsonl`` (test
 queries), ``candidates/`` (legal reranker logs, in the runlog format),
 and ``tables/{per_query.csv, summary.csv, stats_comparisons.csv,
@@ -380,15 +388,19 @@ def compare(
     label: str = STATES[2],
     source_runs: Mapping[str, Path] | None = None,
     rescored_from: Path | None = None,
+    passage_header: bool = False,
 ) -> Path:
     """``all_queries`` keeps every query instead of the O9 test documents'
     (for analyses of paper 2's own results, not of a trained model);
     ``query_rewrite`` changes the question the rescoring model reads
     (``QUERY_REWRITES``), while ``--verify`` keeps the logged question;
+    ``passage_header`` puts the dense encoders' document header before each
+    passage the rescoring model reads (``--verify`` keeps the logged text);
     ``source_runs`` replaces the configured run of a collection;
     ``rescored_from`` takes the rescored logs from that earlier run of the
     same command instead of scoring (statistics only: no model, no
     rebuilt passages, no verification)."""
+    from src.chunking.metadata import build_embedding_text
     from src.chunking.parent_child import expand_log, parent_map
     from src.eval.run_experiments import build_chunks, is_derived, load_dataset
 
@@ -406,6 +418,8 @@ def compare(
             "max_queries": max_queries, "k_values": cmp["k_values"], "budgets": cmp["budgets"],
             "test_file_sha256": sha256_file(test_file),
         }
+        if passage_header:  # runs made before the option do not have the key
+            expected["passage_header"] = True
         wanted = (source_runs or {}).keys() | cmp["sources"].keys()
         check_rescored(rescored, expected, [d for d in wanted if not datasets or d in datasets])
     (out_dir / tables.TABLES_DIR).mkdir(parents=True, exist_ok=True)
@@ -431,6 +445,7 @@ def compare(
         "label": label,
         "query_rewrite": query_rewrite,
         "all_queries": all_queries,
+        "passage_header": passage_header,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "model": model,
         "training_run": _training_run(model),
@@ -538,7 +553,10 @@ def compare(
                 source_info["verify_max_abs_diff"][chunking] = worst
                 log(f"{dataset} | {chunking}: rebuilt text reproduces MS MARCO scores (max diff {worst:.1e})")
             started = time.perf_counter()
-            scores = score_pairs(originals, scored_question_of, text_of, legal_score, depth)
+            scored_text_of = text_of
+            if passage_header:
+                scored_text_of = {cid: build_embedding_text(c, documents[c.doc_id]) for cid, c in chunk_of.items()}
+            scores = score_pairs(originals, scored_question_of, scored_text_of, legal_score, depth)
             seconds = time.perf_counter() - started
             log(f"{dataset} | {chunking}: {len(scores)} distinct pairs scored in {seconds:.0f} s")
             per_query_ms = 1000 * seconds / max(1, sum(map(len, originals.values())))
@@ -547,7 +565,7 @@ def compare(
                 if chunking in children:
                     child_logs[(chunking, name)] = legal_logs
                 emit(chunking, name, legal_logs, logs)
-            del originals, scores, text_of
+            del originals, scores, text_of, scored_text_of
         gold_out[dataset] = [q for key, q in gold.items() if key in queries_kept]
     collector.close()
     if rescored_from is not None:
@@ -639,6 +657,10 @@ def main(argv: list[str] | None = None) -> int:
         help="Rescore this run's logs for a collection instead of the configured one (repeatable)",
     )
     parser.add_argument("--label", default=STATES[2], help="Rerank value of the rescored state, e.g. msmarco_details")
+    parser.add_argument(
+        "--passage-header", action="store_true",
+        help="The rescoring model reads each passage after the document header that the dense encoders embed",
+    )
     parser.add_argument("--verify", type=int, default=DEFAULT_VERIFY, help="Test queries per file to verify text on; 0 = off")
     parser.add_argument("--n-boot", type=int, default=stats.DEFAULT_N_BOOT)
     parser.add_argument("--n-perm", type=int, default=stats.DEFAULT_N_PERM)
@@ -656,7 +678,7 @@ def main(argv: list[str] | None = None) -> int:
         config, test_file, args.model, args.out, args.chunking, args.retrievers, args.datasets,
         args.max_queries, args.verify, args.n_boot, args.n_perm, args.seed,
         args.all_queries, args.query_rewrite, args.label, parse_sources(args.source),
-        rescored_from=args.rescored_from,
+        rescored_from=args.rescored_from, passage_header=args.passage_header,
     )
     log(f"Wrote {out}")
     return 0

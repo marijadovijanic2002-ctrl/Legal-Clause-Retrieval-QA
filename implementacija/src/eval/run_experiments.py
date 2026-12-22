@@ -22,6 +22,7 @@ from pathlib import Path
 
 import yaml
 
+from src.chunking.matched import chunk_matched
 from src.chunking.metadata import build_embedding_text
 from src.chunking.naive import Chunk, chunk_naive
 from src.chunking.parent_child import expand_log, parent_map
@@ -32,7 +33,11 @@ from src.data.schema import Document, Query
 from src.eval import fragmentation, provenance, rerank_effect, runlog, stats, tables
 from src.retrieval.model_spec import model_spec
 
-CHUNKERS = {"naive": chunk_naive, "rcts": chunk_rcts, "struct_a": chunk_struct_a, "struct_b": chunk_struct_b}
+CHUNKERS = {
+    "naive": chunk_naive, "rcts": chunk_rcts, "struct_a": chunk_struct_a, "struct_b": chunk_struct_b,
+    # Controls of the journal revision (configs/revision_splitters.yaml): no overlap, and A's lengths at random cuts.
+    "naive0": chunk_naive, "rcts0": chunk_rcts, "matched": chunk_matched,
+}
 
 # Retriever -> the base indexes it is built from. Any ``dense_<x>`` is an
 # embedder named in the config's models; ``hybrid_<x>`` fuses BM25 with it.
