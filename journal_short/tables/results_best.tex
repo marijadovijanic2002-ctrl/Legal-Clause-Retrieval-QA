@@ -1,0 +1,18 @@
+\begin{tabular}{lllrrl}
+\toprule
+dataset & depth & configuration & $\Runique$ & $P^{\mathrm{unique}}$ & $R\_k$ same \\
+\midrule
+LBR & k = 1 & C, MPNet & 0.237 & 0.096 & yes \\
+LBR & k = 5 & C, MPNet & 0.503 & 0.039 & yes \\
+LBR & k = 10 & C, MPNet & 0.621 & 0.024 & yes \\
+LBR & B = 500 & A, MPNet & 0.145 & 0.142 & yes \\
+LBR & B = 2500 & A, MPNet & 0.332 & 0.071 & yes \\
+LBR & B = 5000 & A, MPNet & 0.428 & 0.047 & yes \\
+CUAD & k = 1 & C, BM25+MPNet + rerank & 0.346 & 0.147 & yes \\
+CUAD & k = 5 & C, BM25+MPNet + rerank & 0.594 & 0.042 & yes \\
+CUAD & k = 10 & C, BM25+MPNet + rerank & 0.700 & 0.027 & yes \\
+CUAD & B = 500 & A, BM25+MPNet + rerank & 0.267 & 0.181 & yes \\
+CUAD & B = 2500 & A, BM25+MPNet + rerank & 0.461 & 0.075 & yes \\
+CUAD & B = 5000 & A, BM25+MPNet + rerank & 0.548 & 0.049 & no \\
+\bottomrule
+\end{tabular}

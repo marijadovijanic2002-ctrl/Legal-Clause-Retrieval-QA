@@ -1,0 +1,21 @@
+\begin{tabular}{llrrlrl}
+\toprule
+collection & pairs & n & $\rho$, $\Runique$ & $\Runique$ interval & $\rho$, $P^{\mathrm{unique}}$ & $P^{\mathrm{unique}}$ interval \\
+\midrule
+LegalBench-RAG & all (query, system) pairs & 90 & 0.77 & [0.65, 0.87] & 0.74 & [0.62, 0.86] \\
+LegalBench-RAG & Fixed only & 30 & 0.64 & [0.34, 0.86] & 0.62 & [0.34, 0.87] \\
+LegalBench-RAG & A only & 30 & 0.80 & [0.63, 0.91] & 0.72 & [0.53, 0.90] \\
+LegalBench-RAG & A + rerank only & 30 & 0.85 & [0.66, 0.97] & 0.84 & [0.64, 0.96] \\
+LegalBench-RAG & differences within a query & 90 & 0.60 & [0.35, 0.80] & 0.58 & [0.38, 0.77] \\
+CUAD & all (query, system) pairs & 90 & 0.81 & [0.70, 0.90] & 0.77 & [0.64, 0.87] \\
+CUAD & Fixed only & 30 & 0.79 & [0.62, 0.91] & 0.72 & [0.53, 0.85] \\
+CUAD & A only & 30 & 0.81 & [0.59, 0.94] & 0.83 & [0.64, 0.95] \\
+CUAD & A + rerank only & 30 & 0.84 & [0.64, 0.98] & 0.77 & [0.53, 0.94] \\
+CUAD & differences within a query & 90 & 0.63 & [0.40, 0.80] & 0.49 & [0.28, 0.66] \\
+Both & all (query, system) pairs & 180 & 0.79 & [0.70, 0.85] & 0.75 & [0.66, 0.83] \\
+Both & Fixed only & 60 & 0.71 & [0.56, 0.84] & 0.66 & [0.49, 0.81] \\
+Both & A only & 60 & 0.79 & [0.66, 0.88] & 0.77 & [0.63, 0.88] \\
+Both & A + rerank only & 60 & 0.84 & [0.72, 0.94] & 0.82 & [0.69, 0.92] \\
+Both & differences within a query & 180 & 0.62 & [0.46, 0.75] & 0.56 & [0.42, 0.68] \\
+\bottomrule
+\end{tabular}

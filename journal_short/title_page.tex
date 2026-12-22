@@ -1,0 +1,32 @@
+% Separate title page for double-anonymous review.
+% The journal: "A separate Title Page should be submitted, containing title,
+% author names, affiliations" and the corresponding author's contact details;
+% acknowledgements and the statements and declarations go here as well.
+% Build: pdflatex title_page
+\documentclass[pdflatex,sn-basic]{sn-jnl}
+\usepackage{amsmath}% sn-jnl calls \allowdisplaybreaks at \begin{document}
+\usepackage{xcolor}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+% Numbers in the abstract come from the same generated files as in main.tex.
+\IfFileExists{tables/numbers.tex}{\input{tables/numbers.tex}}{}
+\makeatletter
+\providecommand{\res}[1]{\@ifundefined{res@#1}{\textcolor{red}{??#1??}}{\@nameuse{res@#1}}}
+\makeatother
+
+\begin{document}
+
+% Keep the title identical to main.tex.
+\title[Clause boundaries and rerankers in contract retrieval]{Clause Boundaries, Rerankers and Distinct Evidence Coverage in Contract Retrieval}
+
+\input{sections/authors}
+
+\abstract{\input{sections/abstract}}
+\keywords{Legal information retrieval, Contract review, Retrieval-augmented generation, Text segmentation, Passage reranking, Evaluation methodology}
+
+\maketitle
+
+\input{sections/orcid}
+
+\input{sections/declarations}
+
+\end{document}

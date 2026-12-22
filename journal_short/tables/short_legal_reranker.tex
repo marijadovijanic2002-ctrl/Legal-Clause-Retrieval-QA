@@ -1,0 +1,21 @@
+% Cells are \res keys, so the values come from tables/numbers.tex; written once for the short version.
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{LegalBench-RAG} & \multicolumn{3}{c}{CUAD} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+First stage & none & MiniLM & legal & none & MiniLM & legal \\
+\midrule
+BM25 & \res{o10-lbr-bm25-a-none-b2500} & \res{o10-lbr-bm25-a-msmarco-b2500} & \res{o10-lbr-bm25-a-legal-b2500} & \res{o10-cuad-bm25-a-none-b2500} & \res{o10-cuad-bm25-a-msmarco-b2500} & \res{o10-cuad-bm25-a-legal-b2500} \\
+MPNet & \res{o10-lbr-mpnet-a-none-b2500} & \res{o10-lbr-mpnet-a-msmarco-b2500} & \res{o10-lbr-mpnet-a-legal-b2500} & \res{o10-cuad-mpnet-a-none-b2500} & \res{o10-cuad-mpnet-a-msmarco-b2500} & \res{o10-cuad-mpnet-a-legal-b2500} \\
+LEGAL-BERT & \res{o10-lbr-legalbert-a-none-b2500} & \res{o10-lbr-legalbert-a-msmarco-b2500} & \res{o10-lbr-legalbert-a-legal-b2500} & \res{o10-cuad-legalbert-a-none-b2500} & \res{o10-cuad-legalbert-a-msmarco-b2500} & \res{o10-cuad-legalbert-a-legal-b2500} \\
+BM25+MPNet & \res{o10-lbr-hybmpnet-a-none-b2500} & \res{o10-lbr-hybmpnet-a-msmarco-b2500} & \res{o10-lbr-hybmpnet-a-legal-b2500} & \res{o10-cuad-hybmpnet-a-none-b2500} & \res{o10-cuad-hybmpnet-a-msmarco-b2500} & \res{o10-cuad-hybmpnet-a-legal-b2500} \\
+BM25+LEGAL-BERT & \res{o10-lbr-hyblegalbert-a-none-b2500} & \res{o10-lbr-hyblegalbert-a-msmarco-b2500} & \res{o10-lbr-hyblegalbert-a-legal-b2500} & \res{o10-cuad-hyblegalbert-a-none-b2500} & \res{o10-cuad-hyblegalbert-a-msmarco-b2500} & \res{o10-cuad-hyblegalbert-a-legal-b2500} \\
+\midrule
+BGE & \res{o10o7-lbr-bge-a-none-b2500} & \res{o10o7-lbr-bge-a-msmarco-b2500} & \res{o10o7-lbr-bge-a-legal-b2500} & \res{o10o7-cuad-bge-a-none-b2500} & \res{o10o7-cuad-bge-a-msmarco-b2500} & \res{o10o7-cuad-bge-a-legal-b2500} \\
+E5 & \res{o10o7-lbr-e5-a-none-b2500} & \res{o10o7-lbr-e5-a-msmarco-b2500} & \res{o10o7-lbr-e5-a-legal-b2500} & \res{o10o7-cuad-e5-a-none-b2500} & \res{o10o7-cuad-e5-a-msmarco-b2500} & \res{o10o7-cuad-e5-a-legal-b2500} \\
+GTE & \res{o10o7-lbr-gte-a-none-b2500} & \res{o10o7-lbr-gte-a-msmarco-b2500} & \res{o10o7-lbr-gte-a-legal-b2500} & \res{o10o7-cuad-gte-a-none-b2500} & \res{o10o7-cuad-gte-a-msmarco-b2500} & \res{o10o7-cuad-gte-a-legal-b2500} \\
+BM25+BGE & \res{o10o7-lbr-hybbge-a-none-b2500} & \res{o10o7-lbr-hybbge-a-msmarco-b2500} & \res{o10o7-lbr-hybbge-a-legal-b2500} & \res{o10o7-cuad-hybbge-a-none-b2500} & \res{o10o7-cuad-hybbge-a-msmarco-b2500} & \res{o10o7-cuad-hybbge-a-legal-b2500} \\
+BM25+E5 & \res{o10o7-lbr-hybe5-a-none-b2500} & \res{o10o7-lbr-hybe5-a-msmarco-b2500} & \res{o10o7-lbr-hybe5-a-legal-b2500} & \res{o10o7-cuad-hybe5-a-none-b2500} & \res{o10o7-cuad-hybe5-a-msmarco-b2500} & \res{o10o7-cuad-hybe5-a-legal-b2500} \\
+BM25+GTE & \res{o10o7-lbr-hybgte-a-none-b2500} & \res{o10o7-lbr-hybgte-a-msmarco-b2500} & \res{o10o7-lbr-hybgte-a-legal-b2500} & \res{o10o7-cuad-hybgte-a-none-b2500} & \res{o10o7-cuad-hybgte-a-msmarco-b2500} & \res{o10o7-cuad-hybgte-a-legal-b2500} \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,16 @@
+\begin{tabular}{llrrrrrr}
+\toprule
+chunking & retriever & no rerank & rerank orig & rerank Details & rerank orig - none & rerank Details - none & Details - orig \\
+\midrule
+Fixed & BM25 & 0.313 & 0.410 & 0.505 & +0.097* & +0.192* & +0.095* \\
+Fixed & MPNet & 0.352 & 0.410 & 0.523 & +0.059* & +0.171* & +0.112* \\
+Fixed & LEGAL-BERT & 0.200 & 0.357 & 0.449 & +0.158* & +0.249* & +0.092* \\
+Fixed & BM25+MPNet & 0.361 & 0.422 & 0.526 & +0.060* & +0.165* & +0.105* \\
+Fixed & BM25+LEGAL-BERT & 0.285 & 0.404 & 0.499 & +0.119* & +0.214* & +0.094* \\
+A & BM25 & 0.391 & 0.451 & 0.539 & +0.060* & +0.148* & +0.089* \\
+A & MPNet & 0.419 & 0.441 & 0.548 & +0.023* & +0.130* & +0.107* \\
+A & LEGAL-BERT & 0.215 & 0.360 & 0.444 & +0.146* & +0.230* & +0.084* \\
+A & BM25+MPNet & 0.436 & 0.461 & 0.560 & +0.026* & +0.125* & +0.099* \\
+A & BM25+LEGAL-BERT & 0.319 & 0.445 & 0.529 & +0.126* & +0.210* & +0.084* \\
+\bottomrule
+\end{tabular}

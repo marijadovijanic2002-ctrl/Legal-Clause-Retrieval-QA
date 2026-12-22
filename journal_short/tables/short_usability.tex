@@ -1,0 +1,14 @@
+% Cells are \res keys, so the values come from tables/numbers.tex; written once for the short version.
+\begin{tabular}{@{}llrlrrr@{}}
+\toprule
+Collection, first stage & System & Mean & 95\% interval & Rated 3 & Rated 1 & $\Runique$ \\
+\midrule
+LegalBench-RAG, MPNet & Fixed windows & \res{a4u-lbr-fixed-mean} & \res{a4u-lbr-fixed-mean-ci} & \res{a4u-lbr-fixed-share3} & \res{a4u-lbr-fixed-share1} & \res{a4u-lbr-fixed-runique} \\
+ & A & \res{a4u-lbr-a-mean} & \res{a4u-lbr-a-mean-ci} & \res{a4u-lbr-a-share3} & \res{a4u-lbr-a-share1} & \res{a4u-lbr-a-runique} \\
+ & A + MiniLM & \res{a4u-lbr-arr-mean} & \res{a4u-lbr-arr-mean-ci} & \res{a4u-lbr-arr-share3} & \res{a4u-lbr-arr-share1} & \res{a4u-lbr-arr-runique} \\
+\midrule
+CUAD, BM25+MPNet & Fixed windows & \res{a4u-cuad-fixed-mean} & \res{a4u-cuad-fixed-mean-ci} & \res{a4u-cuad-fixed-share3} & \res{a4u-cuad-fixed-share1} & \res{a4u-cuad-fixed-runique} \\
+ & A & \res{a4u-cuad-a-mean} & \res{a4u-cuad-a-mean-ci} & \res{a4u-cuad-a-share3} & \res{a4u-cuad-a-share1} & \res{a4u-cuad-a-runique} \\
+ & A + MiniLM & \res{a4u-cuad-arr-mean} & \res{a4u-cuad-arr-mean-ci} & \res{a4u-cuad-arr-share3} & \res{a4u-cuad-arr-share1} & \res{a4u-cuad-arr-runique} \\
+\bottomrule
+\end{tabular}

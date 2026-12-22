@@ -1,0 +1,145 @@
+\section{Results}\label{sec:results}
+
+Unless stated otherwise, scores are $\Runique$ at $B = 2500$, LegalBench-RAG is searched in corpus scope and CUAD in document scope. Results per setting, with intervals, are in Section~\supp{sec:results}.
+
+\subsection{Clause boundaries}\label{sec:res-splitters}
+
+Table~\ref{tab:levels} gives the levels and Figure~\ref{fig:splitters} the differences to fixed windows. Clause passages (A) are the most consistent choice. On CUAD they cover significantly more than fixed windows for all \res{spb-cuad-a-npos} established first stages (\res{spb-cuad-a-min} to \res{spb-cuad-a-max}). On LegalBench-RAG they do so for MPNet (\res{spb-lbr-mpnet-a-diff}, \res{spb-lbr-mpnet-a-ci}) and BM25+MPNet, and do not differ significantly for the other three. A is never significantly worse, neither overall, nor in any source of LegalBench-RAG (Table~\ref{tab:subsets}), nor in any of the \res{a2-ncats} CUAD categories (Table~\supp{tab:app-cuad}). For MPNet its advantage holds from $B = 500$ to $B = 5000$ (Figure~\supp{fig:res-budget}).
+
+\begin{table}[tbp]
+\caption{$\Runique$ at $B = 2500$ for the five established first stages and five splitters, before and after reranking with MiniLM. Fixed: fixed windows; A: clauses; B: provisions; C: parent--child. Tests are in Figures~\ref{fig:splitters} and~\ref{fig:rerank}.}
+\label{tab:levels}
+\centering\scriptsize\setlength{\tabcolsep}{2.7pt}
+\input{tables/short_levels}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics{tables/figure_splitters.pdf}
+\caption{Each splitter minus fixed windows: mean paired difference in $\Runique$ at $B = 2500$ before reranking, with 95\% bootstrap intervals over documents. Filled markers are significant after Holm's correction}
+\label{fig:splitters}
+\end{figure}
+
+Longer units do not help. Whole provisions (B) contain \res{frag-lbr-b} of the LegalBench-RAG spans and \res{frag-cuad-b} of the CUAD spans in one passage, against \res{frag-lbr-fixed} and \res{frag-cuad-fixed} for fixed windows, but they spend the budget on the text around the evidence: B is significantly better than fixed windows for no first stage and significantly worse for \res{spb-cuad-b-nneg} on CUAD. C is significantly better only for BM25 on CUAD.
+
+The choice of measure decides such comparisons. In \res{dc-chunking-lbr} of \res{n-chunking-lbr} splitter comparisons on LegalBench-RAG and \res{dc-chunking-cuad} on CUAD, the usual recall and distinct coverage at fixed $k$ have opposite signs, and in every one of them the usual recall favours the splitter with overlapping passages. At fixed $k$, C has the highest coverage in both collections, and at equal budgets A does (Table~\supp{tab:res-best}).
+
+\subsection{Reranking and the wording of the question}\label{sec:res-rerank}
+
+\paragraph{Original questions.} The effect of MiniLM depends on the first stage and the collection (Figure~\ref{fig:rerank}). On LegalBench-RAG it lowers coverage after MPNet with every splitter (\res{rrb-lbr-mpnet-min} to \res{rrb-lbr-mpnet-max}) and after BM25+MPNet, and raises it slightly after the weak first stages (at most \res{rrb-lbr-max}). The loss after MPNet occurs in all four sources, whereas the gains after weak first stages are significant with A only on the CUAD part (Table~\ref{tab:subsets}).
+
+\begin{figure}[tbp]
+\centering
+\includegraphics{tables/figure_rerank_effect.pdf}
+\caption{Effect of reranking with MiniLM on $\Runique$ at $B = 2500$ with the original questions, with 95\% bootstrap intervals over documents. Filled markers are significant after Holm's correction}
+\label{fig:rerank}
+\end{figure}
+
+On CUAD the reranker raises coverage significantly in all \res{rrb-cuad-npos} settings (\res{rrb-cuad-min} to \res{rrb-cuad-max}). This holds for new contracts asked the same \res{qc-nclusters-cuad} questions. When questions are resampled, the gain remains significant after the two systems with LEGAL-BERT but not after MPNet and BM25+MPNet (for BM25+MPNet with A \res{qc-cuad-hybmpnet-rr-a-diff}, interval over questions \res{qc-cuad-hybmpnet-rr-a-question-ci}). Small samples mislead here: on a sample of 75 queries whose \res{p1sample-queries-cuad} CUAD queries all come from one contract, reranking lowered the usual recall on CUAD for \res{p1sample-rerank-cuad-nneg} of the five first stages; on the full collection it does so for none.
+
+\begin{table}[tbp]
+\caption{The fixed part of the question and the reranker: $\Runique$ at $B = 2500$ with A, without reranking (none), after MiniLM with the original question (orig.) and after MiniLM with the shortened question (short). The shortened question omits the request for a lawyer's review (CUAD) or the reference to the document (LegalBench-RAG, LBR). Fixed windows, intervals and tests are in Tables~\supp{tab:res-template}, \supp{tab:res-lbr-template} and~\supp{tab:app-lbr-template-corpus}.}
+\label{tab:templates}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\input{tables/short_templates}
+\end{table}
+
+\begin{table}[tbp]
+\caption{LegalBench-RAG per source, $\Runique$ at $B = 2500$: A minus fixed windows (A $-$ F) without reranking, and the effect of MiniLM with A (rerank). * significant after Holm's correction, with intervals and tests over the documents of the source. PrivacyQA has only \res{subdocs-privacyqa} documents.}
+\label{tab:subsets}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\fittable{\linewidth}{tables/results_subsets}
+\end{table}
+
+\paragraph{What the reranker can change.} Figure~\ref{fig:decomposition} separates what the reranker loses from what it never receives. After MPNet on LegalBench-RAG the loss is one of order: with A, the reranker moves \res{rr-lbr-mpnet-a-lost} of the gold text out of the budget and only \res{rr-lbr-mpnet-a-gained} into it, among the same 50 passages. After LEGAL-BERT the limit is the first stage, since \res{rr-lbr-legalbert-a-missedcandidates} of the gold text is not among the candidates. On CUAD the reranker lifts more than it pushes out after every first stage. Clause boundaries help here too: in the same 10{,}000 characters of candidates, A holds significantly more gold text than fixed windows for all \res{candbsig-cuad-a-10k} first stages on CUAD and for the two with MPNet on LegalBench-RAG, although significantly less for BM25 there (Table~\supp{tab:res-candidates}).
+
+\begin{figure}[tbp]
+\centering
+\includegraphics{tables/figure_rerank_decomposition.pdf}
+\caption{Gold text at $B = 2500$ with A after reranking with MiniLM, as a share of all gold text: kept in the budget, lifted into it, pushed out of it, among the 50 candidates but below the cut, and not among the candidates. The numbers give $\Runique$ before and after reranking}
+\label{fig:decomposition}
+\end{figure}
+
+\paragraph{Without the fixed part of the question.} Much of this pattern is a response to the template of the question (Table~\ref{tab:templates}). On CUAD, removing the request for a lawyer's review from the reranker's query raises coverage by a further \res{tmpl-gain-min} to \res{tmpl-gain-max}, significantly in all \res{tmpl-gain-n} settings (fixed windows and A). With the request, the share of the first five passages that mention lawyers, legal fees, arbitration or injunctions rises after reranking from \res{a2-lawyerword-first-min}--\res{a2-lawyerword-first-max} to \res{a2-lawyerword-rerank-min}--\res{a2-lawyerword-rerank-max}: the reranker reads the request as a topic.
+
+On LegalBench-RAG, removing the reference to the document changes the sign of the effect within the right document. In document scope, MiniLM lowers the coverage of MPNet with A from \res{o11tmpl-doc-a-mpnet-none-ru} to \res{o11tmpl-doc-a-mpnet-orig-ru} with the original question, but raises it to \res{o11tmpl-doc-a-mpnet-core-ru} without the reference. The shortened question is significantly better than the original in all \res{o11tmpl-doc-all-gain-n} settings, which confirms the hypothesis fixed in advance, and reranking then improves every first stage. In corpus scope the reference also helps the reranker to keep the right document. Without it, the loss after MPNet shrinks from \res{o11tmpl-corpus-all-a-mpnet-orig-diff} to \res{o11tmpl-corpus-all-a-mpnet-core-diff} with A but remains significant, and most of what remains is on ContractNLI, whose agreements differ mainly in the names of the parties. The best configuration over the collection is still MPNet with A and no reranker.
+
+\paragraph{Clause categories.} The mean effect of reranking is negative in \res{tmplcat-orig-negmean} of the \res{tmplcat-n} CUAD categories with the original question and in \res{tmplcat-details-negmean} without the request (Figure~\supp{fig:res-template}). The losses fall on substantive commercial clauses and the gains on formulaic ones, such as Governing Law (\res{tmplcat-governinglaw-orig}). Some losses are due to the template: Minimum Commitment changes from \res{tmplcat-minimumcommitment-orig} to \res{tmplcat-minimumcommitment-details} and Covenant Not To Sue from \res{tmplcat-covenantnottosue-orig} to \res{tmplcat-covenantnottosue-details}. Others remain with either wording, among them Price Restrictions (\res{tmplcat-pricerestrictions-orig} and \res{tmplcat-pricerestrictions-details}), Most Favored Nation and Change of Control.
+
+The legal content of these categories suggests why. A restriction on prices uses the vocabulary of every payment clause, and what makes it a restriction is a few limiting words. A most-favoured-nation clause seldom uses its name; it compares the terms of one client with those of others. A change-of-control clause borrows its consequences from the assignment clause and its trigger from a definition elsewhere, and both share its words. A governing-law clause, by contrast, is written in nearly fixed words. A general-purpose reranker thus seems to help where the answer has a recognisable form, and to hurt where relevance lies in a commercial mechanism written in the parties' own words. These readings, which a legal expert reviewed, explain the measured effects but were not tested; Section~\supp{sec:res-types} gives them for eight categories with example clauses.
+
+\subsection{Newer models}\label{sec:res-newer}
+
+Newer models do not change these conclusions (Table~\ref{tab:newer}; all splitters in Tables~\supp{tab:res-o7} and~\supp{tab:app-o7-rerankers}). On LegalBench-RAG no newer first stage is significantly better than MPNet in any of \res{o7-lbr-new-vsmpnet-norr-n} settings; the best configuration, E5 with A, reaches \res{o7-lbr-best-config-val} against \res{o7-lbr-mpnet-a-norr}. On CUAD, BGE is significantly better than MPNet with every splitter (\res{o7-cuad-bge-vsmpnet-norr-min} to \res{o7-cuad-bge-vsmpnet-norr-max}). A beats fixed windows significantly for all six newer first stages in both collections. The larger bge-reranker-v2-m3 is better than MiniLM in every setting. With it, A and BM25+MPNet give the best CUAD result (\res{o7bge-cuad-best-config-val}). On LegalBench-RAG, however, it still lowers coverage after MPNet with every splitter (\res{o7bge-lbr-mpnet-bn-min} to \res{o7bge-lbr-mpnet-bn-max}, significantly with \res{o7bge-lbr-mpnet-bn-nsigneg} of the five), and after the newer dense encoders it is never significantly better than no reranking. It was run with the original questions only.
+
+\begin{table}[tbp]
+\caption{Established (top) and newer (bottom) first stages with A: $\Runique$ at $B = 2500$ without reranking (none) and after the two general-purpose rerankers, with the original questions on the full collections.}
+\label{tab:newer}
+\centering\footnotesize
+\input{tables/short_newer}
+\end{table}
+
+\subsection{Legal pretraining, similarity training and a legal reranker}\label{sec:res-legal}
+
+\paragraph{Encoders.} The gap between MPNet and LEGAL-BERT is one of similarity training (Table~\ref{tab:2x2}). Without reranking, training on legal pairs raises LEGAL-BERT by \res{o9-lbr-dense-norr-tr-lb} on LegalBench-RAG and \res{o9-cuad-dense-norr-tr-lb} on CUAD, and BERT by a similar amount. Legal pretraining makes no significant difference without this training (\res{o9-lbr-dense-norr-pre-u} and \res{o9-cuad-dense-norr-pre-u}) and adds a little with it (\res{o9-lbr-dense-norr-pre-t}, \res{o9-lbr-dense-norr-pre-t-ci}, and \res{o9-cuad-dense-norr-pre-t}, \res{o9-cuad-dense-norr-pre-t-ci}). MPNet trained on the same pairs is level with the trained LEGAL-BERT (\res{o9-lbr-dense-norr-e-d} and \res{o9-cuad-dense-norr-e-d}, significant in no seed).
+
+\begin{table}[tbp]
+\caption{Legal pretraining and similarity training on the held-out documents: $\Runique$ at $B = 2500$ with A, for each encoder as a dense retriever and with MiniLM (+rerank), fusion with BM25 (+BM25) or both. Trained models: mean over three seeds. The LegalBench-RAG index holds only the held-out documents. Contrasts and intervals are in Tables~\supp{tab:res-2x2} and~\supp{tab:app-o9-b2500}.}
+\label{tab:2x2}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\input{tables/short_2x2}
+\end{table}
+
+Later stages undo much of this gain. MiniLM lowers the coverage of every trained encoder significantly, on CUAD as well (\res{o9-rr-trained-max} to \res{o9-rr-trained-min}), and so does fusion with BM25. The legal reranker, trained on the same pairs, also lowers it in every combination of seeds (\res{o10o9-cuad-trdense-ln-b2500-max} to \res{o10o9-cuad-trdense-ln-b2500-min} on CUAD, \res{o10o9-lbr-trdense-ln-b2500-max} to \res{o10o9-lbr-trdense-ln-b2500-min} on LegalBench-RAG). No reranked configuration reaches a trained encoder alone. These gains are measured on new documents but mostly on known questions: all CUAD questions and those of \res{o9qc-lbr-share-seen} of the held-out LegalBench-RAG queries also occur in training. On the \res{o9qc-lbr-unseen-queries} queries with new questions, all from two privacy policies, training raises LEGAL-BERT by \res{o9qc-lbr-unseen-dense-norr-tr-lb}, against \res{o9qc-lbr-seen-dense-norr-tr-lb} on the others.
+
+\begin{table}[tbp]
+\caption{The legal reranker on the held-out documents: $\Runique$ at $B = 2500$ with A, without reranking (none), after MiniLM and after MiniLM fine-tuned on legal pairs (legal; mean over three seeds). The candidates come from the full collections. All splitters and tests are in Tables~\supp{tab:res-legal-reranker}, \supp{tab:app-legal-reranker} and~\supp{tab:app-o10-o7}.}
+\label{tab:legal-reranker}
+\centering\footnotesize
+\input{tables/short_legal_reranker}
+\end{table}
+
+\paragraph{Reranker.} Table~\ref{tab:legal-reranker} compares MiniLM before and after legal fine-tuning; the counts below cover all five splitters. On CUAD the legal reranker beats MiniLM in all \res{o10-cuad-lm-b2500-n} settings with the established first stages (\res{o10-cuad-lm-b2500-min} to \res{o10-cuad-lm-b2500-max}) and all \res{o10o7-cuad-lm-b2500-n} with the newer ones, each significantly in every seed. On LegalBench-RAG it is ahead in \res{o10-lbr-lm-b2500-npos} of \res{o10-lbr-lm-b2500-n} settings with the established first stages, significantly in every seed in \res{o10-lbr-lm-b2500-nsigpos-all}, and in all \res{o10o7-lbr-lm-b2500-n} with the newer ones. Compared with no reranking, it still lowers coverage after MPNet with every splitter (\res{o10-lbr-mpnet-ln-b2500-min} to \res{o10-lbr-mpnet-ln-b2500-max}, against \res{o10-lbr-mpnet-mn-b2500-min} to \res{o10-lbr-mpnet-mn-b2500-max} for MiniLM). After the newer dense encoders it roughly breaks even with A, except for a gain after BGE (\res{o10o7-lbr-bge-a-ln-b2500-diff}). After the fusions of BM25 with MPNet or a newer encoder it helps in every setting, but the result stays below or close to the dense encoder alone.
+
+\subsection{Are exceptions and conditions lost more often?}\label{sec:res-qualifications}
+
+Qualifications are common: weighted to the collection, an exception occurs in \res{a1t-lbr-exception-share} and a condition in \res{a1t-lbr-condition-share} of the LegalBench-RAG spans (CUAD: \res{a1t-cuad-exception-share} and \res{a1t-cuad-condition-share}). The sample contains \res{a1q-n-q-lbr} qualifications and \res{a1q-n-gr-lbr} general rules from LegalBench-RAG and \res{a1q-n-q-cuad} and \res{a1q-n-gr-cuad} from CUAD.
+
+\begin{table}[tbp]
+\caption{Test for qualifications, fixed in advance: $\Delta$ is the coverage of qualifications minus that of general rules for A without reranking (weighted mean $\Runique$ of the span at $B = 2500$); the other columns are the contrasts $\Delta(c) - \Delta(\text{A})$. A negative contrast means that $c$ covers qualifications relatively worse. No contrast is significant. Intervals are in Table~\supp{tab:app-a1-contrasts}.}
+\label{tab:qualifications}
+\centering\footnotesize
+\input{tables/results_a1_qualification}
+\end{table}
+
+In the test fixed in advance, neither fixed windows nor reranking loses qualifications significantly more than A without reranking: \res{a1q-con-nsig} of \res{a1q-con-n} contrasts are significant (Table~\ref{tab:qualifications}), and the largest are positive. The outcome is the same with equal weights, with the expert's labels on the expert's \res{a1-expert-n} spans and with the settled labels, although the signs of small contrasts on LegalBench-RAG depend on how conditions are read. Reranking after MPNet on LegalBench-RAG lowers the mean coverage of every type of span except \emph{other}, rules and qualifications alike (Figure~\supp{fig:res-span-types}).
+
+The test has two limits. Its power excludes only large relative losses (the median half-width of the interval of $\Delta$ is \res{a1q-delta-lbr-cihw} on LegalBench-RAG and \res{a1q-delta-cuad-cihw} on CUAD). And most qualifications share a span with the rule they qualify (\res{a1q-n-mixed-lbr} of \res{a1q-n-q-lbr} and \res{a1q-n-mixed-cuad} of \res{a1q-n-q-cuad}), so the test cannot see a configuration that returns the rule and cuts off its exception. Section~\ref{sec:disc-legal} shows that this happens.
+
+\subsection{Where evidence is lost, and whether context helps}\label{sec:res-errors}
+
+\paragraph{Passages the reranker drops.} Over fixed windows and A with the five established first stages, MiniLM drops \res{o11-lbr-demoted-share} of the relevant passages among the first five on LegalBench-RAG and \res{o11-cuad-demoted-share} on CUAD. This is seldom an exchange of one cut of the evidence for another (\res{o11-lbr-mech-samespan} and \res{o11-cuad-mech-samespan} of the cases; Table~\ref{tab:mechanisms}); mostly no relevant passage enters instead (\res{o11-lbr-mech-nonrelevant} and \res{o11-cuad-mech-nonrelevant}). The irrelevant passages it lifts are general: it also ranks them among the first five for \res{o11-lbr-lift-gen-in} (LegalBench-RAG) and \res{o11-cuad-lift-gen-in} (CUAD) of the other questions about the document, on average, against \res{o11-lbr-lift-gen-out} and \res{o11-cuad-lift-gen-out} for those it leaves below. They match the template of the question more than its content, which led to the test of the wording on LegalBench-RAG in Section~\ref{sec:res-rerank}. Dropped passages are more often fragments of their evidence than kept ones (\res{o11-lbr-pas-cut-demoted} against \res{o11-lbr-pas-cut-kept} on LegalBench-RAG, \res{o11-cuad-pas-cut-demoted} against \res{o11-cuad-pas-cut-kept} on CUAD), and in a hand-labelled sample a cut clause is the most frequent cause (\res{o11m-dem-all-cut} of \res{o11m-dem-all-n}), less often with A (\res{o11m-dem-a-cut} of \res{o11m-dem-a-n}) than with fixed windows (\res{o11m-dem-fixed-cut} of \res{o11m-dem-fixed-n}). Boundaries thus matter for the reranker as well.
+
+\begin{table}[tbp]
+\caption{What replaces a relevant passage that MiniLM drops (demotes) from the first five, in percent of the demoted passages (five first stages pooled; the first description that applies). Same span, other span: a passage with another part of the same gold span, or of another gold span of the query, enters. Same doc., other doc.: only irrelevant passages enter, all from the right document or at least one from another. Nothing lost: the first five still cover the gold text of the dropped passage.}
+\label{tab:mechanisms}
+\centering\footnotesize
+\fittable{\linewidth}{tables/results_error_mechanisms}
+\end{table}
+
+\paragraph{Spans that no configuration finds.} No configuration returns any part of \res{o11-lbr-missed-share} of the gold spans of LegalBench-RAG and \res{o11-cuad-missed-share} of those of CUAD among its first ten passages. They more often share no content word with the question (\res{o11-lbr-span-noword-missed} against \res{o11-lbr-span-noword-found} of the found spans on LegalBench-RAG, \res{o11-cuad-span-noword-missed} against \res{o11-cuad-span-noword-found} on CUAD). On CUAD \res{o11-cuad-missed-cat-1-of-missed} of them are names and labels of the parties, and \res{o11m-miss-goldq} of \res{o11m-miss-all-n} comments on hand-labelled cases concern the gold annotation itself (Section~\supp{sec:res-errors}).
+
+\paragraph{Added definitions and references.} Adding context does not help within a fixed budget. In the final run, definitions lower coverage significantly in \res{a3v2-cuad-stoplist-nneg} of \res{a3v2-cuad-stoplist-n} settings on CUAD (mean \res{a3v2-cuad-stoplist-mean}) and in \res{a3v2-lbr-stoplist-nneg} of \res{a3v2-lbr-stoplist-n} on LegalBench-RAG, and never raise it significantly. They do not raise the coverage of the annotated definition spans either. Referenced provisions, tested in the first run, never help significantly and significantly lower coverage in \res{a3-cuad-refs-nneg} of \res{a3-cuad-refs-n} settings on CUAD. The first run is a warning for evaluation. With all definitions, coverage on CUAD rose in every setting (\res{a3-cuad-defs-min} to \res{a3-cuad-defs-max}), but the gain came entirely from four categories that ask for the title, date and parties: the definitions of ``Agreement'' and ``Party'' brought in the preamble, which is itself the answer. Without these categories the mean change was \res{a3-cuad-defs-mean-nopre} (Table~\supp{tab:res-expansion}).
+
+\subsection{A legal expert's judgement}\label{sec:expert}
+
+A legal expert rated whether the first five passages suffice for a legal conclusion (1: not enough, 2: partly, 3: enough) for \res{a4u-n-queries} queries and three systems, without knowing which system had returned them. The analysis was fixed before the ratings were returned.
+
+\begin{table}[tbp]
+\caption{Expert ratings of the first five passages, \res{a4u-lbr-n-queries} queries per collection: mean rating with its 95\% bootstrap interval over documents, share of sets rated 3 (enough) and 1 (not enough), and mean $\Runique$ of the passages shown. Paired comparisons are in Table~\supp{tab:app-a4-comparisons}.}
+\label{tab:usability}
+\centering\footnotesize
+\input{tables/short_usability}
+\end{table}
+
+Only \res{a4u-all-r3-share} of the \res{a4u-n-sets} sets were rated enough and \res{a4u-all-r1-share} not enough (Table~\ref{tab:usability}). The ratings follow distinct coverage closely: Spearman's $\rho$ is \res{a4u-all-rho-all} (\res{a4u-all-rho-all-ci}) over all sets and \res{a4u-all-rho-diff} (\res{a4u-all-rho-diff-ci}) for differences between systems on the same query. This supports $\Runique$ as the measure. The systems themselves do not differ significantly in any of \res{a4u-n-comparisons} comparisons, and the sample can detect only large differences. In this sample A covers no significantly more gold text than fixed windows, so the ratings neither confirm nor contradict its advantage on the full collections. Full coverage is not the same as sufficiency: of the \res{a4u-all-full-n} sets that contain every gold character, the expert rated \res{a4u-all-full-r2} as only partly enough, often because a definition or a provision elsewhere was missing.

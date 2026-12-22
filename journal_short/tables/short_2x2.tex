@@ -1,0 +1,15 @@
+% Cells are \res keys, so the values come from tables/numbers.tex; written once for the short version.
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{LegalBench-RAG} & \multicolumn{4}{c}{CUAD} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+ & dense & +rerank & +BM25 & +both & dense & +rerank & +BM25 & +both \\
+\midrule
+(a) BERT & \res{o9-lbr-dense-norr-a} & \res{o9-lbr-dense-rr-a} & \res{o9-lbr-hyb-norr-a} & \res{o9-lbr-hyb-rr-a} & \res{o9-cuad-dense-norr-a} & \res{o9-cuad-dense-rr-a} & \res{o9-cuad-hyb-norr-a} & \res{o9-cuad-hyb-rr-a} \\
+(b) BERT, trained & \res{o9-lbr-dense-norr-b} & \res{o9-lbr-dense-rr-b} & \res{o9-lbr-hyb-norr-b} & \res{o9-lbr-hyb-rr-b} & \res{o9-cuad-dense-norr-b} & \res{o9-cuad-dense-rr-b} & \res{o9-cuad-hyb-norr-b} & \res{o9-cuad-hyb-rr-b} \\
+(c) LEGAL-BERT & \res{o9-lbr-dense-norr-c} & \res{o9-lbr-dense-rr-c} & \res{o9-lbr-hyb-norr-c} & \res{o9-lbr-hyb-rr-c} & \res{o9-cuad-dense-norr-c} & \res{o9-cuad-dense-rr-c} & \res{o9-cuad-hyb-norr-c} & \res{o9-cuad-hyb-rr-c} \\
+(d) LEGAL-BERT, trained & \res{o9-lbr-dense-norr-d} & \res{o9-lbr-dense-rr-d} & \res{o9-lbr-hyb-norr-d} & \res{o9-lbr-hyb-rr-d} & \res{o9-cuad-dense-norr-d} & \res{o9-cuad-dense-rr-d} & \res{o9-cuad-hyb-norr-d} & \res{o9-cuad-hyb-rr-d} \\
+MPNet & \res{o9-lbr-dense-norr-mpnet} & \res{o9-lbr-dense-rr-mpnet} & \res{o9-lbr-hyb-norr-mpnet} & \res{o9-lbr-hyb-rr-mpnet} & \res{o9-cuad-dense-norr-mpnet} & \res{o9-cuad-dense-rr-mpnet} & \res{o9-cuad-hyb-norr-mpnet} & \res{o9-cuad-hyb-rr-mpnet} \\
+(e) MPNet, trained & \res{o9-lbr-dense-norr-e} & \res{o9-lbr-dense-rr-e} & \res{o9-lbr-hyb-norr-e} & \res{o9-lbr-hyb-rr-e} & \res{o9-cuad-dense-norr-e} & \res{o9-cuad-dense-rr-e} & \res{o9-cuad-hyb-norr-e} & \res{o9-cuad-hyb-rr-e} \\
+\bottomrule
+\end{tabular}

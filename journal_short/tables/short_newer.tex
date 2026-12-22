@@ -1,0 +1,21 @@
+% Cells are \res keys, so the values come from tables/numbers.tex; written once for the short version.
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{LegalBench-RAG} & \multicolumn{3}{c}{CUAD} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+First stage & none & MiniLM & bge-v2-m3 & none & MiniLM & bge-v2-m3 \\
+\midrule
+BM25 & \res{o7-lbr-bm25-a-norr} & \res{o7-lbr-bm25-a-rr} & \res{o7bge-lbr-bm25-a-bge} & \res{o7-cuad-bm25-a-norr} & \res{o7-cuad-bm25-a-rr} & \res{o7bge-cuad-bm25-a-bge} \\
+MPNet & \res{o7-lbr-mpnet-a-norr} & \res{o7-lbr-mpnet-a-rr} & \res{o7bge-lbr-mpnet-a-bge} & \res{o7-cuad-mpnet-a-norr} & \res{o7-cuad-mpnet-a-rr} & \res{o7bge-cuad-mpnet-a-bge} \\
+LEGAL-BERT & \res{o7-lbr-legalbert-a-norr} & \res{o7-lbr-legalbert-a-rr} & \res{o7bge-lbr-legalbert-a-bge} & \res{o7-cuad-legalbert-a-norr} & \res{o7-cuad-legalbert-a-rr} & \res{o7bge-cuad-legalbert-a-bge} \\
+BM25+MPNet & \res{o7-lbr-hybmpnet-a-norr} & \res{o7-lbr-hybmpnet-a-rr} & \res{o7bge-lbr-hybmpnet-a-bge} & \res{o7-cuad-hybmpnet-a-norr} & \res{o7-cuad-hybmpnet-a-rr} & \res{o7bge-cuad-hybmpnet-a-bge} \\
+BM25+LEGAL-BERT & \res{o7-lbr-hyblegalbert-a-norr} & \res{o7-lbr-hyblegalbert-a-rr} & \res{o7bge-lbr-hyblegalbert-a-bge} & \res{o7-cuad-hyblegalbert-a-norr} & \res{o7-cuad-hyblegalbert-a-rr} & \res{o7bge-cuad-hyblegalbert-a-bge} \\
+\midrule
+BGE & \res{o7-lbr-bge-a-norr} & \res{o7-lbr-bge-a-rr} & \res{o7bge-lbr-bge-a-bge} & \res{o7-cuad-bge-a-norr} & \res{o7-cuad-bge-a-rr} & \res{o7bge-cuad-bge-a-bge} \\
+E5 & \res{o7-lbr-e5-a-norr} & \res{o7-lbr-e5-a-rr} & \res{o7bge-lbr-e5-a-bge} & \res{o7-cuad-e5-a-norr} & \res{o7-cuad-e5-a-rr} & \res{o7bge-cuad-e5-a-bge} \\
+GTE & \res{o7-lbr-gte-a-norr} & \res{o7-lbr-gte-a-rr} & \res{o7bge-lbr-gte-a-bge} & \res{o7-cuad-gte-a-norr} & \res{o7-cuad-gte-a-rr} & \res{o7bge-cuad-gte-a-bge} \\
+BM25+BGE & \res{o7-lbr-hybbge-a-norr} & \res{o7-lbr-hybbge-a-rr} & \res{o7bge-lbr-hybbge-a-bge} & \res{o7-cuad-hybbge-a-norr} & \res{o7-cuad-hybbge-a-rr} & \res{o7bge-cuad-hybbge-a-bge} \\
+BM25+E5 & \res{o7-lbr-hybe5-a-norr} & \res{o7-lbr-hybe5-a-rr} & \res{o7bge-lbr-hybe5-a-bge} & \res{o7-cuad-hybe5-a-norr} & \res{o7-cuad-hybe5-a-rr} & \res{o7bge-cuad-hybe5-a-bge} \\
+BM25+GTE & \res{o7-lbr-hybgte-a-norr} & \res{o7-lbr-hybgte-a-rr} & \res{o7bge-lbr-hybgte-a-bge} & \res{o7-cuad-hybgte-a-norr} & \res{o7-cuad-hybgte-a-rr} & \res{o7bge-cuad-hybgte-a-bge} \\
+\bottomrule
+\end{tabular}

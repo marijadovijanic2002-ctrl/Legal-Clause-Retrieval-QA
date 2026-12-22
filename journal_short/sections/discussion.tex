@@ -1,0 +1,85 @@
+\section{Discussion}\label{sec:discussion}
+
+\subsection{What a missed span means legally}\label{sec:disc-legal}
+
+Coverage counts every character alike, but a reviewer does not. In the logged runs we find configurations that return most of a gold span but none of its qualification (Table~\ref{tab:misses}). In each case $\Runique$ falls only by the length of the missing words, and the text that remains looks complete: the reader sees a rule and has no sign that it is qualified. A legal expert checked the consequences. The cases illustrate what a miss can mean, not how often it occurs; three more are in Table~\supp{tab:disc-misses}.
+
+\begin{table}[tbp]
+\caption{Qualifications missed at $B = 2500$ by a configuration that returns most of the rest of the gold span. The consequences were judged by a legal expert to be correct (first two) or are given as the expert corrected them (last two).}
+\label{tab:misses}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.38\textwidth}>{\raggedright\arraybackslash}p{0.39\textwidth}@{}}
+\toprule
+Qualification & Missing text & Possible consequence \\
+\midrule
+Exception to a ban on assignment (CUAD) & ``other than Affiliates without the prior written approval of the other Party.'' & Every transfer seems to need consent, although a transfer to an affiliate may be permitted. \\
+\addlinespace
+Exception to a limitation of liability (CUAD) & ``unless such claims are based on a Party's gross negligence or willful misconduct.'' & The limitation seems to cover every claim, and the exposure of the liable party may be understated. \\
+\addlinespace
+Condition for termination (MAUD) & ``provided, that prior to or concurrently with, and as a condition to, such termination, the Company pays to Parent the Company Termination Fee due under Section 7.5(b);'' & If the fee is not paid in time, the condition for termination on this ground is not met. \\
+\addlinespace
+Exclusion from a definition (MAUD) & ``provided that Material Adverse Effect shall not include the impact of (a) changes in tax, banking and similar laws of general applicability \ldots'' & The impact of such changes may be wrongly counted towards a Material Adverse Effect. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The test of Section~\ref{sec:res-qualifications} adds that the choice of splitter or reranker is not, as far as we can measure, a choice between rules and their qualifications: the configurations that cover more evidence in total do not do so at the expense of exceptions and conditions. Whether the qualification inside a returned clause is itself returned needs annotation of the qualifying words, which we leave to future work.
+
+\subsection{Why the reranker's effect is not a property of the reranker}\label{sec:disc-rerank}
+
+The same reranker lowers coverage in one setting and raises it in another. Three factors explain most of this. The first is the first stage: a reranker can damage a ranking that is better than its own, as after MPNet on LegalBench-RAG and after every encoder trained on legal pairs, and it cannot repair one that misses the document. The second is the scope. Over a collection of similar agreements the reranker must also keep the right document, and it sees only the text of a passage, whereas our dense encoders also see a header that names the document. This may explain the loss that remains without the reference to the document; we did not test it separately. The third is the template of the question: a fixed request or a reference to the parties attracts passages that repeat its words. A benchmark built from templated questions therefore measures the template as well as the reranker. Legal fine-tuning helps within an identified contract and after weak or fused first stages, but it does not turn the reranker into a component that can be added to any pipeline.
+
+For encoders, pairs from the target genre matter more than a legal base model. This does not make legal pretraining useless; it adds a little once a model is trained for similarity. Since most test questions also occur in training, the result supports a fixed checklist of questions asked of many new contracts, as in due diligence, and not yet questions of a new kind.
+
+\subsection{A guide for practice}\label{sec:disc-guide}
+
+Table~\ref{tab:guide} turns the results into recommendations; a version with the evidence for each is in Section~\supp{sec:s-guide}. The order of the decisions matters as well. Fix the measure and the budget first, then choose the first stage in the scope of the deployment, split at clause boundaries, and add a reranker or context only if it beats the pipeline without it, on all queries and with the wording that users employ.
+
+\begin{table}[tbp]
+\caption{Recommendations from the results of this article, with $\Runique$ at $B = 2500$. LBR: LegalBench-RAG; A: clause passages.}
+\label{tab:guide}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.19\textwidth}>{\raggedright\arraybackslash}p{0.45\textwidth}>{\raggedright\arraybackslash}p{0.29\textwidth}@{}}
+\toprule
+Decision & Recommendation & Main evidence \\
+\midrule
+Measure & Compare at an equal amount of text and count each character once. & Agrees with the expert's ratings, $\rho$ = \res{a4u-all-rho-all} (Sec.~\ref{sec:expert}) \\
+\addlinespace
+Splitter & Split at clause boundaries with passages of the usual length, not into whole provisions. & Never significantly worse than fixed windows (Fig.~\ref{fig:splitters}) \\
+\addlinespace
+Search over a collection & Use a dense encoder trained for similarity, without a reranker. & MiniLM after MPNet on LBR: \res{rrb-lbr-mpnet-min} to \res{rrb-lbr-mpnet-max} (Fig.~\ref{fig:rerank}) \\
+\addlinespace
+Review of an identified contract & Fuse BM25 with a dense encoder and rerank, for a fixed list of questions. & Best established configuration on CUAD at every depth (Table~\supp{tab:res-best}) \\
+\addlinespace
+Input of the reranker & Remove fixed requests and, within an identified contract, the reference to it; keep the name of the clause type. & Better in all settings within the right document (Table~\ref{tab:templates}) \\
+\addlinespace
+Legal training pairs available & Train the first-stage encoder on them; compare any later stage with the encoder alone. & +\,training: \res{o9-lbr-dense-norr-tr-lb} (LBR), \res{o9-cuad-dense-norr-tr-lb} (CUAD) for LEGAL-BERT (Table~\ref{tab:2x2}) \\
+\addlinespace
+Reranker for recurring questions & Fine-tune it on legal pairs. & Better than MiniLM in all CUAD settings (Table~\ref{tab:legal-reranker}) \\
+\addlinespace
+Definitions and references & Do not add them within a fixed budget; check apparent gains per clause category. & Never a significant gain in the final run (Sec.~\ref{sec:res-errors}) \\
+\addlinespace
+Exceptions and conditions & Read the whole clause in the contract; coverage of a span does not show that its exception was returned. & Sec.~\ref{sec:disc-legal} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations and Ethics}\label{sec:limitations}
+
+\paragraph{Collections and questions.} All documents are in English and the contracts follow mostly United States practice; we did not test other languages or civil-law contracts. The number of distinct questions is small. On CUAD the gain of reranking after MPNet and BM25+MPNet holds for the 41 category questions and not for clause questions in general, and the gains of the trained models are measured mostly on questions seen in training. PrivacyQA has only \res{subdocs-privacyqa} documents, too few for its own tests. The gold spans are incomplete as evidence: they do not mark the definitions or provisions elsewhere on which a conclusion may depend.
+
+\paragraph{Annotation and expert.} The typology covers a sample, labelled by the team, which reads more spans as conditional than the expert does. One expert rated \res{a4u-n-queries} queries, which supports the measure but does not separate the systems. The error analysis is exploratory, and the agreement of its hand labels between annotators was not measured.
+
+\paragraph{Methods.} The parser was refined on documents of these collections, was checked by one reviewer and misses many enumerations in MAUD, so the results for A are those of this parser. The shortened questions were tested with MiniLM only. The legal reranker was trained on passages of A only, and the encoders with one training recipe. The rules for definitions were fixed after the first run and are not a test fixed in advance. We evaluate retrieval, not generated answers.
+
+\paragraph{Ethics.} No configuration studied here is fit to replace legal review. With the configurations that are best among the established models, not one gold character is retrieved within $B = 2500$ for \res{zero-lbr-rec} of the LegalBench-RAG queries and \res{zero-cuad-rec} of the CUAD queries. A tool should therefore show where each passage lies in the contract, give access to the full document, and state that the absence of a passage is not evidence that a provision is absent. All models run locally, so confidential contracts need not leave a firm. The datasets are public; their licences are in Section~\supp{sec:s-licences}.
+
+\section{Conclusion}\label{sec:conclusion}
+
+\emph{Which pipeline delivers the most evidence (RQ1)?} Clause-sized passages that follow the structure of the contract never cover significantly less evidence than fixed windows at an equal amount of text and often cover more. The effect of a general-purpose reranker has no general sign: with the original questions it lowers coverage after the best established first stage on LegalBench-RAG and raises it on CUAD, and within the right document it helps every first stage once the fixed part of the question is removed. Newer models do not change this picture.
+
+\emph{Are qualifications retrieved as reliably as rules (RQ2)?} At the level of spans we find no evidence that any configuration loses exceptions and conditions more often, in a test that can exclude only large losses. An expert's ratings follow distinct coverage closely, but full coverage is not always enough for a legal conclusion.
+
+\emph{What does legal adaptation add (RQ3)?} Training for similarity on legal pairs, not legal pretraining, closes the gap between legal and general encoders. A legally fine-tuned reranker is better than the original on CUAD and after the newer first stages, but it lowers the coverage of an encoder trained on the same pairs. Definitions and references added within a fixed budget do not pay for the evidence they displace.
+
+A retrieval pipeline for contract review should thus be chosen for its scope and its questions, and each added stage should be tested against the pipeline without it. The next step is to measure whether the words that qualify a rule are returned together with it.

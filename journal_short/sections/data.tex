@@ -1,0 +1,34 @@
+\section{Data and a Legal Typology of Evidence}\label{sec:data}
+
+\subsection{Collections}\label{sec:collections}
+
+We evaluate every query of two public collections (Table~\ref{tab:collections}). \emph{LegalBench-RAG} (LBR in tables) asks questions about non-disclosure agreements from ContractNLI, commercial contracts from CUAD, merger agreements from MAUD and privacy policies from PrivacyQA. Each question begins with a reference to its document, for example ``Consider the Non-Disclosure Agreement between CopAcc and ToP Mentors;''. \emph{Standalone CUAD} has one query per contract and annotated clause category. All queries of a category share one question, which names no contract: ``Highlight the parts (if any) of this contract related to `\emph{category}' that should be reviewed by a lawyer. Details: \emph{description}''.
+
+A query can be searched over the whole collection (\emph{corpus scope}) or within its own document (\emph{document scope}). LegalBench-RAG questions name their document, so we report them in corpus scope, where a miss can be a wrong document or a wrong passage. CUAD questions do not, and in corpus scope the right contract would be found only by chance; we report CUAD in document scope, which corresponds to the review of an identified contract. The other scope is in Table~\supp{tab:app-scope}. The two collections measure different tasks, and the CUAD part of LegalBench-RAG comes from the same contracts as standalone CUAD, so we never pool them or treat them as independent evidence.
+
+\begin{table}[t]
+\caption{Collections: queries and documents with gold spans, mean document length and mean length of a gold span in characters.}
+\label{tab:collections}
+\centering\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+Source & Queries & Documents & Document length & Span length \\
+\midrule
+ContractNLI & \res{n-queries-contractnli} & \res{n-docs-contractnli} & \res{doc-chars-contractnli} & \res{span-chars-contractnli} \\
+CUAD part & \res{n-queries-lbrcuad} & \res{n-docs-lbrcuad} & \res{doc-chars-lbrcuad} & \res{span-chars-lbrcuad} \\
+MAUD & \res{n-queries-maud} & \res{n-docs-maud} & \res{doc-chars-maud} & \res{span-chars-maud} \\
+PrivacyQA & \res{n-queries-privacyqa} & \res{n-docs-privacyqa} & \res{doc-chars-privacyqa} & \res{span-chars-privacyqa} \\
+\midrule
+LegalBench-RAG, all & \res{n-queries-lbr} & \res{n-docs-lbr} & \res{doc-chars-lbr} & \res{span-chars-lbr} \\
+Standalone CUAD & \res{n-queries-cuad} & \res{n-docs-cuad} & \res{doc-chars-cuad} & \res{span-chars-cuad} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Split for training.} The models trained on legal pairs (Section~\ref{sec:legal-models}) need documents of the same genres. We grouped all copies and near-copies of a document, held out a random 30\% of the groups (\res{o9-heldout-docs-lbr} LegalBench-RAG and \res{o9-heldout-docs-cuad} CUAD documents) before the first training run, and divided the rest, together with the full ContractNLI dataset, into training and development documents. Trained models are evaluated on the held-out documents only. The split prevents leakage of document text but not of questions, because CUAD and ContractNLI ask the same questions of every document.
+
+\subsection{Typology of evidence spans}\label{sec:typology}
+
+To ask whether retrieval keeps the qualifications of a provision, we annotated the legal function of 500 gold spans, 205 from standalone CUAD (five per category) and 295 from LegalBench-RAG (at least 40 per source). A span may have several of eight types: \emph{obligation}, \emph{prohibition or rule}, \emph{exception}, \emph{condition}, \emph{definition}, \emph{term or duration}, \emph{cross-reference} and \emph{other}. For the test in Section~\ref{sec:res-qualifications} a span with an exception or a condition is a \emph{qualification}, and a span that states an obligation or a prohibition or rule without either is a \emph{general rule}. This grouping and the test were fixed before any annotated span was analysed. Weights make the sample represent its collection. The guidelines are in Section~\supp{app:typology}; people assigned all labels, without language models.
+
+After a pilot of \res{a1-pilot-n} spans, which led to clarified rules, the team annotated the main sample. A second annotator independently labelled \res{a1-main-n} of its spans: Cohen's $\kappa$ was \res{a1-kappa-main-mean} on average per type and \res{a1-kappa-main-groups} on the groups of the test. A legal expert independently labelled \res{a1-expert-n} spans. Agreement with the team was \res{a1-kappa-expert} on average per type, but only \res{a1-kappa-expert-condition} for conditions, which the team marked more often (\res{a1-expert-pos-condition-team} spans against \res{a1-expert-pos-condition-expert}), and \res{a1-kappa-expert-groups} on the groups. The \res{a1-expert-n-disagree} disagreements were then settled with the expert. The team's labels remain the basis of the test fixed in advance, and we repeat it with the expert's and with the settled labels (agreement per type: Table~\supp{tab:app-a1-kappa}).

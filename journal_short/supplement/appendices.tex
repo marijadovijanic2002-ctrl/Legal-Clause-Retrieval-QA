@@ -1,0 +1,462 @@
+\section{Span-type annotation guidelines}\label{app:typology}
+This section gives the annotation guidelines (version~0.2, with the rules that version~0.4 added after the settled disagreements) in English; the annotators used the same text in Serbian. Section~\ref{sec:typology} describes the sample and the pilot.
+
+\paragraph{What is annotated.} A span is the part of a contract or privacy policy that the collection marks as the answer to a question. The annotator records the legal content of the span: whether it imposes an obligation, prohibits something or sets a rule, makes an exception, states a condition, defines a term, sets a time, or refers to other text. The labels serve to test whether retrieval loses qualifications (exceptions and conditions) more often than general rules, so every exception and condition in a span is labelled, also when it is not the main point of the span. Each row of the spreadsheet shows the question, up to 300 characters of context before and after the span, and the span itself. Only the text of the span is labelled: the context helps to understand it, and a type that occurs only in the context is not labelled. The question helps to understand the span but does not decide its type. Every span gets at least one type.
+
+\paragraph{Types.} A span can have several types, and all that apply are marked; the only exception is \emph{other}, which is used only when no other type applies.
+\begin{description}
+\item[Obligation.] The span requires a party to do or ensure something: to pay, deliver, maintain, notify or make efforts. Typical cues are \emph{shall}, \emph{must}, \emph{agrees to}, \emph{will} (when it orders an act), \emph{is responsible for} and \emph{undertakes to}. Representations and warranties (\emph{warrants that}, \emph{represents and warrants}) are labelled as obligations, because the party is liable for them. A promise in a privacy policy that the company will do something (\emph{we will notify you}) is an obligation.
+\item[Prohibition or rule.] (a) A prohibition forbids an act or limits a liability or a right (\emph{shall not}, \emph{may not}, \emph{in no event}, \emph{no party shall}, \emph{liability shall not exceed}). (b) A rule is a normative provision that does not order a party to act but regulates the relation: the governing law, a power or right (\emph{may}, \emph{is entitled to}, \emph{hereby grants \ldots{} a license}), a consequence (\emph{any assignment \ldots{} shall be void}, \emph{this Agreement shall terminate}) or a rule of interpretation. In privacy policies, statements of what the company does or may do with data (\emph{we may share}, \emph{we collect}, \emph{you can opt out}) belong here.
+\item[Exception.] The span removes cases from a rule or narrows its reach: \emph{except}, \emph{unless}, \emph{other than}, \emph{excluding}, \emph{notwithstanding}, \emph{shall not apply to}, \emph{provided, however, that} (when it narrows the rule) and \emph{save as}. It is labelled also when the rule it qualifies lies outside the span.
+\item[Condition.] The span makes a legal consequence depend on an event or a requirement: \emph{if}, \emph{in the event that}, \emph{upon} (an event), \emph{provided that} (when it states a prerequisite), \emph{subject to} (when it states a prerequisite), \emph{to the extent that}, \emph{only if} and \emph{conditioned upon}.
+\item[Definition.] The span fixes the meaning of a term (\emph{``X'' means}, \emph{``X'' shall mean}, \emph{``X'' includes} when it defines), introduces a defined term in parentheses (\emph{\ldots{} (the ``Effective Date'')}), or states what counts as something (\emph{\ldots{} is ``Confidential Information''}).
+\item[Term or duration.] The span sets a time: a deadline for an act (\emph{within thirty (30) days}), the duration of the agreement or of a right (\emph{for a period of five years}), a notice period, a renewal period, the time for which something survives (\emph{survive for two years}), or the date from or until which the agreement applies (effective date, expiration date). The signing date alone is not a term (see \emph{other}).
+\item[Cross-reference.] The span refers to text outside itself whose content is needed to understand it: an article, section, exhibit or schedule of the same document (\emph{Section 4.2}, \emph{Article III}, \emph{Exhibit A}, \emph{Schedule 1}, \emph{Company Disclosure Letter}), another document (\emph{the Primary Agreement}, another company's privacy policy), or a passage described in words (\emph{the foregoing}, \emph{as described below}, \emph{set forth above}). Generic phrases (\emph{this Agreement}, \emph{herein}, \emph{hereunder}) are not cross-references, nor is a reference to the section that contains the span when the whole of that section is in the span.
+\item[Other.] None of the types above: the name of the agreement, the names of the parties, the signing date, a heading, an address, recitals (\emph{WHEREAS \ldots}) without normative content, or a statement of facts. \emph{Other} is never combined with another type.
+\end{description}
+
+\paragraph{Decision rules.} Rules 1--13 were in version~0.1; rules 14--21 were added after the pilot, each from the decision on one disagreement (Section~\ref{sec:typology}).
+\begin{enumerate}
+\item \emph{Several types.} Every type that occurs anywhere in the span is marked; a span of three sentences with an obligation, a deadline and an exception gets all three.
+\item \emph{Obligation or prohibition.} What is ordered decides: an act (obligation) or a refraining (prohibition or rule). \emph{Shall not fail to} and \emph{shall use commercially reasonable efforts} are obligations.
+\item \emph{Limitation of liability} (\emph{liability shall not exceed}, \emph{in no event shall \ldots{} be liable}) is a prohibition or rule; with \emph{except for} an exception is added.
+\item \emph{Exception or condition.} An exception removes cases from the rule (``applies, except when \ldots''); a condition says when the rule applies at all (``applies only if \ldots''). \emph{Unless} is an exception. \emph{Provided that} is an exception when it narrows the rule and a condition when it sets a prerequisite; if it does both, both are marked.
+\item \emph{Subject to.} \emph{Subject to Section~X} is a cross-reference and an exception (the other provision prevails and narrows the rule). \emph{Subject to the payment of fees} (a prerequisite) is a condition.
+\item \emph{Upon, following.} \emph{Upon termination} and similar phrases that attach a consequence to an event are conditions; if a time is also given (\emph{within 30 days after termination}), term or duration is added.
+\item \emph{Generic phrases.} \emph{Unless sooner terminated as provided herein} is an exception; cross-reference is added only if a specific section is named.
+\item \emph{Dates.} The signing date (the CUAD category Agreement Date) is \emph{other}; the effective date and the expiration date are terms.
+\item \emph{Licences and rights.} Granting a licence or a right (\emph{hereby grants}, \emph{shall have the right to}) is a prohibition or rule (a rule), and so is a restriction of a licence (\emph{non-transferable}, \emph{non-sublicensable}).
+\item \emph{Spans cut mid-sentence.} Only what is in the span is labelled, and the comment says that the span is cut.
+\item \emph{Redacted text} (\texttt{[***]}) is read from the structure of the sentence.
+\item \emph{Privacy policies.} Statements on collecting, using and sharing data are prohibitions or rules (\emph{we will not share} is a prohibition; \emph{we may share} and \emph{we collect} are rules); a promise that the company will do something (\emph{we will notify you}) is an obligation.
+\item \emph{Uncertainty.} The annotator gives the best guess and writes ``uncertain:'' and the reason in the comment; no row is left empty.
+\item \emph{Provided that: condition or exception.} \emph{Provided that} is a condition when it requires that something be fulfilled first, and an exception only when it carves cases out of a rule already stated.
+\item \emph{As follows.} \emph{As follows} is a cross-reference when it announces a list outside the span without which the cases in which the rule applies cannot be known.
+\item \emph{Right granted outside the span.} When a span is a single item of a list and contains only the holder of a right and the conditions for using it, the right itself is not labelled if it is granted only in the lead-in sentence outside the span.
+\item \emph{Alternative legal qualification.} An alternative consequence that applies if the first legal qualification fails is a condition when it does not lift the rule it follows.
+\item \emph{Quantitative limits of a performance.} A quantitative limit of the performance itself does not get a separate prohibition or rule, and hours that measure the amount of a service are not a term or duration.
+\item \emph{Restricted circle of recipients.} \emph{Will provide access only to} restricts the circle of recipients (prohibition or rule); obligation is added only if the text separately requires access to be given.
+\item \emph{General reference to the law.} A general reference to the law of a state is not a cross-reference unless it names a specific legal source whose content is needed to read the span.
+\item \emph{Prohibition with consent.} A prohibition phrased as \emph{shall not \ldots{} without approval} gets a condition for the required consent; an exception is added only if the text explicitly carves a case out of the wider prohibition.
+\end{enumerate}
+
+\paragraph{Rules from the settled disagreements (version~0.4).} After the main annotation, the team and the legal expert settled the spans of the expert's subset on which they disagreed (Section~\ref{sec:typology}); each decision was stated as a rule, and version~0.4 adds them as rules 22--49. The main annotation followed rules 1--21; rules 22--49 apply to the settled labels, which serve as a check.
+\begin{enumerate}\setcounter{enumi}{21}
+\item \emph{A bounded purpose is not a condition.} When \emph{except to the extent necessary} only bounds the permitted purpose, a condition is added only if there is a separate precondition.
+\item \emph{A general reservation is not a condition.} Making a provision subject to all provisions of the agreement, or a general reservation that other provisions apply, without a specific precondition or event, is not labelled condition.
+\item \emph{\emph{Even if}.} \emph{Even if}, confirming the same consequence whatever happens, does not introduce a condition.
+\item \emph{Consent in a list of exceptions.} Written consent in a list of exceptions is also labelled condition when it is required to use that exception.
+\item \emph{A separate item of a conditional list.} A separate item is labelled condition if it describes, by itself, an event of a conditional enumeration.
+\item \emph{Non-performance as a trigger.} Non-performance is labelled condition when an agreed presumption of damage depends on it.
+\item \emph{A precondition with a date.} Performance of obligations by the relevant date, in a list of conditions precedent, is labelled condition and deadline.
+\item \emph{An act required for protection.} An express act of marking required for information to be protected is also labelled condition.
+\item \emph{Recognition criteria are not conditions.} Alternative descriptive criteria for recognising information in an open list do not by themselves introduce a separate condition.
+\item \emph{Drafting instructions.} An editorial instruction on which version of a form to use is ignored when labelling conditions.
+\item \emph{Privacy policies: triggers.} In a privacy policy, label condition when a specific action of the user triggers the collection described, and when dependence on device settings changes whether data can be collected.
+\item \emph{Privacy policies: descriptions are not conditions.} A description of the technology that makes tracking possible does not by itself set a condition; a polite invitation to ask questions does not make the right to contact conditional.
+\item \emph{\emph{Only} is not automatically an exception.} \emph{Only}, where it defines the object of a right, is not treated as an exception by default.
+\item \emph{Bounding a defined term.} Bounding the scope of a defined term (e.g. knowledge) is labelled exception only if it removes an obligation or presumption already established.
+\item \emph{An exempted recipient.} A recipient expressly exempted from a prohibition is labelled exception (not condition) when its legal status only describes the circle of recipients.
+\item \emph{Renewal and termination.} A renewal that prevails over termination is labelled exception, and a mandatory notice condition.
+\item \emph{Automatic renewal.} For automatic renewal, distinguish expiry as the event that triggers renewal (condition) from an express exception introduced by \emph{unless} (exception).
+\item \emph{Retained liability.} Retention of an existing liability is labelled as a rule (prohibition/rule), not as an obligation, when there is no new instruction to perform.
+\item \emph{Presumption of confidentiality.} A specific rule presuming confidentiality is labelled (prohibition/rule) together with the definition.
+\item \emph{A heading in parentheses.} The heading of a cited section in parentheses does not by itself introduce a defined term.
+\item \emph{An item that sets the scope of a term.} An item that determines what falls under a term is labelled definition; the condition of a required later confirmation is labelled separately as condition.
+\item \emph{Circumstances are not duration.} A description of the circumstances of disclosure does not set the duration of a right or obligation.
+\item \emph{Business hours.} Business hours are labelled deadline/duration (a time limit) if they determine when a right may be exercised.
+\item \emph{An accounting period.} A period that only serves to calculate the amount of a fee is not a payment deadline.
+\item \emph{\emph{This Section}.} \emph{This Section} is not labelled cross-reference when the sanction can be tied entirely to the prohibition in the same passage.
+\item \emph{Self-reference.} A self-reference is labelled cross-reference if the relevant part of the enumeration lies outside the span.
+\item \emph{A named convention or policy.} A named convention is labelled cross-reference when its content is needed to delimit the excluded rules; an invitation to read a named policy is a cross-reference without a condition when the reader's interest has no legal consequence.
+\item \emph{No normative content.} The mere end of a name, with no defined term and no definitional content, and a description of the possible presence of third-party advertising, with no rule on data processing or user rights, are labelled other.
+\end{enumerate}
+
+\paragraph{Boundary cases.} The rules above settle the cases on which annotators are most likely to differ. Between obligation and prohibition or rule, the test is whether an act is ordered (rules 2, 9, 12 and 19); a cap on the amount of a performance stays part of the obligation (rule 18). Between exception and condition, the test is whether the clause removes cases from a rule that already applies or states when the rule applies at all (rules 4, 14, 17 and 21); this was the boundary with the lowest agreement in the pilot. \emph{Subject to} and \emph{unless sooner terminated} combine an exception with a cross-reference only when a specific provision is named (rules 5 and 7), and generic references to the agreement or to the law of a state are not cross-references (rule 20). Dates are \emph{other} when they only record the signing and term or duration when they bound the agreement (rule 8). Spans cut from a list or mid-sentence are labelled only for what they contain (rules 10 and 16), so the label describes the span that retrieval has to find, not the whole provision.
+
+\paragraph{Examples.} The examples below are not chosen by hand. For each type, the script \texttt{src/annotation/guideline\_examples.py} takes, among the pilot spans whose final label set contains the type and whose text has at most 300 characters, the span with the fewest types, preferring spans not already used for an earlier type and breaking ties by the span identifier. Each example therefore also carries the other types of its span, given after it as the final pilot labels. Whitespace is collapsed and double quotes in the span are printed as single quotes.
+\input{tables/appendix_a1_examples}
+
+\clearpage
+\section{Span types and the test for qualifications}\label{app:a1}
+
+Table~\ref{tab:app-a1-kappa} gives the agreement per type in the pilot, in the independent second annotation of \res{a1-main-n} spans of the main sample, and between the legal expert and the main annotation on the expert's \res{a1-expert-n} spans (Section~\ref{sec:typology}). Table~\ref{tab:app-a1-types} gives, per span type, the number of annotated spans, their weighted share of the collection and the weighted mean $\Runique$ of the span at $B = 2500$ for the first stage shown in Figure~\ref{fig:res-span-types}; values for every first stage, splitter, depth and both weightings, with intervals, are available on request together with the annotations. Table~\ref{tab:app-a1-contrasts} gives every contrast of the fixed in advance test (Section~\ref{sec:res-types}) with its interval and Holm-adjusted $p$-value, weighted to the collection and with equal weights.
+
+\begin{table}[htbp]
+\caption{Agreement per span type (Cohen's $\kappa$): between two annotators in the pilot (\res{a1-pilot-n} spans, before discussion) and in the second annotation of \res{a1-main-n} spans of the main sample (before reconciliation), and between the legal expert and the main annotation on the expert's \res{a1-expert-n} spans (before discussion). Positive (A/B): spans that each annotator labelled with the type; positive (E/T): spans labelled with it by the expert and by the team.}
+\label{tab:app-a1-kappa}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_a1_kappa}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Coverage per span type at $B = 2500$: annotated spans ($n$; a span with several types counts for each), weighted share of the collection, and weighted mean $\Runique$ of the span for the first stage named after the collection, with fixed windows and A, without and with reranking; the last column is the weighted mean $P^{\mathrm{unique}}$ of the span's query with A.}
+\label{tab:app-a1-types}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_a1_types}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Test for qualifications fixed in advance, all contrasts: $\Delta$ (qualifications minus general rules, weighted mean $\Runique$ of the span at $B = 2500$) for configuration $c$ and for A without reranking, their difference (contrast) with a 95\% bootstrap interval over documents and the Holm-adjusted $p$-value over the five first stages, and the same contrast with equal weights.}
+\label{tab:app-a1-contrasts}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_a1_contrasts}
+\end{table}
+
+\clearpage
+\section{Expert ratings of usability}\label{app:a4}
+These tables complete Section~\ref{sec:expert}. Table~\ref{tab:app-a4-comparisons} gives the paired comparisons of the three systems, Table~\ref{tab:app-a4-correlation} the Spearman correlations of the rating with $\Runique$ and $P^{\mathrm{unique}}$ of the passages shown, and Table~\ref{tab:app-a4-themes} the themes of the expert's comments. The analysis in the first two tables was fixed before the ratings were returned; the themes were assigned afterwards by keyword rules on the Serbian comments, in this order, the first rule that matches deciding: passages from other documents; the provision cut off (the comment says that the text breaks off, that its beginning or end is missing, or that only part of it is visible); a definition or provision not shown; the provision asked for not shown (the comment starts with ``there is no'' or ``is not stated''); a related provision that does not answer (``does not answer'', ``does not show'', ``does not settle''); otherwise an element missing.
+
+\begin{table}[htbp]
+\caption{Paired comparisons of the systems rated by the expert: queries rated higher and lower with the second system, the difference of the mean rating with a 95\% bootstrap interval over documents and the Holm-adjusted $p$-value of the sign-flip test over documents (three pairs per collection, and the three pairs over both collections as a further family), and the difference of $\Runique$ of the passages shown.}
+\label{tab:app-a4-comparisons}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_a4_comparisons}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Spearman's $\rho$ between the expert's rating and $\Runique$ or $P^{\mathrm{unique}}$ of the passages shown, with 95\% bootstrap intervals over documents: over all pairs of query and system, within each system, and for the differences between two systems on the same query (rating difference against metric difference).}
+\label{tab:app-a4-correlation}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_a4_correlation}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Themes of the expert's comments by rating, both collections; one theme per comment by the keyword rules given above. Sets rated 3 carry no comment (\res{a4u-r3-ncomments}).}
+\label{tab:app-a4-themes}
+\centering\footnotesize
+\input{tables/appendix_a4_themes}
+\end{table}
+
+\clearpage
+\section{Manual check of parser boundaries}\label{app:boundaries}
+Table~\ref{tab:app-o83} gives the result of the manual check described in Section~\ref{sec:splitters}, per source. One reviewer checked all \res{o83-n-docs} documents, so the agreement between reviewers is not known. The parser placed \res{o83-all-detected-n} boundaries; the reviewer deleted \res{o83-all-deleted-n} of them and inserted \res{o83-all-missing-n} that the parser missed. Intervals are percentile intervals of 10{,}000 bootstrap samples of documents, drawn within each source.
+
+Wrong boundaries are rare except on MAUD, where the parser marks running page headers of the printed filings as headings (\res{o83-maud-kind-heading-deleted} of its \res{o83-maud-kind-heading-n} headings were deleted) and treats the entries of the table of contents as articles and numbered sections. These cuts lie outside the body of the agreement. Enumerations, definitions and recitals were never deleted in any source.
+
+The missed boundaries are almost all of one kind. Classified by a rule on the text that starts at them, \res{o83-all-missed-enum-share} of all missed boundaries and \res{o83-maud-missed-enum-share} of those in MAUD are enumeration items such as \emph{(a)}, \emph{(ii)} or \emph{(B)}, and \res{o83-maud-missed-enum-inline-share} of those in MAUD are enumeration items inside a sentence or after a colon or semicolon (``\ldots the Company shall not: (i) \ldots; (ii) \ldots''). The parser starts an enumeration item or a definition only at the start of a block; inside a line it recognises only numbered sections and articles after the end of a sentence, because there a parenthesised letter or number is often part of a reference, as in \emph{Section 6.2(d)}, or a remnant of a line break. The merger agreements of MAUD consist largely of such run-in lists, nested several levels deep, and their definitions sections write one definition after another without a break; definitions are the second most frequent kind of missed boundary there (\res{o83-maud-missed-def-share}). Missed numbered sections and headings are rare (\res{o83-all-missed-num-share} and \res{o83-all-missed-heading-share} of the missed boundaries), and no article or exhibit was missed. On PrivacyQA every missed boundary is the first character of a document, where the parser places no boundary by design (\res{o83-privacyqa-missing-at-document-start-n} of \res{o83-privacyqa-missing-n}).
+
+\begin{table}[htbp]
+\caption{Manual check of the parser's boundaries per source: documents, boundaries the parser found, boundaries the reviewer deleted and inserted (missed), precision and recall with 95\% bootstrap intervals over documents, and the share of the missed boundaries that are enumeration items (percent).}
+\label{tab:app-o83}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_o83_boundaries}
+\end{table}
+
+\clearpage
+\section{Results in the other retrieval scope}\label{app:scope}
+
+Table~\ref{tab:app-scope} gives $\Runique$ at $B = 2500$ before reranking in both scopes for fixed windows and A. LegalBench-RAG is reported in corpus scope in the main article and standalone CUAD in document scope (Section~\ref{sec:collections}). In corpus scope every standalone CUAD query of a category has the same text and the same ranking over \res{docs-cuad} contracts, so its corpus-scope scores measure chance rather than retrieval.
+
+\begin{table}[htbp]
+\caption{$\Runique$ at $B = 2500$, first stage, in corpus (cor) and document (doc) scope, for fixed windows and A.}
+\label{tab:app-scope}
+\centering\footnotesize
+\input{tables/appendix_scope}
+\end{table}
+
+\clearpage
+\section{Splitter comparisons with intervals}\label{app:intervals}
+
+Table~\ref{tab:app-intervals} gives the comparisons that Table~\ref{tab:res-splitters} summarises, with their intervals and Holm-adjusted $p$-values.
+
+\begin{table}[htbp]
+\caption{Each splitter minus fixed windows, $\Runique$ at $B = 2500$, first stage: mean paired difference (* significant after Holm), 95\% document-level bootstrap interval and Holm-adjusted $p$-value (sign-flip test with 100{,}000 permutations).}
+\label{tab:app-intervals}
+\centering\scriptsize
+\input{tables/appendix_splitter_intervals}
+\end{table}
+
+\clearpage
+\section{Results per source across budgets}\label{app:subsets-budgets}
+
+Table~\ref{tab:app-subsets-budgets} repeats the per-source analysis of LegalBench-RAG (Table~\ref{tab:res-subsets}) at $B = 500$, 2500 and 5000: A minus fixed windows without reranking (A$-$F) and the effect of reranking with A (RR), per first stage. Intervals and tests use the documents of each source, and Holm runs, at each budget, over all sources and first stages of a kind of comparison.
+
+\begin{table}[htbp]
+\caption{LegalBench-RAG per source and budget, $\Runique$: A minus fixed windows without reranking (A$-$F) and reranking with A minus no reranking (RR), per first stage (* significant after Holm, sign-flip test over the documents of the source, 100{,}000 permutations).}
+\label{tab:app-subsets-budgets}
+\centering\scriptsize
+\fittable{\textwidth}{tables/appendix_subsets_budgets}
+\end{table}
+
+\clearpage
+\section{Macro average over LegalBench-RAG sources}\label{app:macro}
+
+Table~\ref{tab:app-macro} compares, at $B = 2500$, the mean over all LegalBench-RAG queries (w) with the macro mean over its four sources (m), for every first stage and splitter: the first stage alone, with MS MARCO reranking, the effect of reranking, and the splitter minus fixed windows without reranking. Documents are resampled within each source, so every source keeps its weight; Holm runs within each kind of comparison.
+
+\begin{table}[htbp]
+\caption{LegalBench-RAG, $\Runique$ at $B = 2500$: query-weighted mean (w) and macro mean over sources (m); * significant after Holm (sign-flip test over documents within sources, 10{,}000 sign flips).}
+\label{tab:app-macro}
+\centering\scriptsize
+\fittable{\textwidth}{tables/appendix_macro_sources}
+\end{table}
+
+\clearpage
+\section{Sensitivity to repeated questions}\label{app:question-clusters}
+
+Table~\ref{tab:app-question-clusters} gives, for the main comparisons at $B = 2500$, the 95\% interval of the main analysis (documents resampled), with question clusters resampled, and with documents and question clusters resampled together (crossed bootstrap); the definitions are in Section~\ref{sec:statistics}.
+
+\begin{table}[htbp]
+\caption{Main comparisons at $B = 2500$ ($\Runique$): mean paired difference and 95\% bootstrap intervals resampling documents (main analysis), question clusters, and both (crossed); * significant after Holm (documents: as in the main tables; questions: sign-flip test over question clusters; crossed: bootstrap $p$-value; for these two, Holm over the 20 comparisons of each kind).}
+\label{tab:app-question-clusters}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\fittable{\textwidth}{tables/appendix_question_clusters}
+\end{table}
+
+\clearpage
+\section{Standard IR metrics}\label{app:ir}
+
+Table~\ref{tab:app-ir} gives graded nDCG@10 per splitter and the recall of the right document in the top 10. Neither measure corrects for overlap, and at a fixed depth both favour long passages: B or C has the highest graded nDCG@10 in \res{irtop-lbr-long} of \res{irtop-lbr-n} settings on LegalBench-RAG and \res{irtop-cuad-long} of \res{irtop-cuad-n} on CUAD, while at an equal character budget A is ahead (Section~\ref{sec:res-overall}). They therefore do not change a conclusion about splitters. Document recall explains the weakness of LEGAL-BERT in corpus scope: BM25 places the right contract of a LegalBench-RAG question in its top 10 in \res{irdoc-lbr-bm25-min}--\res{irdoc-lbr-bm25-max} of the queries and MPNet in \res{irdoc-lbr-mpnet-min}--\res{irdoc-lbr-mpnet-max}, but LEGAL-BERT only in \res{irdoc-lbr-legalbert-min}--\res{irdoc-lbr-legalbert-max} (range over splitters). In document scope document recall is one by construction. 
+
+\begin{table}[htbp]
+\caption{Graded nDCG@10 per splitter (columns Fixed to C) and recall of the right document in the top 10 for fixed windows (docR F) and A (docR A), per first stage, with and without reranking.}
+\label{tab:app-ir}
+\centering\scriptsize\setlength{\tabcolsep}{3.5pt}
+\fittable{\textwidth}{tables/appendix_ir_compact}
+\end{table}
+
+\clearpage
+\section{Reranker lift from deep candidates}\label{app:lift}
+
+Table~\ref{tab:app-lift} gives the lift for every collection, splitter and first stage (Section~\ref{sec:res-reranker}).
+
+\begin{table}[htbp]
+\caption{Share of reranked $\Runique$ covered only by passages whose first-stage rank was 11 to 50, per collection, splitter and first stage, at $k = 5$, $k = 10$ and $B = 2500$.}
+\label{tab:app-lift}
+\centering\footnotesize
+\input{tables/appendix_rerank_lift_compact}
+\end{table}
+
+\clearpage
+\section{Newer embedders per setting}\label{app:o7}
+
+Table~\ref{tab:app-o7-vs-mpnet} gives, for every newer first stage of Section~\ref{sec:res-overall} and every splitter, the difference in $\Runique$ at $B = 2500$ to MPNet, without reranking and with the MiniLM reranker after both. Table~\ref{tab:app-o7-rerank} gives the effect of the MiniLM reranker on each newer first stage, and Table~\ref{tab:app-o7-rerankers} the effect of bge-reranker-v2-m3 after every first stage and its difference to MiniLM. LegalBench-RAG is in corpus scope and CUAD in document scope, as in the main results.
+
+\begin{table}[htbp]
+\caption{Newer first stages minus MPNet, $\Runique$ at $B = 2500$, without reranking (none) and with the MiniLM reranker after both (MiniLM). * marks a difference significant after Holm's correction (document-level sign-flip test, 100{,}000 permutations).}
+\label{tab:app-o7-vs-mpnet}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\fittable{\textwidth}{tables/appendix_o7_vs_mpnet}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Effect of the MiniLM reranker on the newer first stages, $\Runique$ at $B = 2500$ (reranked minus first stage). * marks an effect significant after Holm's correction.}
+\label{tab:app-o7-rerank}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\fittable{\textwidth}{tables/appendix_o7_rerank}
+\end{table}
+
+\begin{table}[htbp]
+\caption{bge-reranker-v2-m3 after all eleven first stages, $\Runique$ at $B = 2500$: reranked minus first stage (BGE $-$ none) and minus the MiniLM reranker on the same top 50 (BGE $-$ MiniLM). * marks a difference significant after Holm's correction (document-level sign-flip test, 100{,}000 permutations; Holm within each comparison, metric and kind of depth).}
+\label{tab:app-o7-rerankers}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\fittable{\textwidth}{tables/appendix_o7_rerankers}
+\end{table}
+
+\clearpage
+\section{Legal sentence encoders per setting}\label{app:o9}
+
+Tables~\ref{tab:app-o9-b2500} and~\ref{tab:app-o9-k10} repeat Table~\ref{tab:res-2x2} with 95\% document-level bootstrap intervals, at $B = 2500$ and at $k = 10$. Table~\ref{tab:app-o9-seeds} gives the range of the single-seed means of the trained models and of the contrasts that involve them (seeds paired by position), and Table~\ref{tab:app-o9-depths} the main contrasts of dense retrieval without reranking at every depth. * marks significance after Holm's correction within each contrast, metric and kind of depth.
+
+\begin{table}[htbp]
+\caption{Encoders of the 2$\times$2 design on the held-out documents, $\Runique$ at $B = 2500$ with 95\% bootstrap intervals over documents.}
+\label{tab:app-o9-b2500}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\fittable{\textwidth}{tables/appendix_o9_b2500}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Encoders of the 2$\times$2 design on the held-out documents, $\Runique$ at $k = 10$ with 95\% bootstrap intervals over documents.}
+\label{tab:app-o9-k10}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\fittable{\textwidth}{tables/appendix_o9_k10}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Range of the single-seed means at $B = 2500$ for the trained encoders and the contrasts that involve them.}
+\label{tab:app-o9-seeds}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_o9_seeds}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Main contrasts of the 2$\times$2 design at every depth, dense retrieval without reranking, $\Runique$.}
+\label{tab:app-o9-depths}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_o9_depths}
+\end{table}
+
+\clearpage
+\section{Legal reranker per setting}\label{app:legal-reranker}
+
+Table~\ref{tab:app-legal-reranker} gives $\Runique$ at $B = 2500$ on the held-out documents for the first stage alone, the MS MARCO reranker and the legal reranker (mean over three seeds, range of the seed means in parentheses), and the difference between the two rerankers at $B = 2500$ and at $k = 10$; the superscript is the number of seeds in which the difference is significant after Holm correction. Table~\ref{tab:app-legal-reranker-dev} gives the development recall used to select the checkpoint of each seed.
+
+\begin{table}[htbp]
+\caption{Legal reranker against MS MARCO on the held-out documents, per collection, retriever and splitter.}
+\label{tab:app-legal-reranker}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_legal_reranker}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Development $\Runique$@5 after reranking the BM25 top 50, per seed: first stage, MS MARCO, and the selected legal reranker checkpoint.}
+\label{tab:app-legal-reranker-dev}
+\centering\footnotesize
+\input{tables/appendix_legal_reranker_dev}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Unique precision $P^{\mathrm{unique}}$ at $B = 2500$ on the held-out documents: legal reranker minus MS MARCO and legal reranker minus no reranking (mean over three seeds; superscript: number of seeds in which the difference is significant after Holm correction).}
+\label{tab:app-legal-reranker-punique}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_legal_reranker_punique}
+\end{table}
+
+Table~\ref{tab:app-o10-o9} applies the legal reranker to the first stages of the 2$\times$2 design (Section~\ref{sec:res-2x2}): the logged top 50 of each encoder with A on the held-out documents, rescored by each of the \res{o10o9-n-rseeds} reranker seeds. Levels without reranking and with MS MARCO are means over encoder seeds; levels with the legal reranker and the differences are means over all combinations of encoder and reranker seed (nine for a trained encoder, three otherwise). The superscript gives the combinations in which the difference is significant after Holm's correction (document-level sign-flip test, Holm within each reranker run), with the sign of the mean, out of all.
+
+\begin{table}[htbp]
+\caption{Legal reranker after the encoders of the 2$\times$2 design on the held-out documents: $\Runique$ at $B = 2500$ with A without reranking, with MS MARCO and with the legal reranker, and the differences legal $-$ none and legal $-$ MS MARCO. The LegalBench-RAG index holds only the \res{o10o9-lbr-docs} held-out documents.}
+\label{tab:app-o10-o9}
+\centering\footnotesize
+\fittable{\linewidth}{tables/appendix_o10_o9}
+\end{table}
+
+Table~\ref{tab:app-o10-o7} gives the same three states for the \res{o10o7-n-stages} newer first stages of Section~\ref{sec:retrievers}, BGE, E5 and GTE alone and fused with BM25, with every splitter. The logged top 50 of each was rescored by each of the \res{o10o7-n-seeds} reranker seeds on the held-out documents of Table~\ref{tab:app-legal-reranker}, \res{o10o7-lbr-docs} LegalBench-RAG documents with \res{o10o7-lbr-queries} queries and \res{o10o7-cuad-docs} CUAD contracts with \res{o10o7-cuad-queries} queries; as there, the lists come from the runs over the whole collections, in corpus scope for LegalBench-RAG and in document scope for CUAD, and the MS MARCO state uses the scores logged with the lists. The tests are those of Table~\ref{tab:app-legal-reranker}, with Holm's correction within each reranker run over these six first stages, separately from the five established ones.
+
+\begin{table}[htbp]
+\caption{Legal reranker after the newer first stages on the held-out documents: differences in $\Runique$ at $B = 2500$ between the MS MARCO reranker and no reranking, between the legal and the MS MARCO reranker, and between the legal reranker and no reranking, per collection, first stage and splitter (mean over \res{o10o7-n-seeds} seeds; superscript: number of seeds in which the difference is significant after Holm's correction, with the sign of the mean).}
+\label{tab:app-o10-o7}
+\centering\footnotesize
+\fittable{\linewidth}{tables/appendix_o10_o7}
+\end{table}
+
+\clearpage
+\section{Results per CUAD category}\label{app:cuad}
+
+Table~\ref{tab:app-cuad} gives, per CUAD category, the mean effect of reranking with fixed windows and with A and the mean effect of A against fixed windows, each over the five first stages, with the number of first stages where the effect is significantly positive and negative. Intervals and tests use only the contracts of the category, and Holm's correction runs over the 41 categories of each comparison. Table~\ref{tab:app-template-categories} gives the same for the query-template ablation of Section~\ref{sec:res-template}, over the ten settings of fixed windows and A with five first stages.
+
+\begin{table}[p]
+\caption{Per CUAD category, $\Runique$ at $B = 2500$: mean effect over five first stages (significantly positive / negative first stages in parentheses).}
+\label{tab:app-cuad}
+\centering\scriptsize
+\fittable{\textwidth}{tables/appendix_cuad_categories_compact}
+\end{table}
+
+\begin{table}[p]
+\caption{Query-template ablation per CUAD category, $\Runique$ at $B = 2500$: mean over ten settings of reranking with the original question and with the ``Details'' part only (each against the first stage), and of the difference between the two (significantly positive / negative settings in parentheses).}
+\label{tab:app-template-categories}
+\centering\scriptsize\setlength{\tabcolsep}{2.5pt}
+\fittable{\textwidth}{tables/appendix_template_categories_compact}
+\end{table}
+
+\clearpage
+\section{Definitions and cross-references}\label{app:expansion}
+
+Tables~\ref{tab:app-expansion-cuad} and~\ref{tab:app-expansion-lbr} give the effect of adding definitions, referenced provisions or both on $\Runique$ at $B = 2500$ per setting; for CUAD also the query-weighted effect of definitions without the four preamble categories. Table~\ref{tab:app-expansion-categories} gives the effect per CUAD category, and Table~\ref{tab:app-expansion-types} the effect on the coverage of the annotated spans by span type. These four tables are from the first run, which added all definitions, referenced provisions or both. The final run (Section~\ref{sec:expansion}) adds definitions only, with the stop-list, the preamble rule, or both (the final mode); its mode with all definitions repeats the first run exactly. Tables~\ref{tab:app-expansion-v2-cuad} and~\ref{tab:app-expansion-v2-lbr} give its effects per setting, Table~\ref{tab:app-expansion-v2-categories} per CUAD category, and Table~\ref{tab:app-expansion-v2-types} by span type.
+Table~\ref{tab:app-a3-defcheck} gives the manual check of the extraction of definitions on \res{a3dc-n-contracts} standalone CUAD contracts (Section~\ref{sec:expansion}).
+
+\begin{table}[htbp]
+\caption{Manual check of the extraction of definitions on \res{a3dc-n-contracts} standalone CUAD contracts, one reviewer: definitions judged, judged correct, partly correct and wrong, and precision (partly correct counted as wrong) with 95\% bootstrap intervals over contracts, for all extracted definitions and by pattern and by what the final run does with them; the last two groups overlap. The recall, \res{a3dc-recall} \res{a3dc-recall-ci}, is given in the text.}
+\label{tab:app-a3-defcheck}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_a3_defcheck}
+\end{table}
+
+\begin{table}[p]
+\caption{Expansion on standalone CUAD, first run: definitions (defs), referenced provisions (refs) or both, minus no expansion, $\Runique$ at $B = 2500$; $^{*}$ significant after the Holm correction.}
+\label{tab:app-expansion-cuad}
+\centering\scriptsize
+\fittable{\textwidth}{tables/appendix_expansion_cuad}
+\end{table}
+
+\begin{table}[p]
+\caption{Expansion on LegalBench-RAG, first run, as in Table~\ref{tab:app-expansion-cuad}.}
+\label{tab:app-expansion-lbr}
+\centering\scriptsize
+\input{tables/appendix_expansion_lbr}
+\end{table}
+
+\begin{table}[p]
+\caption{Expansion per CUAD category, first run: mean effect over 30 settings (significantly positive / negative settings in parentheses); $^\dagger$ marks the four categories whose gold span lies in the preamble.}
+\label{tab:app-expansion-categories}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\fittable{\textwidth}{tables/appendix_expansion_categories_compact}
+\end{table}
+
+\begin{table}[p]
+\caption{Expansion and span types, first run: coverage of the annotated spans at $B = 2500$ without expansion, and the change when definitions, referenced provisions or both are added, as the mean over the \res{a3t-lbr-all-defs-nset} settings (fixed windows, RCTS and A, five first stages, without and with reranking), weighted to the collection. A span counts for each of its types; the three groups are those of the test for qualifications. Brackets give 95\% bootstrap intervals over documents. $^{*}$ marks a change that is significant after the Holm correction over the eight span types; the rows for all spans and for the groups are not corrected and carry no mark. Definition and cross-reference were named in advance, the other rows are exploratory.}
+\label{tab:app-expansion-types}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\fittable{\textwidth}{tables/appendix_expansion_types}
+\end{table}
+
+\begin{table}[p]
+\caption{Final run of the expansion on standalone CUAD: definitions added with no exception (all), with the stop-list only, with the preamble rule only, and with both rules (the final mode), minus no expansion, $\Runique$ at $B = 2500$; $^{*}$ significant after the Holm correction.}
+\label{tab:app-expansion-v2-cuad}
+\centering\scriptsize
+\fittable{\textwidth}{tables/appendix_expansion_v2_cuad}
+\end{table}
+
+\begin{table}[p]
+\caption{Final run of the expansion on LegalBench-RAG, as in Table~\ref{tab:app-expansion-v2-cuad}.}
+\label{tab:app-expansion-v2-lbr}
+\centering\scriptsize
+\fittable{\textwidth}{tables/appendix_expansion_v2_lbr}
+\end{table}
+
+\begin{table}[p]
+\caption{Final run of the expansion per CUAD category: mean effect over \res{a3v2-cuad-stoplist-n} settings (significantly positive / negative settings in parentheses), columns as in Table~\ref{tab:app-expansion-v2-cuad}, sorted by the final mode; $^\dagger$ marks the four categories whose gold span lies in the preamble.}
+\label{tab:app-expansion-v2-categories}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\fittable{\textwidth}{tables/appendix_expansion_v2_categories_compact}
+\end{table}
+
+\begin{table}[p]
+\caption{Final run of the expansion and span types: coverage of the annotated spans at $B = 2500$ without expansion, and the change when all definitions are added and when definitions are added with both rules, as in Table~\ref{tab:app-expansion-types}. $^{*}$ marks a change that is significant after the Holm correction over the eight span types; the rows for all spans and for the groups are not corrected and carry no mark.}
+\label{tab:app-expansion-v2-types}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\fittable{\textwidth}{tables/appendix_expansion_v2_types}
+\end{table}
+
+\clearpage
+\section{Error analysis}\label{app:errors}
+
+The tables of this section complete Section~\ref{sec:res-errors}; the indicators are defined in Section~\ref{sec:protocol-errors}. Table~\ref{tab:app-err-selection} compares the non-relevant passages that the reranker lifts from first-stage ranks 6 to 50 into the first five with those that it leaves below, Table~\ref{tab:app-err-generality} gives the generality of the first five before and after reranking for each first stage, and Table~\ref{tab:app-err-types} gives the indicators of causes for the annotated spans of each type, and Table~\ref{tab:app-err-manual} their agreement with the hand labels of the sample. All four are exploratory: the intervals of the first three are 95\% bootstrap intervals over documents, the last gives counts only, and no test was run.
+
+\begin{table}[p]
+\caption{What the reranker lifts: non-relevant passages at first-stage ranks 6 to 50 of the queries with a demotion that enter the first five after reranking (lifted) against those that do not (left); fixed windows and A, five first stages pooled. On LegalBench-RAG, where the whole corpus is ranked, the comparison is repeated for the passages of the gold document alone. Lawyers, arbitration, injunctions: the passage mentions attorneys, counsel, lawyers, legal fees, arbitration or injunctions. Question words and template words covered: share of the content words of the question, and of the words of its template, that occur in the passage. Relative position: start of the passage in its document, from 0 to 1. Rates are in percent and their differences in percentage points; intervals are 95\% bootstrap intervals over documents of the difference.}
+\label{tab:app-err-selection}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\fittable{\textwidth}{tables/appendix_error_selection}
+\end{table}
+
+\begin{table}[p]
+\caption{Mean generality of the first five passages before and after reranking, over all queries. The generality of a passage is the share of the other distinct questions about its document for which the same ranking also places it among the first five although it overlaps none of their gold spans.}
+\label{tab:app-err-generality}
+\centering\scriptsize
+\fittable{\textwidth}{tables/appendix_error_generality}
+\end{table}
+
+\begin{table}[p]
+\caption{Indicators of causes by span type for the annotated sample, weighted to the collection; a span counts for each of its types. Missed: no configuration returns a character of the span among its first ten passages. Cut: no passage of the splitter contains the whole span. Def.\ and ref.\ outside: the span uses a term defined outside it, or refers to a provision outside it. No q.\ word: the span shares no content word with the question; q.\ words: share of the question's content words that occur in the span. Rates are in percent, length in characters.}
+\label{tab:app-err-types}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\fittable{\textwidth}{tables/appendix_error_types}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Agreement of the rule-based indicators with the causes labelled by hand (Section~\ref{sec:protocol-errors}). For a binary indicator: the cases labelled with the cause in which the indicator fires, the other cases in which it fires, and Cohen's $\kappa$ (-- where no case carries the label). For a graded indicator: its mean in the cases with the label and in the others. Boundary indicator for missed spans: no passage of fixed windows or of A contains the whole span.}
+\label{tab:app-err-manual}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_error_manual}
+\end{table}
+
+Table~\ref{tab:app-lbr-template-corpus} gives the query-template ablation of Section~\ref{sec:res-template-lbr} in corpus scope, where the reference to the document also helps the reranker keep the passages of the right document.
+
+\begin{table}[htbp]
+\caption{Query-template ablation on LegalBench-RAG, corpus scope (\res{o11tmpl-corpus-nqueries} queries over \res{o11tmpl-corpus-ndocs} documents): change in $\Runique$ at $B = 2500$ per source and first stage; columns and corrections as in Table~\ref{tab:res-lbr-template}.}
+\label{tab:app-lbr-template-corpus}
+\centering\footnotesize
+\fittable{\textwidth}{tables/appendix_lbr_template_corpus}
+\end{table}
+

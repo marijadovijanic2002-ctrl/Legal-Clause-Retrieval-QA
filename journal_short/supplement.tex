@@ -1,0 +1,69 @@
+% Supplementary material (Online Resource 1) of main.tex. Built by implementacija/scripts/build_journal_short.py.
+\documentclass[pdflatex,sn-basic]{sn-jnl}
+
+\usepackage{graphicx}%
+\usepackage{multirow}%
+\usepackage{amsmath,amssymb,amsfonts}%
+\usepackage[title]{appendix}%
+\usepackage{xcolor}%
+\usepackage{array}
+\usepackage{booktabs}%
+
+% TODO markers for text that waits for results or decisions; none may remain at submission.
+% sn-jnl wraps every table in threeparttable, which hooks into tabular to
+% measure it; that hook breaks inside \resizebox. \fittable scales a table
+% file to a width with the plain tabular restored inside the box, then sets
+% the box in an outer tabular so that threeparttable can measure it.
+\makeatletter
+\newsavebox{\fittablebox}
+\newcommand{\fittable}[2]{\begingroup
+  \@ifundefined{TPTsav@tabular}{}{\let\tabular\TPTsav@tabular\let\endtabular\TPTsav@endtabular}%
+  \global\setbox\fittablebox\hbox{\resizebox{#1}{!}{\input{#2}}}\endgroup
+  \begin{tabular}{@{}c@{}}\usebox{\fittablebox}\end{tabular}}
+\makeatother
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\Runique}{R^{\mathrm{unique}}}
+% Numbers generated from runs/ (src.eval.journal_tables).
+% tables/numbers.tex holds only the keys used here (implementacija/scripts/build_journal_short.py).
+\IfFileExists{tables/numbers.tex}{\input{tables/numbers.tex}}{}
+\makeatletter
+\providecommand{\res}[1]{\@ifundefined{res@#1}{\textcolor{red}{??#1??}}{\@nameuse{res@#1}}}
+\makeatother
+
+% Numbers in the main article: \mainref{label} prints e.g. "4.2 of the main article".
+\IfFileExists{main_labels.tex}{\input{main_labels.tex}}{}
+\makeatletter
+\newcommand{\mainref}[1]{\@ifundefined{main@#1}{\textcolor{red}{??#1??}}{\@nameuse{main@#1}} of the main article}
+\makeatother
+\IfFileExists{tables/category_examples_numbers.tex}{\input{tables/category_examples_numbers.tex}}{}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
+\raggedbottom
+
+\begin{document}
+
+\title[Supplementary material]{Supplementary Material (Online Resource 1): Clause Boundaries, Rerankers and Distinct Evidence Coverage in Contract Retrieval}
+
+\abstract{This document supplements the article with further details of the data, the annotation and the methods, all results per setting, and the evidence behind the guide for practice. Sections, tables and figures are numbered with an S. Terms, measures and abbreviations are those of the article.}
+
+\maketitle
+
+\input{supplement/data}
+\clearpage
+\input{supplement/methods}
+\clearpage
+\input{supplement/results}
+\clearpage
+\input{supplement/expert}
+\clearpage
+\input{supplement/guide}
+\clearpage
+\input{supplement/appendices}
+
+\clearpage
+\bibliography{refs}
+
+\end{document}
