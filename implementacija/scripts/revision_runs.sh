@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Journal revision, GPU part. From implementacija/, in tmux:
 #   1. header x question for the MiniLM reranker on LegalBench-RAG (same logged top 50);
-#   2. splitter controls (no overlap, length-matched random cuts), both scopes.
+#   2. splitter controls (no overlap, length-matched random cuts), each collection in its main scope.
 # Overview: runs/revision-runs.log
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -17,11 +17,15 @@ step() {  # name, command...
 MINILM=cross-encoder/ms-marco-MiniLM-L-6-v2
 COMMON=(-u -m src.eval.rerank_compare --model "$MINILM" --datasets legalbenchrag --chunkings naive struct_a
         --all-queries --passage-header --n-perm 1000)  # tests: src.eval.revision_header
-step rev-header-orig "$PY" "${COMMON[@]}" --label msmarco_header --out runs/rev-header-orig-v2
-step rev-header-core "$PY" "${COMMON[@]}" --query-rewrite lbr_core --label msmarco_core_header --out runs/rev-header-core
-step rev-splitters-corpus "$PY" -u -m src.eval.run_experiments --config configs/revision_splitters.yaml \
-  --retrieval-scope corpus --first-stage-from runs/o7-corpus --run-id rev-splitters-corpus --resume
-step rev-splitters-doc "$PY" -u -m src.eval.run_experiments --config configs/revision_splitters.yaml \
-  --retrieval-scope document --first-stage-from runs/o7-doc --run-id rev-splitters-doc --resume
+# Three independent lanes on one GPU; the two header runs share a lane.
+(
+  step rev-header-orig-v2 "$PY" "${COMMON[@]}" --label msmarco_header --out runs/rev-header-orig-v2
+  step rev-header-core "$PY" "${COMMON[@]}" --query-rewrite lbr_core --label msmarco_core_header --out runs/rev-header-core
+) &
+step rev-controls-lbr "$PY" -u -m src.eval.run_experiments --config configs/revision_splitters_lbr.yaml \
+  --retrieval-scope corpus --run-id rev-controls-lbr --resume &
+step rev-controls-cuad "$PY" -u -m src.eval.run_experiments --config configs/revision_splitters_cuad.yaml \
+  --retrieval-scope document --run-id rev-controls-cuad --resume &
+wait
 note "GPU after: $(nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader | tr '\n' ';')"
 note "REVISION_RUNS_DONE"

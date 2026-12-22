@@ -6,6 +6,7 @@
     python -m src.eval.revision partial     # comment 2: spans with rule and qualification returned in part
     python -m src.eval.revision splitters   # comment 1: A against controls, and against RCTS for all first stages
     python -m src.eval.revision header      # comment 3: question x document header for MiniLM
+    python -m src.eval.revision inputs      # minor 1, 2: unanswered questions, provisions longer than a model reads
     python -m src.eval.revision numbers     # \\res keys and tables for journal_short/tables
 
 Each subcommand reads logged runs only and writes ``runs/revision/<name>/*.csv``;
@@ -153,20 +154,24 @@ def column(values: dict[str, tuple], ids: Sequence[str], name: str) -> np.ndarra
 
 CONTROLS = ["naive", "naive0", "rcts", "rcts0", "matched"]
 CONTROL_RETRIEVERS = ["bm25", "dense_generic", "dense_e5"]
-CONTROL_RUNS = {"legalbenchrag": "runs/rev-splitters-corpus", "cuad": "runs/rev-splitters-doc"}
+CONTROL_RUNS = {"legalbenchrag": "runs/rev-controls-lbr", "cuad": "runs/rev-controls-cuad"}
 ALL_RUNS = {"legalbenchrag": "runs/o7-corpus", "cuad": "runs/o7-doc"}
 
 
 def splitters() -> None:
     """Family 1: A minus each of the five controls x 3 first stages x 2 collections (30 tests).
     Family 2: A minus RCTS x 11 first stages x 2 collections (22 tests)."""
-    jobs = {("controls", d, c, r): (run, d, c, r, False, None)
+    logged = ("naive", "rcts", "struct_a")  # scored in the o7 runs, on the same queries
+    jobs = {("controls", d, c, r): (ALL_RUNS[d] if c in logged else run, d, c, r, False, None)
             for d, run in CONTROL_RUNS.items() for c in [*CONTROLS, "struct_a"] for r in CONTROL_RETRIEVERS}
     jobs |= {("all", d, c, r): (run, d, c, r, False, None) for d, run in ALL_RUNS.items() for c in ("rcts", "struct_a") for r in FIRST}
     got = measure(jobs)
     levels, families = [], {"controls": [], "all": []}
     for d, run in CONTROL_RUNS.items():
         ids = list(got[("controls", d, "struct_a", "bm25")])
+        golds = [runlog.read_gold(Path(x) / runlog.GOLD_FILE) for x in (run, ALL_RUNS[d])]
+        if any(golds[0][(d, q)] != golds[1][(d, q)] for q in ids):
+            raise SystemExit(f"{run}: gold spans differ from {ALL_RUNS[d]}")
         test = Tester(doc_of(run, d, ids))
         for (family, dataset, c, r), values in got.items():
             if dataset != d:
@@ -309,6 +314,34 @@ def splits() -> None:
          **{k: c[k] for k in kinds}} for (d, s), c in sorted(totals.items())])
 
 
+# --- minor 1 and 2: unanswerable questions, long provisions ----------------------------
+
+
+def inputs() -> None:
+    """Questions with and without an annotated answer, and the share of B passages (with the header,
+    as embedded) longer than the input of MPNet, and (text only) of the MiniLM reranker."""
+    from transformers import AutoTokenizer
+    from transformers.utils import logging as hf_logging
+
+    from src.chunking.metadata import build_embedding_text
+    from src.eval.run_experiments import build_chunks, load_dataset
+
+    hf_logging.set_verbosity_error()
+    path = next(Path("data/raw/cuad").rglob("CUAD_v1.json"))
+    qas = [q for doc in json.loads(path.read_text(encoding="utf-8"))["data"] for p in doc["paragraphs"] for q in p["qas"]]
+    write("inputs", "questions.csv", [{"dataset": "cuad", "questions": len(qas), "answered": sum(bool(q["answers"]) for q in qas)}])
+    models = {"mpnet": ("sentence-transformers/all-mpnet-base-v2", 384, True), "minilm": ("cross-encoder/ms-marco-MiniLM-L-6-v2", 512, False)}
+    rows = []
+    for d in DS:
+        documents, _ = load_dataset(d, None)
+        chunks = build_chunks(documents, "struct_b", {"min_len": 100})
+        for name, (model, limit, with_header) in models.items():
+            texts = [build_embedding_text(c, documents[c.doc_id]) if with_header else c.text for c in chunks]
+            lengths = np.array([len(x) for x in AutoTokenizer.from_pretrained(model)(texts)["input_ids"]])
+            rows.append({"dataset": d, "model": name, "limit": limit, "n_passages": len(chunks), "share_longer": float((lengths > limit).mean())})
+    write("inputs", "long_provisions.csv", rows)
+
+
 # --- comment 2: spans returned in part --------------------------------------------------
 
 
@@ -417,7 +450,7 @@ def usability() -> None:
     write("usability", "correlations.csv", out)
 
 
-COMMANDS = {"usability": usability, "heldout": heldout, "splits": splits, "partial": partial, "splitters": splitters, "header": header}
+COMMANDS = {"usability": usability, "heldout": heldout, "splits": splits, "partial": partial, "splitters": splitters, "header": header, "inputs": inputs}
 
 
 def main() -> int:

@@ -1,21 +1,16 @@
 # Journal revision, reviewer comment 1: what clause boundaries add beyond passage
 # length and overlap. Controls next to the logged fixed windows, RCTS and A:
 # both baselines without overlap, and "matched", A's passage lengths at random
-# cuts. First stage only; BM25, MPNet and E5 (best first stage on LegalBench-RAG),
-# chosen before the run. Run once per scope:
-#   --retrieval-scope corpus   --first-stage-from runs/o7-corpus
-#   --retrieval-scope document --first-stage-from runs/o7-doc
+# cuts. The baselines and A are read from the o7 runs. First stage only; BM25, MPNet and E5 (best first stage on LegalBench-RAG),
+# chosen before the run.
+# CUAD only: --retrieval-scope document
 datasets:
-  - legalbenchrag
   - cuad
 
 chunking:
-  - naive
   - naive0
-  - rcts
   - rcts0
   - matched
-  - struct_a
 
 retrievers:
   - bm25

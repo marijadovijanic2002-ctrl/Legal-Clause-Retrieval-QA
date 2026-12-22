@@ -1,0 +1,125 @@
+\section{Controls and further checks}\label{sec:rev}
+
+The analyses of this section were added after the main results were known. They use the same collections, queries, measures and tests; each table states its own family for Holm's correction.
+
+\subsection{What the advantage of A consists of}\label{sec:rev-splitters}
+
+Variant A differs from fixed windows in where it cuts, in how long its passages are and in having no overlap. Three controls separate these: fixed windows and RCTS without overlap, and a splitter that divides every document into the same number of passages as A, with the same lengths in random order, so that only the places of the cuts differ. The controls were run with BM25, MPNet and E5 in the scope in which each collection is reported.
+
+Table~\ref{tab:rev-splitters} shows that neither overlap nor length explains the advantage of A over fixed windows. Without overlap, fixed windows cover no more than with it, and the passages with the lengths of A at random cuts are significantly below A for all three first stages on CUAD and for MPNet and E5 on LegalBench-RAG. With BM25 on LegalBench-RAG, which finds little evidence with any splitter, no control differs significantly from A. The amount of text does not explain the differences either: every splitter fills the budget almost completely, and overlap repeats few characters.
+
+RCTS is the closest competitor. It cuts at paragraph and line breaks and at spaces, and it obtains most of the gain over fixed windows without a parser. A is significantly better for \res{rev-arcts-lbr-npos} of the eleven first stages on LegalBench-RAG (\res{rev-arcts-lbr-min} to \res{rev-arcts-lbr-max} over all eleven) and for \res{rev-arcts-cuad-npos} on CUAD (\res{rev-arcts-cuad-min} to \res{rev-arcts-cuad-max}), and significantly worse for none (Table~\ref{tab:rev-arcts}). With E5 on LegalBench-RAG the difference is not significant although its pointwise interval excludes zero. Since many cuts of A are themselves paragraph or sentence ends inside long clauses (Table~\ref{tab:rev-origins}), the comparison measures what the recognised structure adds to natural breaks, for this parser and at this passage length.
+
+\begin{table}[tbp]
+\caption{A against five baselines for three first stages, without reranking, at $B = 2500$: distinct coverage, number of different characters and number of passages delivered (means over queries), and the difference in $\Runique$ of A minus the splitter with its 95\% interval over documents. Holm's correction over the 30 comparisons; * significant.}
+\label{tab:rev-splitters}
+\centering\footnotesize
+\fittable{\linewidth}{tables/rev_splitter_controls}
+\end{table}
+
+\begin{table}[tbp]
+\caption{A minus RCTS (with overlap) for all eleven first stages, without reranking: difference in $\Runique$ at $B = 2500$. Holm's correction over the 22 comparisons; * significant.}
+\label{tab:rev-arcts}
+\centering\footnotesize
+\input{tables/rev_a_minus_rcts}
+\end{table}
+
+\begin{table}[tbp]
+\caption{Where A cuts: number of cuts inside documents, the share at the start of a unit recognised by the parser, and the share made while dividing a unit longer than 500 characters, by the place of the cut.}
+\label{tab:rev-origins}
+\centering\footnotesize
+\fittable{\linewidth}{tables/rev_cut_origins}
+\end{table}
+
+\subsection{The document header and the wording of the question}\label{sec:rev-header}
+
+In corpus scope the reranker must keep the right document as well as find the right passage. MiniLM rescored the same 50 candidates in four conditions: with the original question or the question without its reference to the document, and with the passage text alone or preceded by the header that the dense encoders embed (``Document: \emph{name} | Type: \emph{type}''; Section~\ref{sec:retrievers}).
+
+With the original question, the header raises coverage in all \res{rev-hd-n} settings (Tables~\ref{tab:rev-header} and~\ref{tab:rev-header-tests}), most after MPNet (\res{rev-hd-fixed-mpnet-d-headerorig} with fixed windows and \res{rev-hd-a-mpnet-d-headerorig} with A) and BM25+MPNet (\res{rev-hd-fixed-hybmpnet-d-headerorig} and \res{rev-hd-a-hybmpnet-d-headerorig}). With the shortened question it changes coverage by at most \res{rev-hd-headershort-max}, and the interaction is negative and significant in all settings: header and reference work together, because the header helps only if the question names a document to match. Reranking after MPNet stays significantly below MPNet alone in every condition with both splitters; after the other four first stages, reranking with the header is significantly better than no reranking with either question.
+
+The shares of text from the right document show two different losses. With the original question and the passage text alone, the reranker takes nearly as much text from the right document as MPNet does (\res{rev-hd-a-mpnet-orig-right} against \res{rev-hd-a-mpnet-none-right} with A) and still loses coverage, so it chooses the wrong passages within the document. With the shortened question that share falls to \res{rev-hd-a-mpnet-short-right}, so it loses the document. The candidates bound neither: with A, \res{rev-hd-a-mpnet-poolgold} of the lists of MPNet contain gold text. After BM25 and the systems with LEGAL-BERT, by contrast, at most \res{rev-hd-fixed-bm25-poolgold} do.
+
+\begin{table}[tbp]
+\caption{LegalBench-RAG in corpus scope: $\Runique$ at $B = 2500$ and, in parentheses, the share of the delivered text that comes from the right document, for MiniLM with the original and the shortened question, reading the passage text only or the passage with the document header that the dense encoders see. Gold in top 50: share of queries for which the 50 candidates contain any gold text.}
+\label{tab:rev-header}
+\centering\footnotesize
+\fittable{\linewidth}{tables/rev_header_levels}
+\end{table}
+
+\begin{table}[tbp]
+\caption{Tests for Table~\ref{tab:rev-header}: differences in $\Runique$ with 95\% intervals over documents. Interaction: the effect of the header with the shortened question minus its effect with the original one. Holm's correction over the 90 comparisons of this analysis, of which the table shows 50; * significant.}
+\label{tab:rev-header-tests}
+\centering\footnotesize
+\fittable{\linewidth}{tables/rev_header_contrasts}
+\end{table}
+
+\subsection{Spans returned in part}\label{sec:rev-partial}
+
+The test for qualifications compares whole spans. Table~\ref{tab:rev-partial} bounds what it can miss: for the annotated spans that contain both a rule and its qualification, it gives the share that a configuration returns in full, in part and not at all. In a span returned in full the qualification is present, and in one that is not returned neither part is; only in the spans returned in part can the rule be present without its qualification. The words that express the qualification were not annotated, so the share of these spans that lack it is not known.
+
+\begin{table}[tbp]
+\caption{Spans with a rule and its qualification at $B = 2500$: shares of the spans returned in full, in part and not at all, weighted to the collection, with 95\% intervals over documents (in percentage points).}
+\label{tab:rev-partial}
+\centering\footnotesize
+\fittable{\linewidth}{tables/rev_partial_spans}
+\end{table}
+
+\subsection{Ratings and other measures}\label{sec:rev-ratings}
+
+Table~\ref{tab:rev-ratings} gives the correlations discussed in Section~\ref{sec:expert}. Over all sets and within a query, no interval of a difference from $\Runique$ excludes zero. Among the sets that contain gold text the correlations are lower for every measure, but their intervals still exclude zero.
+
+\begin{table}[tbp]
+\caption{Spearman's $\rho$ between the expert's rating and four measures of the retrieved text (number of sets in parentheses). All but the last measure are computed on the five passages shown, in full. $\Delta\rho$: $\rho$ of $\Runique$ minus $\rho$ of the measure, paired over the same bootstrap draws of documents. For the sets with any gold text the overlap indicator is constant and is left out. Differences within a query are between two systems on the same query. Pointwise 95\% intervals; no tests.}
+\label{tab:rev-ratings}
+\centering\footnotesize
+\input{tables/rev_rating_measures}
+\end{table}
+
+\subsection{The legal reranker against a larger general one}\label{sec:rev-heldout}
+
+Table~\ref{tab:rev-heldout} compares the fine-tuned MiniLM reranker with bge-reranker-v2-m3 on the held-out documents, on the same lists of 50 candidates. The larger model was not run after the encoders trained on legal pairs.
+
+\begin{table}[tbp]
+\caption{$\Runique$ at $B = 2500$ with A on the held-out documents after reranking with bge-reranker-v2-m3 and with the legal reranker (mean over three seeds), their difference, the range of the pointwise 95\% intervals of the seeds, and the number of seeds in which the difference is significant. Holm's correction within each seed over the first stages and collections.}
+\label{tab:rev-heldout}
+\centering\footnotesize
+\input{tables/rev_heldout_bge}
+\end{table}
+
+\section{Runs, scripts and code versions}\label{sec:rev-repro}
+
+\paragraph{What is public and what is on request.} The public repository contains the code, the configurations, the tests and the list of held-out documents (\texttt{implementacija/splits/o9\_test.json}, SHA-256 beginning \texttt{\res{rev-split-sha}}). The rankings and scores of all runs and the annotations are available on request; with them, \texttt{scripts/reproduce.sh} rebuilds the tables, figures and numbers of the main analyses without a GPU, and \texttt{src/eval/revision.py} those of Section~\ref{sec:rev}. The collections are obtained from their publishers.
+
+\paragraph{Code versions.} Every run stores its configuration, the revisions of the models, checksums of the corpus and the gold spans, and the commit of the code that produced it. Table~\ref{tab:rev-runs} lists the runs behind the main results. The runs with the other two seeds of a trained model use the same script.
+
+\begin{table}[tbp]
+\caption{Runs behind the results, the module in \texttt{implementacija/src/eval} that produced them, and the commit of the repository.}
+\label{tab:rev-runs}
+\centering\footnotesize
+\fittable{\linewidth}{tables/rev_runs}
+\end{table}
+
+\begin{table}[tbp]
+\caption{From results to scripts: modules in \texttt{implementacija/src} that compute the results. All of them read the logged rankings; \texttt{eval/journal\_tables} and \texttt{eval/revision\_tables} then write the tables and the numbers in the text.}
+\label{tab:rev-scripts}
+\centering\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.52\textwidth}>{\raggedright\arraybackslash}p{0.42\textwidth}@{}}
+\toprule
+Results & Modules \\
+\midrule
+Levels, splitters and reranking (Sections~\ref{sec:res-overall}, \ref{app:scope}, \ref{app:intervals}) & \texttt{eval/tables}, \texttt{eval/stats} \\
+Results per source (Sections~\ref{app:subsets-budgets}, \ref{app:macro}) & \texttt{eval/subsets} \\
+Gained and lost text, candidates (Sections~\ref{sec:res-reranker}, \ref{app:lift}) & \texttt{eval/rerank\_effect}, \texttt{eval/candidate\_budget}, \texttt{eval/rerank\_lift} \\
+Shortened questions (Sections~\ref{sec:res-template}, \ref{sec:res-template-lbr}) & \texttt{eval/rerank\_compare}, \texttt{eval/template\_ablation} \\
+Legal encoders and rerankers (Sections~\ref{sec:res-2x2}, \ref{app:o9}, \ref{app:legal-reranker}) & \texttt{training/pairs}, \texttt{training/train}, \texttt{eval/rerank\_compare} \\
+Repeated questions (Section~\ref{app:question-clusters}) & \texttt{eval/question\_clusters}, \texttt{eval/o9\_question\_clusters} \\
+Standard measures (Section~\ref{app:ir}) & \texttt{eval/ir\_metrics} \\
+CUAD categories (Section~\ref{app:cuad}) & \texttt{eval/cuad\_categories} \\
+Span types and qualifications (Section~\ref{app:a1}) & \texttt{annotation/type\_coverage}, \texttt{annotation/qualification\_test} \\
+Added context (Section~\ref{app:expansion}) & \texttt{eval/expansion}, \texttt{eval/expansion\_stats} \\
+Error analysis (Section~\ref{app:errors}) & \texttt{eval/error\_causes}, \texttt{eval/error\_labels}, \texttt{eval/error\_types} \\
+Expert ratings (Section~\ref{app:a4}) & \texttt{annotation/usability} \\
+Controls and further checks (Section~\ref{sec:rev}) & \texttt{eval/revision} \\
+\bottomrule
+\end{tabular}
+\end{table}

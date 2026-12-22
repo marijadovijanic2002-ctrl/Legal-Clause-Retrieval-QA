@@ -1,0 +1,50 @@
+# Journal revision, reviewer comment 1: what clause boundaries add beyond passage
+# length and overlap. Controls next to the logged fixed windows, RCTS and A:
+# both baselines without overlap, and "matched", A's passage lengths at random
+# cuts. The baselines and A are read from the o7 runs. First stage only; BM25, MPNet and E5 (best first stage on LegalBench-RAG),
+# chosen before the run.
+# LegalBench-RAG only: --retrieval-scope corpus
+datasets:
+  - legalbenchrag
+
+chunking:
+  - naive0
+  - rcts0
+  - matched
+
+retrievers:
+  - bm25
+  - dense_generic
+  - dense_e5
+
+rerank:
+  - false
+
+k_values: [1, 5, 10]
+candidate_depth: 100
+rerank_depth: 50
+seed: 42
+budgets: [500, 2500, 5000]
+candidate_depths: [20, 50, 100]
+
+models:
+  dense_generic: sentence-transformers/all-mpnet-base-v2
+  dense_e5:
+    name: intfloat/e5-base-v2
+    query_prefix: "query: "
+    passage_prefix: "passage: "
+  reranker: cross-encoder/ms-marco-MiniLM-L-6-v2  # not used (rerank: false)
+
+chunk_params:
+  naive: {chunk_size: 500, chunk_overlap: 50}
+  naive0: {chunk_size: 500, chunk_overlap: 0}
+  rcts: {chunk_size: 500, chunk_overlap: 50}
+  rcts0: {chunk_size: 500, chunk_overlap: 0}
+  matched: {max_len: 500, min_len: 100, seed: 42}
+  struct_a: {max_len: 500, min_len: 100}
+
+dev_subset:
+  max_docs: 10
+  max_queries_per_source: 5
+
+output: null

@@ -3,7 +3,8 @@
 From implementacija/:  python scripts/build_journal_short.py [label]
 
 1. Refreshes journal_short/tables from journal/tables: the tables and figures that the .tex files use, and
-   numbers.tex reduced to the \\res keys in use. The tables/short_*.tex are kept: their cells are \\res keys.
+   numbers.tex reduced to the \\res keys in use. The tables/short_*.tex (cells are \\res keys) and
+   tables/rev_*.tex (python -m src.eval.revision numbers) are kept.
 2. Compiles a copy in runs/latex_tools/build/short-<label> (journal_short/ stays free of build files). The two
    documents refer to each other by number, so the labels of each are written to supplement_labels.tex and
    main_labels.tex and the pair is compiled until those numbers are stable.
@@ -25,6 +26,7 @@ HERE = Path(__file__).resolve().parent.parent
 SHORT, FULL = HERE.parent / "journal_short", HERE.parent / "journal"
 LOG = HERE / "runs" / "journal-short-build.log"
 NUMBERS = ("numbers.tex", "category_examples_numbers.tex")
+REVISION = "rev_numbers.tex"  # written by src.eval.revision_tables, with the rev_*.tex tables
 NAMEDEF = re.compile(r"^\\@namedef\{res@([^{}]+)\}\{.*\}\s*$")
 NEWLABEL = re.compile(r"\\newlabel\{((?:sec|app|tab|fig):[^}]*)\}\{\{([^}]*)\}\{(\d+)\}")
 
@@ -39,14 +41,14 @@ def log(msg: str) -> None:
 def sync_tables() -> None:
     texts = [p.read_text(encoding="utf-8") for p in
              [*SHORT.glob("*.tex"), *(SHORT / "sections").glob("*.tex"), *(SHORT / "supplement").glob("*.tex")]]
-    used = set(re.findall(r"tables/([\w.]+)\}", "\n".join(texts))) - set(NUMBERS)
+    used = set(re.findall(r"tables/([\w.]+)\}", "\n".join(texts))) - {*NUMBERS, REVISION}
     for name in sorted(used):
         file = name if "." in name else name + ".tex"
-        if not file.startswith("short_"):
+        if not file.startswith(("short_", "rev_")):
             shutil.copy2(FULL / "tables" / file, SHORT / "tables" / file)
-    texts += [p.read_text(encoding="utf-8") for p in (SHORT / "tables").glob("*.tex") if p.name not in NUMBERS]
+    texts += [p.read_text(encoding="utf-8") for p in (SHORT / "tables").glob("*.tex") if p.name not in (*NUMBERS, REVISION)]
     keys = set(re.findall(r"\\res\{([^{}]+)\}", "\n".join(texts)))
-    found: set[str] = set()
+    found = {m[1] for line in (SHORT / "tables" / REVISION).read_text(encoding="utf-8").splitlines() if (m := NAMEDEF.match(line))}
     for name in NUMBERS:
         keep = []
         for line in (FULL / "tables" / name).read_text(encoding="utf-8").splitlines():
@@ -55,7 +57,7 @@ def sync_tables() -> None:
                 keep.append(line)
                 found |= {m[1]} if m else set()
         (SHORT / "tables" / name).write_text("\n".join(keep) + "\n", encoding="utf-8")
-    log(f"tables: {len(used)} files in use, {len(found)} of {len(keys)} keys; missing: {sorted(keys - found)}")
+    log(f"tables: {len(used)} files in use, {len(found & keys)} of {len(keys)} keys; missing: {sorted(keys - found)}")
 
 
 def labels(aux: Path, prefix: str) -> str:
