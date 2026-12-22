@@ -223,6 +223,6 @@ Napomena: tri mesta `\todo` koja su pominjala O10 su zatvorena. `bge-reranker-v2
 - [ ] 3. Predlog recenzenata.
 - [ ] 4. Interna recenzija i odobrenje koautora.
 - [ ] 5. Slanje i tabela odgovora recenzentima. Pre slanja repozitorijum postaje javan (O13, korak 1).
-- [x] 6. Revizija 1 (22. 12. 2026): GPU kontrole i analize završene, tekst članka i dodatka izmenjen, PDF-ovi u `journal_short/` prevedeni (članak 29 strana, dodatak 118). Rezultati i kod: [revizija_1.md](revizija_1.md).
+- [x] 6. Revizija 1 (22. 12. 2026): GPU kontrole i analize završene, tekst članka i dodatka izmenjen, PDF-ovi u `journal_short/` prevedeni (članak 30 strana, dodatak 118); druga recenzija (minor) istog dana unesena. Rezultati i kod: [revizija_1.md](revizija_1.md).
 
 - [x] A2, ablacija šablona CUAD upita: `runs/a2-template-ablation/` (vidi Odluke u CLAUDE.md).

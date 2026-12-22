@@ -15,3 +15,12 @@ Odnosi se na `journal_short/`; `journal/` nije menjan. Odgovor recenzentima se n
 - `python -m src.eval.revision <usability|heldout|splits|partial|inputs|splitters|header>` → `runs/revision/`; `numbers` → `journal_short/tables/rev_*.tex` (`src/eval/revision_tables.py`). `build_journal_short.py` te fajlove ne prepisuje. Testovi: `tests/test_revision.py`, `tests/test_matched.py`.
 - Runovi: `rev-header-orig-v2`, `rev-header-core`, `rev-controls-lbr`, `rev-controls-cuad` (`scripts/revision_runs.sh`). Kontrole računaju samo `naive0`, `rcts0` i `matched`; fiksni, RCTS i A čitaju se iz `o7-corpus` i `o7-doc`.
 - Prekinuti i neupotrebljeni, nisu obrisani: `rev-header-orig`, `rev-splitters-corpus`, `rev-splitters-doc`, `rev-splitters-lbr`, `rev-splitters-cuad`.
+
+## Druga recenzija (minor revision, 22. 12. 2026)
+
+Sve četiri primedbe su rešene u tekstu, bez novih runova.
+
+1. Apstrakt: pri fiksnom broju pasusa pobeđuje C (traži klauzule, vraća njihove odredbe), pri istom budžetu A.
+2. Kontrole važe za tri prva stepena bez reranka; `matched` ima jedan nasumičan redosled po dokumentu (seed 42 + doc_id, u konfiguraciji runa) i nije ponovljen sa drugim seedovima.
+3. Top-50 posle MPNet-a sa A ima gold tekst za 75% upita, a svih 50 pasusa zajedno drži u proseku 0,605 gold teksta (ključ `cand-lbr-mpnet-a-50`). Tvrdnja da kandidati nisu ograničenje je uklonjena.
+4. Preporuka: krenuti od jakog gustog enkodera; reranker sa zaglavljem porediti i sa njegovim prvim stepenom i sa tim enkoderom. BM25+MPNet + MiniLM sa zaglavljem je 0,236, a MPNet sam 0,332 (nivoi, bez testa).
